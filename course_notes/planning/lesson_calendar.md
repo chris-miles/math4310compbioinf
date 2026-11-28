@@ -34,7 +34,7 @@ Calendar checked against the [University calendar](https://registrar.utah.edu/ac
 | 14 | 2027-04-12 | Lesson 21: ODE Models of Gene Regulation |
 | 14 | 2027-04-14 | Lesson 22: Biological Switches and Cell States |
 | 15 | 2027-04-19 | Lesson 23: Biological Dynamics and Noisy Measurements |
-| 15 | 2027-04-21 | Lesson 24: Modern Frontiers in Bioinformatics |
+| 15 | 2027-04-21 | Lesson 24: Machine Learning in Bioinformatics: Neural Networks and Autoencoders |
 | 16 | 2027-04-26 | Flex |
 
 ## Assessment timing
@@ -62,4 +62,6 @@ PS10 should remain compact: release the regulation and stability problems April 
 
 Lesson 17 uses gene-expression measurements to compare one feature across biological conditions: effect size, independent biological replication, variability, a null hypothesis, and a hand-checkable label-permutation test. It does not teach an assay pipeline or simultaneous testing. Lesson 18 starts from many such comparisons and studies false discoveries, FDP, FDR, and Benjamini–Hochberg.
 
-Lessons 21–23 form a three-meeting dynamics block. Lesson 21 develops production/degradation ODEs; Lesson 22 connects nonlinear feedback and stability to biological switches and cell states; Lesson 23 separates process noise from measurement noise and connects hidden biological dynamics to observations through a simple state-space formulation. Intrinsic and extrinsic biological variability are briefly distinguished from the process/measurement distinction. Kalman filtering is outside scope. Lesson 24 retains Modern Frontiers.
+Lessons 21–23 form a three-meeting dynamics block. Lesson 21 develops production/degradation ODEs; Lesson 22 connects nonlinear feedback and stability to biological switches and cell states; Lesson 23 separates process noise from measurement noise and connects hidden biological dynamics to observations through a simple state-space formulation. Intrinsic and extrinsic biological variability are briefly distinguished from the process/measurement distinction. Kalman filtering is outside scope.
+
+Lesson 24 is a single closing lesson on machine learning, built from objects the course already has. It states the fitting problem (examples, a function with adjustable parameters, a loss), fits by gradient descent (logistic regression on the Lesson 9 CpG windows, with a brief account of step size and mini-batches), builds one small neural network by hand and by backpropagation, shows that a linear autoencoder is PCA and that a nonlinear one can reconstruct cells along a curved process, and ends with a short table placing current model families in the same recipe. It is taught in one meeting, with a seam at "Autoencoders": everything from there on depends only on the gradient-descent loop and notation. It is not a deep-learning module, uses no machine-learning library, and is not covered by a problem set or exam. The earlier Lesson 24 material on long reads and pangenome graphs is kept in `course_notes/archive/long-reads-pangenome-graphs.md`; it is not built into the site.

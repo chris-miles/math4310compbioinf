@@ -66,10 +66,12 @@ Mention but do not deeply teach:
 - Single-cell RNA-seq pipelines.
 - Maximum-likelihood phylogenetics.
 - Profile HMMs.
-- Deep learning.
-- Pangenome graphs.
+- Pangenome graphs and long reads (earlier notes kept, unpublished, in `course_notes/archive/long-reads-pangenome-graphs.md`).
+- Deep-learning architectures and named foundation models (convolution, attention, specific tools).
 
 These are useful synthesis or optional enrichment topics. They should not displace the foundational methods.
+
+Machine learning is taught in one closing lesson, not a module. Lesson 24 fits functions to examples by gradient descent, builds one small neural network and one autoencoder in NumPy, ties them to log-odds scores, forward Euler, and PCA from earlier lessons, and places current model families in that frame in a short closing table. The aim is the general method and the habits for checking a fitted model (a known answer, held-out data, a simple baseline), not a survey of tools.
 
 ## Module Order
 
@@ -80,7 +82,7 @@ The approved lesson order is:
 3. Phylogenetics.
 4. Omics linear algebra and statistics.
 5. Compact systems-biology modeling.
-6. Modern Frontiers and a Flex meeting.
+6. A closing machine-learning lesson and a Flex meeting.
 
 This order lets the first half build a coherent "sequences as structured strings" story. The second half then moves from trees to matrices to models.
 
@@ -102,6 +104,7 @@ By the end, a strong student should be able to:
 - Read an embedding or clustering plot skeptically.
 - Simulate a simple ODE model and interpret stability and biological switches.
 - Distinguish biological process variability from noisy measurement in a dynamical model.
+- State a fitted model as examples, a function, and a loss; carry out a gradient-descent step by hand; and say what a fitted weight or a latent coordinate does and does not mean.
 - Choose an appropriate method for a small biological-data problem and name likely failure modes.
 
 ## Main Design Risks
@@ -128,10 +131,10 @@ Control if adopted: bound the project to one course method, one documented datas
 
 ## Current lesson allocation and assessment decisions
 
-There are 24 lessons: alignment/scoring 5, assembly 2, Markov chains/HMMs 5, phylogenetics 2, omics 6, biological dynamics 3, and Modern Frontiers 1. Two midterms and an April 26 Flex day complete the 27 meetings.
+There are 24 lessons: alignment/scoring 5, assembly 2, Markov chains/HMMs 5, phylogenetics 2, omics 6, biological dynamics 3, and machine learning 1. Two midterms and an April 26 Flex day complete the 27 meetings.
 
 Lesson 17, Comparing Biological Conditions, uses expression measurements to teach one-feature effect size, biological replication and variability, a null hypothesis, and label permutation. Lesson 18 begins where that ends: simultaneous discoveries, FDP/FDR, and Benjamini–Hochberg. Neither lesson requires a full differential-expression assay workflow.
 
-Lesson 21 develops gene-regulation ODEs. Lesson 22 connects nonlinear feedback, stability, and switches to cell states. Lesson 23 distinguishes process noise and measurement noise, briefly separates intrinsic from extrinsic biological variability, and connects hidden dynamics to noisy observations through a state-space formulation. Kalman filtering is outside scope. Lesson 24 retains Modern Frontiers.
+Lesson 21 develops gene-regulation ODEs. Lesson 22 connects nonlinear feedback, stability, and switches to cell states. Lesson 23 distinguishes process noise and measurement noise, briefly separates intrinsic from extrinsic biological variability, and connects hidden dynamics to noisy observations through a state-space formulation. Kalman filtering is outside scope. Lesson 24, Machine Learning in Bioinformatics: Neural Networks and Autoencoders, covers fitting by gradient descent, one small neural network, autoencoders and their relation to PCA, and a short table of current model families; it is not assessed.
 
 Ten problem sets and two midterms are scheduled. Midterm 1 covers Lessons 1–7 and Midterm 2 covers Lessons 8–14. Projects, assessment weights, and any final assessment remain undecided; no presentation days are reserved. See `lesson_calendar.md` and `assessment_model.md`.

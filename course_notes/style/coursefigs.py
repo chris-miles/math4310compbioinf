@@ -1454,3 +1454,271 @@ def gene_to_protein(
         ax.text(right, y, label, ha="left", va="center", fontsize=9)
     ax.set_xlim(left - 7.2, right + (9.5 if data else 0))
     ax.set_ylim(y_aa - 0.8, 2.0)
+
+
+# --- Fitted functions: loss surfaces, classes, networks, reconstructions ------
+
+def loss_landscape(
+    ax: plt.Axes,
+    loss: Callable[[np.ndarray, np.ndarray], np.ndarray],
+    xlim: tuple[float, float],
+    ylim: tuple[float, float],
+    *,
+    paths: Iterable[np.ndarray] = (),
+    path_colors: Sequence[str] = (),
+    markers: bool = True,
+    minimum: tuple[float, float] | None = None,
+    labels: tuple[str, str] = ("$w$", "$b$"),
+    levels: int | Sequence[float] = 12,
+) -> None:
+    """Draw contours of a two-parameter loss with descent paths on top.
+
+    `loss` is vectorized over two grids. Contours recede in grey. Each path,
+    an array of shape (steps + 1, 2), starts at a filled square and is drawn
+    in ink unless `path_colors` names another color; `markers` adds a dot per
+    step. The minimum is the red idea of the panel.
+    """
+    xs = np.linspace(*xlim, 200)
+    ys = np.linspace(*ylim, 200)
+    X, Y = np.meshgrid(xs, ys)
+    ax.contour(X, Y, loss(X, Y), levels=levels, colors=[RULE], linewidths=0.6)
+    path_colors = list(path_colors)
+    for i, path in enumerate(paths):
+        path = np.asarray(path, dtype=float)
+        color = path_colors[i] if i < len(path_colors) else INK
+        ax.plot(path[:, 0], path[:, 1], "-o" if markers else "-", color=color,
+                lw=1.2, ms=3, zorder=3)
+        ax.plot(path[0, 0], path[0, 1], marker="s", color=color, zorder=4)
+    if minimum is not None:
+        ax.plot(*minimum, marker="o", ms=7, color=EMPHASIS, zorder=5)
+    ax.set_xlim(*xlim)
+    ax.set_ylim(*ylim)
+    ax.set_xlabel(labels[0])
+    ax.set_ylabel(labels[1])
+
+
+def class_scatter(
+    ax: plt.Axes,
+    points: Sequence[Sequence[float]],
+    labels: Sequence[int],
+    *,
+    names: Sequence[str] = (),
+    boundary: Callable[[np.ndarray], np.ndarray] | None = None,
+    level: float = 0.5,
+) -> None:
+    """Draw labeled cells at measured coordinates, with an optional decision boundary.
+
+    Class g uses SERIES[g] and the g-th marker shape, as in `cluster_step`;
+    `names` become legend labels for the caller to place. `boundary` maps an
+    array of points (one per row) to a score per point. The region where the
+    score exceeds `level` is shaded and its edge drawn in red.
+    """
+    points = np.asarray(points, dtype=float)
+    labels = np.asarray(labels).astype(int)
+    for g in np.unique(labels):
+        members = points[labels == g]
+        ax.scatter(members[:, 0], members[:, 1], s=12, color=SERIES[g],
+                   marker=CLUSTER_MARKERS[g], alpha=0.8, zorder=3,
+                   label=names[g] if names else None)
+    ax.margins(0.08)
+    if boundary is not None:
+        xlim, ylim = ax.get_xlim(), ax.get_ylim()
+        X, Y = np.meshgrid(np.linspace(*xlim, 200), np.linspace(*ylim, 200))
+        scores = np.asarray(boundary(np.column_stack([X.ravel(), Y.ravel()])))
+        scores = scores.reshape(X.shape)
+        ax.contourf(X, Y, scores, levels=[level, np.inf], colors=[LIGHT], zorder=1)
+        ax.contour(X, Y, scores, levels=[level], colors=[EMPHASIS],
+                   linewidths=1.5, zorder=2)
+        ax.set_xlim(*xlim)
+        ax.set_ylim(*ylim)
+
+
+def network_diagram(
+    ax: plt.Axes,
+    layers: Sequence[Sequence[str]],
+    *,
+    weights: Sequence[Sequence[Sequence[float]]] = (),
+    above: Sequence[Sequence[str]] = (),
+    below: Sequence[Sequence[str]] = (),
+) -> None:
+    """Draw a small layered network, optionally with weights and node annotations.
+
+    `layers` lists node labels column by column, inputs first. Every node of a
+    layer is joined to every node of the next. With `weights`,
+    `weights[k][i][j]` is printed near the source end of the edge from node i
+    of layer k to node j of layer k + 1, and edges of weight zero are omitted.
+    `above[k][j]` and `below[k][j]` are short texts printed over and under
+    node j of layer k, for example a value on the forward sweep and an error
+    on the backward sweep.
+    """
+    _bare(ax)
+    radius = 0.34
+    positions = []
+    for k, names in enumerate(layers):
+        top = (len(names) - 1) / 2
+        positions.append([(2.0 * k, 1.5 * (top - i)) for i in range(len(names))])
+    for k in range(len(layers) - 1):
+        for i, start in enumerate(positions[k]):
+            for j, end in enumerate(positions[k + 1]):
+                weight = weights[k][i][j] if weights else None
+                if weight == 0:
+                    continue
+                start, end = np.array(start), np.array(end)
+                unit = (end - start) / np.linalg.norm(end - start)
+                ax.annotate("", xy=end - radius * unit, xytext=start + radius * unit,
+                            zorder=1,
+                            arrowprops={"arrowstyle": "-|>", "color": RULE,
+                                        "lw": 1.0, "shrinkA": 0, "shrinkB": 0})
+                if weight is not None:
+                    spot = start + 0.33 * (end - start)
+                    ax.text(*spot, f"${weight:g}$", ha="center", va="center",
+                            fontsize=9, zorder=3,
+                            bbox={"facecolor": PAPER, "edgecolor": "none", "pad": 0.8})
+    for k, names in enumerate(layers):
+        for j, name in enumerate(names):
+            x, y = positions[k][j]
+            ax.add_patch(mpatches.Circle((x, y), radius, facecolor=PAPER,
+                                         edgecolor=INK, lw=1.0, zorder=2))
+            ax.text(x, y, name, ha="center", va="center", fontsize=9, zorder=4)
+            if k < len(above) and above[k][j]:
+                ax.text(x, y + radius + 0.22, above[k][j], ha="center",
+                        va="center", fontsize=8)
+            if k < len(below) and below[k][j]:
+                ax.text(x, y - radius - 0.22, below[k][j], ha="center",
+                        va="center", fontsize=8)
+    height = max(len(names) for names in layers)
+    ax.set_xlim(-0.9, 2.0 * (len(layers) - 1) + 0.9)
+    ax.set_ylim(-0.75 * (height - 1) - 0.95, 0.75 * (height - 1) + 0.95)
+
+
+def reconstruction(
+    ax: plt.Axes,
+    points: Sequence[Sequence[float]],
+    reconstructed: Sequence[Sequence[float]],
+    curve: Sequence[Sequence[float]] | None = None,
+    labels: tuple[str, str] = ("Scaled gene 1", "Scaled gene 2"),
+) -> None:
+    """Draw points, their reconstructions, and the residual segments between them.
+
+    A many-point version of `pca_projection`: data in ink, residuals and the
+    curve of possible reconstructions in grey, and each reconstruction as a
+    small red dot.
+    """
+    points = np.asarray(points, dtype=float)
+    reconstructed = np.asarray(reconstructed, dtype=float)
+    if curve is not None:
+        curve = np.asarray(curve, dtype=float)
+        ax.plot(curve[:, 0], curve[:, 1], color=RULE, lw=1.0, zorder=1)
+    for point, image in zip(points, reconstructed):
+        ax.plot([point[0], image[0]], [point[1], image[1]], color=RULE,
+                lw=0.5, zorder=2)
+    ax.scatter(points[:, 0], points[:, 1], color=INK, s=7, zorder=3)
+    ax.scatter(reconstructed[:, 0], reconstructed[:, 1], color=EMPHASIS, s=5,
+               zorder=4)
+    ax.set_xlabel(labels[0])
+    ax.set_ylabel(labels[1])
+    ax.set_aspect("equal", adjustable="box")
+
+
+def model_cartoon(ax: plt.Axes, family: str) -> None:
+    """Draw one fitted-model family as input, function, and output against target.
+
+    `family` is "language", "structure", "track", "perturbation", or
+    "autoencoder". Every strip has the same grammar: the input on the left, a
+    box for the function with adjustable parameters, and on the right the
+    output in ink over the target in grey, with red for what the loss measures.
+    """
+    _bare(ax)
+    ax.set_aspect("auto")  # a strip of text and marks, with no shapes to keep round
+    ax.set_xlim(0, 10)
+    ax.set_ylim(0, 1.7)
+    arrow = {"arrowstyle": "-|>", "color": RULE, "lw": 1.0, "shrinkA": 0, "shrinkB": 0}
+    ax.annotate("", xy=(4.0, 0.85), xytext=(3.55, 0.85), arrowprops=arrow)
+    ax.annotate("", xy=(5.7, 0.85), xytext=(5.25, 0.85), arrowprops=arrow)
+    if family == "autoencoder":
+        # an hourglass: the encoder narrows to a short code, the decoder widens again
+        ax.add_patch(mpatches.Polygon(
+            [(4.1, 0.4), (4.52, 0.72), (4.72, 0.72), (5.15, 0.4), (5.15, 1.3),
+             (4.72, 0.98), (4.52, 0.98), (4.1, 1.3)],
+            closed=True, facecolor=PAPER, edgecolor=INK, lw=1.0))
+        ax.text(4.62, 0.12, "code", ha="center", va="center", fontsize=8)
+    else:
+        ax.add_patch(mpatches.FancyBboxPatch(
+            (4.15, 0.5), 0.95, 0.7, boxstyle="round,pad=0.03", facecolor=PAPER,
+            edgecolor=INK, lw=1.0))
+        ax.text(4.625, 0.85, r"$f_\theta$", ha="center", va="center", fontsize=10)
+
+    def letters(text: str, x0: float, y: float, color: str = INK,
+                hidden: Sequence[int] = ()) -> None:
+        for i, letter in enumerate(text):
+            x = x0 + 0.3 * i
+            if i in hidden:
+                ax.add_patch(mpatches.Rectangle((x - 0.12, y - 0.16), 0.24, 0.32,
+                                                facecolor=LIGHT, edgecolor=RULE, lw=0.6))
+            else:
+                ax.text(x, y, letter, ha="center", va="center", fontsize=9,
+                        family=MONO, color=color)
+
+    def bars_with_marks(measured: Sequence[float], predicted: Sequence[float],
+                        width: float, base: float) -> None:
+        for i, (m, q) in enumerate(zip(measured, predicted)):
+            x = 6.2 + 1.3 * width * i
+            ax.add_patch(mpatches.Rectangle((x, base), width, m, facecolor=RULE,
+                                            edgecolor="none", alpha=0.6))
+            ax.plot([x + width / 2] * 2, [base + m, base + q], color=EMPHASIS, lw=1.2)
+            ax.plot([x - 0.04, x + width + 0.04], [base + q] * 2, color=INK, lw=1.5)
+
+    if family == "language":
+        letters("MKTLLVAGSE", 0.4, 0.95, hidden=(2, 6))
+        ax.text(1.75, 0.3, "two residues hidden", ha="center", fontsize=8)
+        heights = [0.12, 0.8, 0.2, 0.1, 0.28]
+        for i, (height, letter) in enumerate(zip(heights, "ATSLV")):
+            x = 6.3 + 0.62 * i
+            true = letter == "T"
+            ax.add_patch(mpatches.Rectangle(
+                (x, 0.5), 0.42, height, edgecolor="none",
+                facecolor=EMPHASIS if true else INK, alpha=1.0 if true else 0.75))
+            ax.text(x + 0.21, 0.28, letter, ha="center", va="center", fontsize=9,
+                    family=MONO)
+    elif family == "structure":
+        letters("MKTLLVAG", 0.4, 1.3)
+        for row, relative in enumerate(["MRTLIVAG", "MKSLLVSG", "LKTMLVAG"]):
+            letters(relative, 0.4, 1.0 - 0.27 * row, color=RULE)
+        ax.text(1.45, 0.08, "sequence and relatives", ha="center", fontsize=8)
+        xs = 6.2 + 0.46 * np.arange(8)
+        measured = 0.85 + 0.42 * np.sin(1.3 * np.arange(8))
+        predicted = measured + 0.18 * np.cos(2.1 * np.arange(8) + 0.5)
+        ax.plot(xs, measured, "-o", color=RULE, lw=1.2, ms=3.5)
+        for x, m, q in zip(xs, measured, predicted):
+            ax.plot([x, x + 0.08], [m, q], color=EMPHASIS, lw=1.2)
+        ax.plot(xs + 0.08, predicted, "-o", color=INK, lw=1.2, ms=3.5)
+    elif family == "track":
+        letters("ACGTTAGCCATG", 0.2, 0.95)
+        ax.text(1.85, 0.3, "DNA window", ha="center", fontsize=8)
+        bars_with_marks([0.2, 0.5, 0.95, 0.6, 0.3, 0.2, 0.4, 0.25],
+                        [0.3, 0.4, 0.7, 0.72, 0.4, 0.12, 0.3, 0.35], 0.3, 0.35)
+    elif family == "perturbation":
+        control = [0.5, 0.3, 0.7, 0.45, 0.6, 0.35]
+        for i, level in enumerate(control):
+            ax.add_patch(mpatches.Rectangle((0.6 + 0.45 * i, 0.55), 0.32, level,
+                                            facecolor=RULE, edgecolor="none", alpha=0.6))
+        ax.plot(1.66, 1.42, marker="x", color=INK, ms=6, mew=1.5)
+        ax.text(1.85, 0.2, "one gene perturbed", ha="center", fontsize=8)
+        ax.plot([6.1, 9.0], [0.85, 0.85], color=RULE, lw=0.6)
+        bars_with_marks([0.3, -0.12, -0.5, 0.35, 0.12, -0.25],
+                        [0.18, -0.05, -0.32, 0.12, 0.25, -0.38], 0.34, 0.85)
+    elif family == "autoencoder":
+        counts = ["3", "0", "1", "5", "2"]
+        rebuilt = ["2.6", "0.3", "1.2", "4.4", "1.9"]
+        for i, count in enumerate(counts):
+            ax.text(0.75 + 0.55 * i, 0.95, count, ha="center", va="center",
+                    fontsize=9, family=MONO)
+        ax.text(1.85, 0.3, "one cell's counts", ha="center", fontsize=8)
+        for i, (count, mean) in enumerate(zip(counts, rebuilt)):
+            x = 6.45 + 0.66 * i
+            ax.text(x, 1.25, mean, ha="center", va="center", fontsize=9, family=MONO)
+            ax.plot([x, x], [0.72, 1.02], color=EMPHASIS, lw=1.2)
+            ax.text(x, 0.48, count, ha="center", va="center", fontsize=9,
+                    family=MONO, color=RULE)
+    else:
+        raise ValueError(f"Unknown model family: {family}")

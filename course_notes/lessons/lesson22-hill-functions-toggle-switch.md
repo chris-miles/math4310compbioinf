@@ -187,7 +187,7 @@ The short pulse leaves the concentration at $0.234$, below the threshold, and th
 #| code-summary: "Draw the rate balance and the pulse responses"
 #| fig-width: 6
 #| fig-height: 3
-#| fig-cap: "(A) Production 3x^2/(1 + x^2) and removal x; filled and open circles are stable and unstable steady states, and arrows below give the direction of change. (B) Responses to input pulses of level 1 lasting 0.25 or 0.5 (shaded) time units. Only the pulse that carries concentration past the unstable state at 0.382 (dotted) leaves a lasting change."
+#| fig-cap: "The self-activating gene with a = 3. (A) Production 3x^2/(1 + x^2) and removal x; filled and open circles are stable and unstable steady states, and arrows below give the direction of change. (B) Responses to input pulses of level 1 lasting 0.25 or 0.5 (shaded) time units. Only the pulse that carries concentration past the unstable state at 0.382 (dotted) leaves a lasting change."
 #| fig-alt: "Left: an S-shaped curve crosses a line at 0, 0.38, and 2.62, with arrows toward 0 and 2.62. Right: a dashed time course rises to 0.23 and decays; a solid one passes a dotted line and climbs to 2.6."
 times = np.arange(len(long_pulse)) * 0.01
 threshold = (3 - np.sqrt(5)) / 2

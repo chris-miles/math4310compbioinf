@@ -11,6 +11,7 @@
 | Assignment content | assignments/*.md |
 | Layout and visual presentation | site/template.html, site/site.css |
 | Browser interactions | site/site.js |
+| Bibliography and citation format | course_notes/references.bib, site/citations.csl |
 
 The prose, code, figure, and schematic style guides in course_notes/style/ govern the notes. Pandoc and Python build the website from Markdown. The builder supports the cross-reference labels and chunk options described below.
 
@@ -32,13 +33,24 @@ Only set this flag after reviewing the page. Each source file's `published` fiel
 
 The schedule has broad modules and compact weekly rows. Edit `site/schedule.json`: `modules` groups lesson numbers by subject, and each week's `meetings` assigns one lesson or event to each actual class date. The week's `lessons` list must agree with those meetings. A week may cross a module boundary. The builder displays each meeting date, including two midterms and the April 26 Flex day. The checker requires exactly one event on every available Monday or Wednesday, with holidays and spring break excluded. There are 27 meetings: 24 lessons, two midterms, and one Flex day, plus ten problem sets.
 
-Set `assignment` to null for a week without a release. An assignment entry has an ID, label, and due date; Canvas controls submission details. The ID matches its filename without `.md`; entries without a released source remain unlinked. The homepage, lecture index, and assignment catalog share this schedule. April 21 is Lesson 24: Modern Frontiers; April 26 is Flex. Projects and any related deadlines remain undecided.
+Set `assignment` to null for a week without a release. An assignment entry has an ID, label, and due date; Canvas controls submission details. The ID matches its filename without `.md`; entries without a released source remain unlinked. The homepage, lecture index, and assignment catalog share this schedule. April 21 is Lesson 24: Machine Learning in Bioinformatics: Neural Networks and Autoencoders; April 26 is Flex. Projects and any related deadlines remain undecided.
 
 ## Markdown and mathematics
 
 Use ordinary headings, links, lists, tables, and dollar-delimited LaTeX. Citations remain [@needleman1970], with entries in course_notes/references.bib.
 
 For general source credit, put actually consulted sources in front-matter `nocite` (for example `nocite: "@durbin1998, @compeau2015"`) and finish the page with a `#refs` div containing **References**. The bibliography appears in small type below the exercises without a further-reading section. Keep citations beside historical or empirical claims that need attribution.
+
+### How citations and references appear
+
+The source syntax does not change: `[@key]`, `[@key, sec. 7.2]`, `[@a; @b]`, `@key` in running text, and `nocite`. The builder formats them with `site/citations.csl` and links them both ways:
+
+- A citation reads "(Avsec et al. 2021)" or "Kobak and Berens (2019)", with "et al." from three authors. It is a quiet dotted link to its entry. Hovering it, focusing it from the keyboard, or tapping it on a phone shows the full reference in a small card with its DOI link and a **Show in references** link. A click, Enter, or a second tap goes to the entry. Escape or a tap elsewhere closes the card. Without JavaScript the citation is an ordinary link.
+- The reference list is a closed disclosure labeled REFERENCES with a source count, styled like a proof. A citation link opens it at the entry, and print shows it in full. When a page has both kinds of entry, works cited in the text come first under **Cited in the text** and `nocite`-only works follow under **Also drawn on**. Each cited entry ends with ↑ links back to its citations, numbered when there are several; hovering a ↑ names the section.
+- Each entry shows one link: **doi** when the entry has a `doi` field, otherwise the host name of its `url` (for example huber.embl.de), or **arXiv**. Print shows the full address instead. An entry with neither field has no link.
+- The list uses initials and shows three authors before "et al." when there are five or more. Article and web-page titles are in sentence case and book titles in title case. Pandoc lowercases title words, so brace proper nouns in titles, as in `{AlphaFold}`, `{Waddington's}`, or `{DNA}`. For a surname particle that belongs in citations ("van der Maaten"), add `options = {useprefix=true}` to the entry.
+
+In `course_notes/references.bib`, give a `doi` (without the `https://doi.org/` prefix) for every article that has one. Otherwise give a `url` to a stable official page. Keep author names in one form across entries: "Avsec, Žiga" and "Avsec, Ž." become the same initials, but different spellings of a surname would not.
 
 Numbered blocks and references retain the existing syntax:
 
@@ -52,6 +64,28 @@ See @def-example.
 ~~~
 
 Definitions, theorems, examples, exercises, figures, and labeled equations are numbered per lecture. Keep IDs unique across the course. Unresolved references fail the build. Standard Markdown footnotes, raw HTML, fenced divs, and collapsible callouts also work.
+
+### How blocks appear
+
+The source syntax does not change; the builder and site.css set each block's appearance. Every block opens with a small uppercase type label (DEFINITION 3.2, KEY IDEA, ALGORITHM) followed by its title, so the type never depends on color alone. Each family has one hue, used for a soft tint and a colored rule:
+
+| Block | Appearance |
+|---|---|
+| `def-` | Teal-tinted outlined card |
+| `thm-`, `.proof` | Red-tinted outlined card; the proof attaches below it |
+| `exm-` | Green rule along the whole example, no box |
+| `exr-` | Thin grey rule; the label runs into the task ("Exercise 7.1. Run ...") |
+| `.algorithm` | Slate rules above and below, like a typeset algorithm; the bold `**Algorithm: name.**` line becomes its label and title |
+| Key idea callout | Gold tint and rule |
+| `callout-warning`, `callout-important` | Orange tint and rule, labeled CAUTION or IMPORTANT unless the title starts with a short "Label:" |
+| Other `callout-note`, `callout-tip` | Grey tint and rule; a title such as "Check: x" shows CHECK as the label and x as the title |
+| `collapse="true"` callout | Grey outlined panel that opens in place; "Going deeper: x" shows GOING DEEPER and x |
+| `eq-` | Number at the right margin, as (3.1); references still read "Equation 3.1" |
+| Figure | Caption begins "Figure 3.1." below the image |
+
+In a definition, paragraphs that begin `**Input:**` or `**Output:**` hang those labels in a column. Printed output follows its code as an attached panel labeled Output.
+
+A `.proof` is a native disclosure that starts closed and shows **Proof**, or **Proof sketch** when the proof's first word is "Sketch." (the builder drops that word). It attaches to a theorem directly above it; otherwise it stands alone with a light red rule. Proofs and collapsed callouts open by keyboard and without JavaScript. A link to an anchor inside one opens it. They print fully expanded. Folded code (`code-fold`) stays folded in print.
 
 ## Python examples and figures
 

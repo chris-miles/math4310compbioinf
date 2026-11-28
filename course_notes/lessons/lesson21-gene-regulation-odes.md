@@ -90,6 +90,8 @@ plt.show()
 
 Two features of each trace in @fig-regulation-reporter-data carry biological meaning. The *level* at which it settles says how much protein the cell maintains, and the *response time*, for instance the time to cover half the rise, says how quickly the cell adapts. The three cells settle at different levels, yet cover half their rise at about the same time. We want a model that says which cellular process controls each feature, and why measurements of an unregulated reporter in *E. coli* found a response time of about one cell generation [@rosenfeld2002].
 
+This is a different kind of model from the ones in earlier lessons. The Markov chains and hidden Markov models there were *statistical* models: they describe patterns in the data, and their parameters are estimated from it without reference to the process that produced them. A *mechanistic* model is built from the processes themselves, here the making and removal of a protein, so each parameter is a rate that could be measured separately.
+
 The intensity $y_k$ is a measurement; the model describes the protein concentration $x(t)$, which changes continuously between images. For now, assume calibration has removed the background and converted intensity to concentration, and ignore measurement error and the time a new GFP molecule needs to become fluorescent. The forward problem is then the following.
 
 ::: {#def-induction-response}

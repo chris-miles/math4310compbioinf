@@ -16,9 +16,11 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import sys
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 import yaml
 import matplotlib
@@ -51,8 +53,34 @@ def inlines(text: str) -> list:
     return [{"t": "Str", "c": text}]
 
 
-def para(text: str) -> dict:
-    return {"t": "Para", "c": [{"t": "Strong", "c": inlines(text)}]}
+def span(cls: str, content: list) -> dict:
+    return {"t": "Span", "c": [["", [cls], []], content]}
+
+
+def block_heading(label: str, title: list | None = None) -> dict:
+    """A block's heading line: a type label ("Definition 3.2") and an optional title."""
+    content = [span("block-label", inlines(label))]
+    if title:
+        content += [{"t": "Space"}, span("block-title", title)]
+    return {"t": "Para", "c": [{"t": "Strong", "c": content}]}
+
+
+def heading_html(label: str, title: str = "") -> str:
+    text = f'<span class="block-label">{html.escape(label)}</span>'
+    return text + (f' <span class="block-title">{html.escape(title)}</span>' if title else "")
+
+
+CALLOUT_LABELS = {"callout-note": "Note", "callout-tip": "Tip", "callout-warning": "Caution", "callout-important": "Important"}
+
+
+def callout_heading(title: str, kind: str) -> tuple[str, str]:
+    """Split "Going deeper: x" or "Check: x" into a label and a title; otherwise label by callout type."""
+    if title.lower() == "key idea":
+        return "Key idea", ""
+    prefix, colon, rest = title.partition(":")
+    if colon and rest.strip() and len(prefix.split()) <= 2:
+        return prefix.strip(), rest.strip()
+    return CALLOUT_LABELS.get(kind, "Note"), title
 
 
 def walk(value, fn):
@@ -110,7 +138,7 @@ def execute_chunks(body: str, path: Path, route: str) -> str:
         if options.get("echo", label != "setup"):
             block = "\n".join(["~~~python", code, "~~~"])
             if options.get("code-fold"):
-                summary = html.escape(options.get("code-summary", "Show code"))
+                summary = heading_html("Code", options.get("code-summary", "Show code"))
                 block = f"<details class='code-fold'><summary>{summary}</summary>\n\n{block}\n\n</details>"
             parts.append(block)
         if output.getvalue().strip():
@@ -192,20 +220,55 @@ def prepare(path: Path, route: str, number: str = "") -> dict:
                 REFERENCES[ident] = (route, label)
                 classes.append("numbered-block")
                 classes.append(kind)
-                heading = inlines(label)
-                if blocks and blocks[0]["t"] == "Header":
-                    heading += inlines(". ") + blocks.pop(0)["c"][2]
-                blocks.insert(0, {"t": "Para", "c": [{"t": "Strong", "c": heading}]})
+                title = blocks.pop(0)["c"][2] if blocks and blocks[0]["t"] == "Header" else None
+                if kind == "fig" and len(blocks) > 1 and blocks[-1]["t"] == "Para" and not title:
+                    # Lead the caption with its label, as in a printed book.
+                    blocks[-1]["c"][:0] = [{"t": "Strong", "c": [span("block-label", inlines(label + "."))]}, {"t": "Space"}]
+                elif kind == "eq":
+                    # Equation numbers sit at the right margin; references still read "Equation 3.1".
+                    number_text = [span("sr-only", inlines("Equation ")), {"t": "Str", "c": "(" + label.split(" ", 1)[1] + ")"}]
+                    blocks.insert(0, {"t": "Para", "c": [span("equation-number", number_text)]})
+                elif kind == "exr" and not title and blocks and blocks[0]["t"] == "Para":
+                    # Exercises are one task each, so the label runs into the task.
+                    blocks[0]["c"][:0] = [{"t": "Strong", "c": [span("block-label", inlines(label + "."))]}, {"t": "Space"}]
+                else:
+                    blocks.insert(0, block_heading(label, title))
+                if kind == "def":
+                    # Hang the Input and Output labels of a problem statement.
+                    for i, block in enumerate(blocks):
+                        if block["t"] == "Para" and block["c"] and block["c"][0]["t"] == "Strong" and plain(block["c"][0]) in ("Input:", "Output:"):
+                            blocks[i] = {"t": "Div", "c": [["", ["problem-io"], []], [block]]}
             options = dict(pairs)
             if "proof" in classes:
-                blocks.insert(0, para("Proof."))
-            if any(c.startswith("callout-") for c in classes):
+                summary = "Proof"
+                first = blocks[0]["c"] if blocks and blocks[0]["t"] == "Para" else []
+                if first[:1] == [{"t": "Str", "c": "Sketch."}]:
+                    summary = "Proof sketch"
+                    del first[:2 if len(first) > 1 and first[1]["t"] in ("Space", "SoftBreak") else 1]
+                # A native disclosure: keyboard and no-script friendly; site.js opens it for links and print.
+                blocks[:0] = [raw(f'<details class="proof-fold"><summary>{heading_html(summary)}</summary><div class="proof-body">')]
+                blocks.append(raw("</div></details>"))
+            callout = next((c for c in classes if c.startswith("callout-")), None)
+            if callout:
                 title = options.get("title", "Note")
+                # The title becomes the visible heading, not a hover tooltip on the whole box.
+                attr[2] = [pair for pair in pairs if pair[0] != "title"]
+                label, rest = callout_heading(title, callout)
+                if label == "Key idea":
+                    classes.append("key-idea")
                 if options.get("collapse") == "true":
-                    blocks.insert(0, raw(f"<details><summary>{html.escape(title)}</summary>"))
-                    blocks.append(raw("</details>"))
+                    classes.append("callout-collapsible")
+                    blocks.insert(0, raw(f'<details class="callout-fold"><summary>{heading_html(label, rest)}</summary><div class="callout-body">'))
+                    blocks.append(raw("</div></details>"))
                 else:
-                    blocks.insert(0, para(title))
+                    blocks.insert(0, block_heading(label, inlines(rest) if rest else None))
+            if "algorithm" in classes and blocks and blocks[0]["t"] == "Para":
+                lead = blocks[0]["c"]
+                if lead and lead[0]["t"] == "Strong" and lead[0]["c"][:1] == [{"t": "Str", "c": "Algorithm:"}]:
+                    name = lead[0]["c"][1:]
+                    while name and name[0]["t"] in ("Space", "SoftBreak"):
+                        name = name[1:]
+                    blocks[0] = block_heading("Algorithm", name + lead[1:])
         if node.get("t") == "Header":
             ident = node["c"][1][0]
             if ident.startswith("sec-"):
@@ -236,6 +299,92 @@ def relative(target: str, route: str) -> str:
     return os.path.relpath(target, str(Path(route).parent)).replace(os.sep, "/")
 
 
+def link_label(url: str) -> str:
+    """A short visible label for a reference's DOI or URL: "doi", "arXiv", or the site's host name."""
+    host = (urlsplit(url).hostname or url).removeprefix("www.")
+    return {"doi.org": "doi", "dx.doi.org": "doi", "arxiv.org": "arXiv"}.get(host, host)
+
+
+def cite(doc: dict) -> dict:
+    """Format citations with site/citations.csl, then link them both ways and fold the reference list.
+
+    Each citation links to its entry and gets an id (cite-KEY-N); each entry links back to
+    its citations and shows a short "doi" or host-name link. Entries credited only through
+    front-matter nocite are listed after those cited in the text. site.js adds previews.
+    """
+    doc["meta"]["link-citations"] = {"t": "MetaBool", "c": True}
+    doc = json.loads(pandoc(json.dumps(doc), "-f", "json", "-t", "json", "--citeproc",
+                            "--bibliography", str(ROOT / "course_notes/references.bib"),
+                            "--csl", str(ROOT / "site/citations.csl")))
+    uses = defaultdict(list)
+    section = ""
+
+    def anchor(node):
+        nonlocal section
+        if node.get("t") == "Header" and node["c"][0] == 2:
+            section = plain(node["c"][2])
+        if node.get("t") == "Cite":
+            def mark(link):
+                if link.get("t") == "Link" and link["c"][2][0].startswith("#ref-"):
+                    key = link["c"][2][0][len("#ref-"):]
+                    link["c"][0][0] = f"cite-{key}-{len(uses[key]) + 1}"
+                    uses[key].append((link["c"][0][0], section))
+                return link
+            node["c"][1] = walk(node["c"][1], mark)
+        return node
+    doc = walk(doc, anchor)
+
+    def entry(block):
+        key = block["c"][0][0][len("ref-"):]
+
+        def shorten(node):
+            if node.get("t") == "Link":
+                url = node["c"][2][0]
+                node["c"][0][1].append("ref-link")
+                # The short label shows on screen; print shows the full address instead.
+                node["c"][1] = [span("ref-short", inlines(link_label(url))), span("ref-url", inlines(url))]
+            return node
+        block = walk(block, shorten)
+        if uses[key]:
+            many = len(uses[key]) > 1
+            marks = []
+            for i, (ident, where) in enumerate(uses[key], 1):
+                label = "Back to citation" + (f" {i}" if many else "") + (f" in “{where}”" if where else "")
+                marks.append({"t": "Link", "c": [["", [], [["aria-label", label], ["title", label]]],
+                                                 inlines(str(i) if many else "↑"), ["#" + ident, ""]]})
+                marks.append({"t": "Space"})
+            lead = [span("ref-back-arrow", inlines("↑")), {"t": "Space"}] if many else []
+            # No space before the arrows, so they never wrap away from the link before them; site.css spaces them.
+            text = block["c"][1][-1]["c"]
+            while text and text[-1]["t"] in ("Space", "SoftBreak"):
+                text.pop()
+            text.append(span("ref-backlinks", lead + marks[:-1]))
+        return block
+
+    for i, block in enumerate(doc["blocks"]):
+        if block["t"] != "Div" or block["c"][0][0] != "refs":
+            continue
+        entries = [entry(b) for b in block["c"][1] if b["t"] == "Div" and "csl-entry" in b["c"][0][1]]
+        heading = plain([b for b in block["c"][1] if not (b["t"] == "Div" and "csl-entry" in b["c"][0][1])]).strip()
+        cited = [e for e in entries if uses[e["c"][0][0][len("ref-"):]]]
+        drawn_on = [e for e in entries if e not in cited]
+        groups = [("Cited in the text", cited), ("Also drawn on", drawn_on)] if cited and drawn_on else [("", entries)]
+        summary = heading_html(heading or "References") + f' <span class="refs-count">{len(entries)} source{"s" if len(entries) != 1 else ""}</span>'
+        # A native disclosure like the proofs: closed by default, opened by links to an entry and by print.
+        body = [raw(f'<details class="refs-fold"><summary>{summary}</summary><div class="refs-body">')]
+        for title, group in groups:
+            if title:
+                body.append(raw(f'<p class="refs-group">{title}</p>'))
+            body.append({"t": "Div", "c": [["", ["csl-bib-body"], []], group]})
+        body.append(raw("</div></details>"))
+        # No "references" class: Pandoc would give the wrapper a list role that belongs to the groups.
+        doc["blocks"][i] = {"t": "Div", "c": [["refs", [], []], body if entries else []]}
+    doc["blocks"] = [b for b in doc["blocks"] if not (b["t"] == "Div" and b["c"][0][0] == "refs" and not b["c"][1])]
+    for key in ("bibliography", "csl", "link-citations"):
+        doc["meta"].pop(key, None)
+    return doc
+
+
 def render(page: dict, lectures: list[dict]) -> None:
     route = page["route"]
     prefix = "../" * len(Path(route).parent.parts)
@@ -258,6 +407,8 @@ def render(page: dict, lectures: list[dict]) -> None:
                 node["c"][2][0] = re.sub(r"\.(?:qmd|md)(?=#|$)", ".html", url)
         return node
     doc = walk(page["doc"], links)
+    if page["meta"].get("nocite") or '"t": "Cite"' in json.dumps(doc):
+        doc = cite(doc)
     nav = [("Schedule", "index.html#course-schedule"),
            ("Course info", "course-info.html"),
            ("Reference", "appendices/computing-math-reference.html"),
@@ -286,8 +437,7 @@ def render(page: dict, lectures: list[dict]) -> None:
     for key in ("nav", "breadcrumb", "pagination"):
         doc["meta"][key] = {"t": "MetaBlocks", "c": [raw(meta[key])]}
     args = ["-f", "json", "-t", "html5", "--standalone", "--template", str(ROOT / "site/template.html"),
-            "--mathjax=https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js", "--highlight-style=tango",
-            "--citeproc", "--bibliography", str(ROOT / "course_notes/references.bib")]
+            "--mathjax=https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js", "--highlight-style=tango"]
     if page["meta"].get("toc", True):
         args += ["--toc", "--toc-depth=2"]
     target = OUT / route
@@ -389,11 +539,23 @@ def catalogs() -> dict[str, str]:
     return {"WEEKLY_SCHEDULE": schedule, "LECTURE_CATALOG": "\n\n".join(groups), "ASSIGNMENT_CATALOG": assignment_list, "DATA_CATALOG": data_list, "DATA_STATUS": "Download the datasets below. Small examples are also included directly in the lecture code." if datasets else "There are no downloadable datasets yet. Small examples are included directly in the lecture code."}
 
 
+def _clear_readonly_and_retry(function, path, _excinfo) -> None:
+    """Retry a failed removal after clearing the read-only attribute.
+
+    Windows refuses to remove a read-only folder, and some sync tools
+    mark folders read-only.
+    """
+    os.chmod(path, stat.S_IWRITE)
+    function(path)
+
+
 def main() -> None:
     if OUT.resolve() != (ROOT / "_site").resolve():
         raise ValueError("Unexpected output directory")
     if OUT.exists():
-        shutil.rmtree(OUT)
+        # `onerror` was renamed `onexc` in Python 3.12.
+        handler = "onexc" if sys.version_info >= (3, 12) else "onerror"
+        shutil.rmtree(OUT, **{handler: _clear_readonly_and_retry})
     (OUT / "assets/figures").mkdir(parents=True)
     for filename in ("site.css", "site.js"):
         shutil.copy2(ROOT / "site" / filename, OUT / "assets" / filename)

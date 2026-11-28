@@ -275,9 +275,9 @@ Reference with `@def-alphabet`. The site builder numbers per lesson ("Definition
 | `exm-` | A worked example |
 | `exr-` | End-of-lesson exercise, one task each; multi-part problems belong in problem sets |
 
-The builder still accepts `lem-`, `cor-`, and `prp-`, but lessons do not use them. The site draws definitions and theorems in hairline boxes and sets worked examples (`exm-`) between hairline rules, so a reader can find them again. A box holds only the statement or the worked calculation; motivation, interpretation, and bridges stay in the surrounding prose. Box what a reader will return to, such as a problem statement, a key result, or a traced example, not every calculation or remark.
+The builder still accepts `lem-`, `cor-`, and `prp-`, but lessons do not use them. The site gives each kind of block a small uppercase label and its own soft hue: definitions and theorems are tinted cards, and worked examples (`exm-`) carry a rule down their left edge, so a reader can find them again. A box holds only the statement or the worked calculation; motivation, interpretation, and bridges stay in the surrounding prose. Box what a reader will return to, such as a problem statement, a key result, or a traced example, not every calculation or remark.
 
-Proofs and proof sketches go in `::: {.proof}` directly after the statement. The site builder labels it "Proof." Open a sketch with "Sketch." as the first word.
+Proofs and proof sketches go in `::: {.proof}` directly after the statement. The site builder turns it into a foldout labelled "Proof", closed until the reader opens it. Open a sketch with "Sketch." as the first word; the builder then labels the foldout "Proof sketch" and drops that word.
 
 Unnumbered structure:
 
@@ -299,7 +299,7 @@ Do not use `callout-note` with a "Definition:" title in place of a `def-` block;
 ## Web style and branding
 
 - The website uses University of Utah core colors for major UI: Utah Red `#BE0000`, black, white, and neutral greys.
-- Accent colors are subordinate. Use them only for small elements such as callout borders, charts, or infographics. Do not use accent colors for headings, links, page backgrounds, or other major brand-bearing elements.
+- Accent colors are subordinate. Use them for lesson blocks (soft tints, rules, and labels that tell definitions, theorems, examples, and callouts apart), charts, and infographics. Do not use accent colors for headings, links, page backgrounds, or other major brand-bearing elements.
 - Avoid blue or purple as stand-alone interface colors; they can read as other regional university colors.
 - Headings use Montserrat Bold when available. Body copy uses Source Sans when available, with system sans-serif fallbacks.
 
@@ -337,7 +337,7 @@ Keep bibliography entries in `course_notes/references.bib`. Cite non-trivial his
 :::
 ```
 
-The website renders the bibliography in small, readable type. Do not add a "Further reading" section or prose claiming exact chapter-by-chapter provenance. References give credit; they are not assigned reading. Only cite sources actually checked. Keep exact internal source notes in ignored working material when useful.
+The website renders the bibliography in small, readable type inside a foldout that starts closed, with works cited in the text listed apart from those credited through `nocite`; an inline citation shows its full reference on hover or tap. In `references.bib`, give a `doi` (or else a `url`) so the entry links to the paper, and brace proper nouns in titles so they keep their capitals. Do not add a "Further reading" section or prose claiming exact chapter-by-chapter provenance. References give credit; they are not assigned reading. Only cite sources actually checked. Keep exact internal source notes in ignored working material when useful.
 
 ## Patterns to remove during editing
 

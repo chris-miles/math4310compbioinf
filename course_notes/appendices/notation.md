@@ -77,6 +77,14 @@ Symbols are defined when they first appear in a lesson. Some letters have differ
 | $q$, $r$, $c$ | Variances of $w_k$ and $v_k$, and the reporter gain in $y_k=c\,x_k+v_k$ |
 | $e_k=x_k-x^*$, $\lambda=1-\alpha h$ | Deviation from steady state and its per-step Euler multiplier |
 | $\sigma_x^2=q/(1-\lambda^2)$, $\rho(\ell)$ | Stationary concentration variance and the readings' autocorrelation at lag $\ell$ |
+| $(x_i,c_i)$, $f_\theta$, $\mathcal L(\theta)$ | Example with features and target, fitted function with parameters $\theta$, and loss in the machine-learning lesson |
+| $w$, $b$, $u=xw+b$, $\sigma(u)=1/(1+e^{-u})$ | Weights, constant, and score of logistic regression (a log-odds in nats), and the logistic function; no standard deviation appears in that lesson |
+| $\nabla\mathcal L$, $\eta$, $B$, $\kappa$ | Gradient of the loss, gradient-descent step size, mini-batch of examples, and curvature of a one-parameter loss at its minimum |
+| $\phi$, $W^{(1)},b^{(1)},w^{(2)},b^{(2)}$, $h$, $v$ | Hidden-layer nonlinearity, weights and constants of a one-hidden-layer network, hidden values, and output score |
+| $\delta^{(1)},\delta^{(2)}$ | Backpropagated errors at the hidden and output layers |
+| $W_{\rm enc}$, $W_{\rm dec}$, $M$, $t_i$, $\hat z_i$ | Linear encoder and decoder, an invertible $r\times r$ matrix mixing the codes, an autoencoder's code (generalizing a PCA score), and its reconstruction |
+| $\hat c=f_\theta(x)$, $\mathcal L_i$, $S$, $P_\theta$, $D_i$ | In that lesson's closing section: a model's output for one example, the example's term of the loss, a set of hidden sequence positions, a decoder's probability for a count, and a penalty on an autoencoder's codes |
+| $\tau$ | Hidden progress of a simulated cell along a process |
 
 In the toy HMM, state $B$ denotes background and state $I$ denotes an island-like region. Observation $S$ groups C/G and observation $W$ groups A/T. These observation symbols are distinct from the window score $S(x)$.
 

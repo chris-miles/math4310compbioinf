@@ -357,7 +357,7 @@ Intrinsic versus extrinsic is a different question from process versus measureme
 
 Additive disturbances are an approximation. At low molecule counts the size of fluctuations depends on the count itself, and additive noise can even push a modeled concentration below zero. Uneven splitting of molecules at division adds a jump at division times rather than a steady stream of small disturbances. A real reporter also has a gain and background, $y_k=c\,x_k+b+v_k$. With $c$ unknown, doubling $c$ while halving every concentration leaves the readings unchanged, so absolute concentrations cannot be recovered from readings alone. Autocorrelations, the removal rate, and the cell's share of the variance are unchanged by this rescaling.
 
-The three dynamics lessons built a model, found its persistent states, and asked what noisy readings can and cannot reveal about a hidden state. Lesson 24 returns to sequencing: what longer reads and references built from many genomes recover that short reads against one reference could not.
+The three dynamics lessons built a model, found its persistent states, and asked what noisy readings can and cannot reveal about a hidden state. Each parameter in those models was a rate with a meaning. Lesson 24 turns to the opposite kind of model, a flexible function whose many parameters are fitted to examples, and reuses Euler's step to fit it.
 
 ## Exercises
 

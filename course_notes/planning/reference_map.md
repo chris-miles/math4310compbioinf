@@ -279,7 +279,7 @@ Argument against inclusion:
 
 Decision:
 
-- Keep ML language around method choice, validation, overfitting, and embeddings. Do not make supervised ML a module.
+- Keep ML language around method choice, validation, overfitting, and embeddings. Do not make supervised ML a module. Lesson 24 teaches logistic regression as the first example of a function fitted by gradient descent.
 
 ### Deep Learning / Foundation Models
 
@@ -294,4 +294,4 @@ Argument against inclusion:
 
 Decision:
 
-- Mention on final synthesis day as an extension of scoring functions, embeddings, and sequence models.
+- Teach the general method in one closing lesson (Lesson 24): a loss and gradient descent, one small neural network with backpropagation, and autoencoders related to PCA, all in NumPy on the course's own examples. Mention named models only in a short closing table that states each as examples, a function, and a loss, with one cited limitation apiece. No deep-learning module and no library tutorial. The local library covers units, backpropagation, and held-out evaluation (Hampton, Part 3; MSMB chapter 12). It has nothing on autoencoders or the current model families, for which the lesson cites primary papers.

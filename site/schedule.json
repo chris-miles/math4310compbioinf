@@ -46,7 +46,7 @@
     },
     {
       "id": "biological-systems",
-      "title": "Models of Biological Systems",
+      "title": "Mechanistic Models of Biological Systems",
       "lessons": [
         21,
         22,
@@ -55,7 +55,7 @@
     },
     {
       "id": "synthesis",
-      "title": "Synthesis",
+      "title": "Machine Learning",
       "lessons": [
         24
       ]
@@ -376,7 +376,7 @@
     },
     {
       "week": 15,
-      "topic": "Noisy dynamics and modern frontiers",
+      "topic": "Noisy dynamics and machine learning",
       "lessons": [
         23,
         24
