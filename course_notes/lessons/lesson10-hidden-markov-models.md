@@ -150,6 +150,10 @@ Running the machine on a computer shows what kind of data the model treats as ty
 ::: {.algorithm}
 **Algorithm: simulate an HMM.**
 
+**Input:** an HMM with states $Q$ and parameters $p$, $A$, $E$, and a length $n$.
+
+**Output:** observations $x=x_1\ldots x_n$ and a hidden path $\pi=\pi_1\ldots\pi_n$.
+
 1. Draw $\pi_1$ with probabilities $p_k$, then draw $x_1$ with probabilities $e_{\pi_1}(b)$.
 2. For $i=2,\ldots,n$, draw $\pi_i$ with probabilities $a_{\pi_{i-1}\ell}$, $\ell\in Q$, then draw $x_i$ with probabilities $e_{\pi_i}(b)$.
 3. Return the observations $x$ and the hidden path $\pi$.
@@ -306,6 +310,10 @@ The mixed path wins among these three because it uses island emissions for the t
 ::: {.algorithm}
 **Algorithm: score a specified HMM path.**
 
+**Input:** HMM parameters $p$, $A$, $E$, observations $x$, and a hidden path $\pi$ of the same length.
+
+**Output:** the joint probability $P(x,\pi)$.
+
 1. Multiply the initial probability and first emission probability.
 2. At each later position, multiply by the transition into its state and the emission from that state.
 3. Return the product.
@@ -347,6 +355,10 @@ For $x=\texttt{SSW}$, all eight paths sum to $P(x)=0.1368$. The best path, $\tex
 
 ::: {.algorithm}
 **Algorithm: sum over a tiny hidden-path space.**
+
+**Input:** HMM parameters $p$, $A$, $E$ with $K$ states, and observations $x=x_1\ldots x_n$.
+
+**Output:** $P(x)$ and the joint probability $P(x,\pi)$ of every path.
 
 1. Generate all $K^n$ paths.
 2. Compute each path joint probability.

@@ -215,6 +215,10 @@ The likelihood ratio for `CGTA` is $2^{1.152}\approx2.22$. Threshold zero calls 
 ::: {.algorithm}
 **Algorithm: score a window by log odds.**
 
+**Input:** a window $x=x_1\ldots x_n$, chain parameters $q^+,q^-,A^+,A^-$, and a threshold $c$.
+
+**Output:** the label island if $S(x)>c$, and background otherwise.
+
 1. Set the score to the initial-base log ratio.
 2. For every adjacent pair $x_{i-1}x_i$, add its transition log ratio.
 3. Compare the total with threshold $c$.
@@ -293,7 +297,14 @@ Each step adds the table entry for the newest adjacent pair, so plotting $S_i$ a
 
 ::: {.algorithm}
 **Algorithm: accumulate evidence along a sequence.**
-Set $S_1$ to the initial-base log ratio. For $i=2,\ldots,n$, add $\beta(x_{i-1},x_i)$ to $S_{i-1}$ to obtain $S_i$. Return $S_1,\ldots,S_n$.
+
+**Input:** a sequence $x=x_1\ldots x_n$, its initial-base log ratio, and the pair contributions $\beta$.
+
+**Output:** the prefix scores $S_1,\ldots,S_n$.
+
+1. Set $S_1$ to the initial-base log ratio.
+2. For $i=2,\ldots,n$, add $\beta(x_{i-1},x_i)$ to $S_{i-1}$ to obtain $S_i$.
+3. Return $S_1,\ldots,S_n$.
 :::
 
 ```{.python .execute}

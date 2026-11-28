@@ -132,7 +132,14 @@ To see this, write $x_i-m=(x_i-\bar x_C)+(\bar x_C-m)$ and expand the square. Th
 ::: {.algorithm}
 **Algorithm: Lloyd's algorithm for K-means.**
 
-Choose $K$ starting centers, for example $K$ distinct cells. Repeat: (1) assign each cell to its nearest center, keeping its current center if that one ties for nearest; (2) move each center to the mean of its cells. Stop when an assignment changes no label. If a cluster empties, its center stays where it was.
+**Input:** cell profiles $x_1,\ldots,x_n\in\mathbb R^p$ and a number of clusters $K$.
+
+**Output:** labels $c_1,\ldots,c_n$ and centers $m_1,\ldots,m_K$.
+
+1. Choose $K$ starting centers, for example $K$ distinct cells.
+2. Repeat the following two steps, and stop when an assignment changes no label:
+   a. Assign each cell to its nearest center, keeping its current center if that one ties for nearest.
+   b. Move each center to the mean of its cells. If a cluster empties, its center stays where it was.
 :::
 
 ::: {#thm-lloyd-descent}
@@ -266,7 +273,14 @@ Cell $i$ can select $i'$ without being selected in return. The union convention 
 ::: {.algorithm}
 **Algorithm: construct a union k-nearest-neighbor graph.**
 
-For each cell, compute its distances to all other cells, sort them, and select the nearest $k$, breaking ties by row order. Add an undirected edge for each selected pair, once even if both ends select it.
+**Input:** cell profiles $x_1,\ldots,x_n$ and a neighbor count $k$.
+
+**Output:** the union $k$-nearest-neighbor graph.
+
+1. For each cell:
+   a. Compute its distances to all other cells.
+   b. Sort them and select the nearest $k$, breaking ties by row order.
+2. Add an undirected edge for each selected pair, once even if both ends select it.
 :::
 
 ::: {#exm-knn-six-cells}

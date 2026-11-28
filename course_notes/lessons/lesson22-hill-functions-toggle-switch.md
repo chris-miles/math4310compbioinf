@@ -28,7 +28,7 @@ cf.use_style()
 
 In Lesson 21, a protein made at a constant rate $\beta$ and removed at rate $\alpha x$ approached the single steady state $x^*=\beta/\alpha$ from every starting concentration. Any earlier treatment was forgotten within a few relaxation times $1/\alpha$. Yet a differentiated cell keeps its identity long after the signals that set it have disappeared, while neighbors with the same genome keep a different one. Describing that memory needs regulation in which the cell's current state shapes its future production.
 
-Gardner, Cantor, and Collins built such a circuit in the bacterium *Escherichia coli* [@gardner2000]. A plasmid, a small DNA circle separate from the bacterial chromosome, carried genes for two repressors, proteins that bind DNA to reduce transcription: LacI and a temperature-sensitive repressor from bacteriophage λ. Each gene had a promoter blocked by the other repressor. The gene for green fluorescent protein (GFP) is transcribed with the λ repressor, so a green cell is making the λ repressor while LacI production is shut off. Two transient inputs push the circuit: the chemical IPTG disables LacI, and a pulse of heat disables the λ repressor.
+Such a circuit was built in the bacterium *Escherichia coli* in 2000 [@gardner2000]. A plasmid, a small DNA circle separate from the bacterial chromosome, carried genes for two repressors, proteins that bind DNA to reduce transcription: LacI and a temperature-sensitive repressor from bacteriophage λ. Each gene had a promoter blocked by the other repressor. The gene for green fluorescent protein (GFP) is transcribed with the λ repressor, so a green cell is making the λ repressor while LacI production is shut off. Two transient inputs push the circuit: the chemical IPTG disables LacI, and a pulse of heat disables the λ repressor.
 
 The readout came from a *flow cytometer*, which passes cells one at a time through a laser and records each cell's scattered light and fluorescence. One record is one cell; a culture's thousands of records are summarized as a fluorescence histogram, on a logarithmic axis because expression spans orders of magnitude.
 
@@ -212,7 +212,7 @@ plt.show()
 
 ## The toggle switch: two repressors in a loop
 
-Gardner's circuit has no self-activating gene, but two negatives make a positive: if protein 1 rises, protein 2's production falls, and less protein 2 lets protein 1's production rise further. Mutual repression is a positive feedback loop, so we expect the same threshold behavior. Let $u$ and $v$ be the two repressor concentrations, scaled as above, and assume the two genes share the same maximal production, threshold, and Hill coefficient. With the scaled Hill repression function
+The toggle switch has no self-activating gene, but two negatives make a positive: if protein 1 rises, protein 2's production falls, and less protein 2 lets protein 1's production rise further. Mutual repression is a positive feedback loop, so we expect the same threshold behavior. Let $u$ and $v$ be the two repressor concentrations, scaled as above, and assume the two genes share the same maximal production, threshold, and Hill coefficient. With the scaled Hill repression function
 $$
 H(z)=\frac{a}{1+z^n},
 $$
@@ -356,7 +356,7 @@ The bound $|H'(s)|<n$ shows why cooperativity is needed: the Hill coefficient ca
 
 ## What the switch model explains, and what it leaves out
 
-The model accounts qualitatively for the first two histograms. The near-threshold histogram exposes its main omission: in @eq-toggle, cells with the same starting point follow the same trajectory, so the model alone would put a whole culture on one side of the boundary. Gardner and colleagues attributed the two populations to fluctuations in gene expression that scatter cells near the threshold [@gardner2000]. Mutually repressing transcription factors, such as PU.1 and GATA1 in blood progenitor cells, have been modeled with circuits of this kind as an account of how a cell-fate decision is held in place [@bhattacharya2011].
+The model accounts qualitatively for the first two histograms. The near-threshold histogram exposes its main omission: in @eq-toggle, cells with the same starting point follow the same trajectory, so the model alone would put a whole culture on one side of the boundary. The original study attributed the two populations to fluctuations in gene expression that scatter cells near the threshold [@gardner2000]. Mutually repressing transcription factors, such as PU.1 and GATA1 in blood progenitor cells, have been modeled with circuits of this kind as an account of how a cell-fate decision is held in place [@bhattacharya2011].
 
 Fluctuations raise a question the deterministic model cannot answer. A real fluctuation in concentration that carries a cell across the diagonal leaves it in the other persistent state, while an error that moves only the recorded reading changes nothing about the cell. When a reporter trace jumps toward the other state, how can we tell which happened? Lesson 23 separates these two kinds of noise.
 

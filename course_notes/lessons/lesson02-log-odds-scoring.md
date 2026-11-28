@@ -161,6 +161,10 @@ Because the model treats columns identically and independently, the count table 
 ::: {.algorithm}
 **Algorithm: score a fixed ungapped alignment.**
 
+**Input:** strings $x$ and $y$, related-model pair probabilities $p_{ab}$, and background frequencies $q_a$.
+
+**Output:** the log-odds score $S(x,y)$ in bits.
+
 1. Check that the strings have equal length.
 2. For each aligned pair, divide its related-model probability by its background probability.
 3. Add the base-2 logarithms of these ratios.
@@ -299,7 +303,14 @@ The expectation describes repeated sampling. In @fig-log-odds-composition-walk, 
 
 ::: {.algorithm}
 **Algorithm: compare score accumulation under the two models.**
-Draw independent ordered pairs from each supplied model. Score each stream first by match $+1$/mismatch $-1$, then by its calibrated log-odds table. Plot the running sums against the number of observed pairs.
+
+**Input:** the pair models $M$ and $R$.
+
+**Output:** running score sums for a stream of pairs from each model, under both scores.
+
+1. Draw independent ordered pairs from each supplied model.
+2. Score each stream first by match $+1$/mismatch $-1$, then by its calibrated log-odds table.
+3. Plot the running sums against the number of observed pairs.
 :::
 
 ```{.python .execute}

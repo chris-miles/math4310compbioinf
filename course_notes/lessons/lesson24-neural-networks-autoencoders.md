@@ -91,11 +91,16 @@ Choose every change against its own slope, $\Delta\theta_j=-\eta\,\partial\mathc
 
 ::: {.algorithm}
 **Algorithm: gradient descent.**
-From starting parameters $\theta_0$, repeat
-$$
-\theta_{k+1}=\theta_k-\eta\,\nabla\mathcal L(\theta_k)
-$$
-for a chosen number of steps, recording the loss along the way.
+
+**Input:** a loss $\mathcal L(\theta)$, starting parameters $\theta_0$, a step size $\eta>0$, and a number of steps.
+
+**Output:** the final parameters and the loss recorded at each step.
+
+1. Start from the parameters $\theta_0$.
+2. Repeat for the chosen number of steps, recording the loss along the way:
+   $$
+   \theta_{k+1}=\theta_k-\eta\,\nabla\mathcal L(\theta_k).
+   $$
 :::
 
 ```{.python .execute}
@@ -458,6 +463,10 @@ In both layers the derivative for a weight is the input it multiplies times the 
 
 ::: {.algorithm}
 **Algorithm: backpropagation for one hidden layer.**
+
+**Input:** examples $(x_i,c_i)$ and the weights and constants $W^{(1)}$, $b^{(1)}$, $w^{(2)}$, $b^{(2)}$.
+
+**Output:** the partial derivatives of the loss with respect to all of them.
 
 1. Forward sweep: for every cell compute $u_i$, $h_i$, and the output $f_\theta(x_i)$.
 2. Backward sweep: compute the output error $\delta^{(2)}_i=f_\theta(x_i)-c_i$, then the hidden errors $\delta^{(1)}_i=\bigl(\delta^{(2)}_i\,w^{(2)\top}\bigr)\odot\phi'(u_i)$, where $\odot$ multiplies entry by entry.

@@ -253,6 +253,10 @@ An annotation can therefore report a likely region while assigning only moderate
 ::: {.algorithm}
 **Algorithm: forward-backward inference.**
 
+**Input:** an HMM with states $Q$ and parameters $p$, $A$, $E$, and observations $x=x_1\ldots x_n$ with $P(x)>0$.
+
+**Output:** the posterior probabilities $\gamma_k(i)$ for every position $i$ and state $k$.
+
 1. Fill the forward table left to right and sum its final column.
 2. Fill the backward table right to left, starting with ones.
 3. At every position, multiply corresponding forward and backward entries and divide by the sequence probability.

@@ -149,10 +149,15 @@ Hierholzer's algorithm follows the proof. It postpones adding a node to the answ
 ::: {.algorithm}
 **Algorithm: construct an Eulerian path.**
 
-1. Start at the node with degree difference 1, or any node with an outgoing edge for a cycle.
-2. If the current node has an unused edge, remove it and push its endpoint on a stack.
-3. Otherwise, pop the node into the output.
-4. Reverse the output and verify that it contains $|E|+1$ nodes.
+**Input:** a directed multigraph with edge set $E$ whose degree differences meet @thm-directed-euler-path.
+
+**Output:** an Eulerian path, as a list of $|E|+1$ nodes.
+
+1. Start at the node with degree difference 1, or any node with an outgoing edge for a cycle, and push it on a stack.
+2. While the stack is nonempty, let the current node be the node on top of the stack:
+   a. If the current node has an unused edge, remove it and push its endpoint on the stack.
+   b. Otherwise, pop the node into the output.
+3. Reverse the output and verify that it contains $|E|+1$ nodes.
 :::
 
 ```{.python .execute}

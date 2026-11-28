@@ -186,6 +186,10 @@ The logarithm converts products into sums and preserves order. Base 2 reports ev
 ::: {.algorithm}
 **Algorithm: score a sequence under a Markov chain.**
 
+**Input:** a sequence $x=x_1\ldots x_n$, initial probabilities $q$, and a transition matrix $A$.
+
+**Output:** the log-likelihood $\log P(x)$.
+
 1. Start with $\log q_{x_1}$.
 2. For each adjacent pair $x_{i-1}x_i$, add $\log a_{x_{i-1}x_i}$.
 3. Return the sum.
@@ -266,6 +270,10 @@ When fitting separate sequence records, keep their boundaries: records `ACG` and
 
 ::: {.algorithm}
 **Algorithm: simulate a Markov chain.**
+
+**Input:** an initial distribution $q$, a transition matrix $A$, and a length $n$.
+
+**Output:** a random sequence $X_1\ldots X_n$ drawn from the chain.
 
 1. Draw $X_1$ from the initial distribution $q$.
 2. For $i=2,\ldots,n$, draw $X_i$ from row $X_{i-1}$ of $A$.

@@ -255,7 +255,16 @@ where $x_k$ approximates $x(kh)$. For the production-removal model, $f(x)=\beta-
 
 ::: {.algorithm}
 **Algorithm: forward Euler for production and removal.**
-Given $\beta$, $\alpha$, $x_0$, a step $h$, and a number of steps $n$: set $x_0$. For $k=0,\ldots,n-1$, compute the net rate $\beta-\alpha x_k$ and set $x_{k+1}=x_k+h(\beta-\alpha x_k)$. Return $x_0,\ldots,x_n$, approximating $x(0),\ldots,x(nh)$.
+
+**Input:** $\beta$, $\alpha$, $x_0$, a step $h$, and a number of steps $n$.
+
+**Output:** approximate concentrations $x_0,\ldots,x_n$.
+
+1. Set $x_0$.
+2. For $k=0,\ldots,n-1$:
+   a. Compute the net rate $\beta-\alpha x_k$.
+   b. Set $x_{k+1}=x_k+h(\beta-\alpha x_k)$.
+3. Return $x_0,\ldots,x_n$, approximating $x(0),\ldots,x(nh)$.
 :::
 
 ::: {#exm-regulation-euler-hand}

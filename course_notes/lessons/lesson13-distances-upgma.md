@@ -162,12 +162,16 @@ This update avoids revisiting every original pair.
 
 ::: {.algorithm}
 **Algorithm: UPGMA.**
-Initialize singleton clusters, each with size one and height zero.
 
-1. Choose two distinct active clusters $C,D$ with smallest distance $\delta$.
-2. Create their parent at height $\delta/2$. Its branches to their roots have lengths $\delta/2-h_C$ and $\delta/2-h_D$.
-3. Replace $C,D$ by $C\cup D$, whose size is $|C|+|D|$. Update its distances to the other clusters by the size-weighted formula.
-4. Repeat until one cluster remains; its node is the root. Break ties by a stated rule.
+**Input:** an $n\times n$ distance matrix $D=(d_{ij})$.
+
+**Output:** a rooted tree with the $n$ samples as tips, node heights, and branch lengths.
+
+1. Initialize singleton clusters, each with size one and height zero.
+2. Choose two distinct active clusters $C,D$ with smallest distance $\delta$.
+3. Create their parent at height $\delta/2$. Its branches to their roots have lengths $\delta/2-h_C$ and $\delta/2-h_D$.
+4. Replace $C,D$ by $C\cup D$, whose size is $|C|+|D|$. Update its distances to the other clusters by the size-weighted formula.
+5. Repeat steps 2 to 4 until one cluster remains; its node is the root. Break ties by a stated rule.
 :::
 
 The merge distances never decrease. If $\delta$ is the current minimum, each distance from the new cluster is a weighted average of two distances that are both at least $\delta$:

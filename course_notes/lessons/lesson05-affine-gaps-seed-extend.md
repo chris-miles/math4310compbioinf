@@ -27,7 +27,7 @@ cf.use_style()
 
 ## Gap opening and extension
 
-Platelet-derived growth factor (PDGF) is a human protein that signals cells to divide. In 1983 Russell Doolittle and colleagues obtained partial amino-acid sequences of PDGF and searched the protein records of the day. The closest match was the product of *v-sis*, the gene that lets a monkey virus cause tumors, which suggested that the virus causes cancer by supplying a growth signal that never switches off [@doolittle1983; @waterfield1983; @compeau2015]. Such a search needs a scoring rule for each proposed correspondence and a strategy for finding useful candidates among many records.
+Platelet-derived growth factor (PDGF) is a human protein that signals cells to divide. In 1983 two research groups determined partial amino-acid sequences of PDGF and searched the protein records of the day. The closest match was the product of *v-sis*, the gene that lets a monkey virus cause tumors, which suggested that the virus causes cancer by supplying a growth signal that never switches off [@doolittle1983; @waterfield1983; @compeau2015]. Such a search needs a scoring rule for each proposed correspondence and a strategy for finding useful candidates among many records.
 
 First consider the scoring rule. A single slip during DNA replication or repair can remove or duplicate several consecutive bases, so one run of missing letters often records one event rather than several [@compeau2015]. The linear gap score from earlier lessons charges by the number of missing letters alone: one length-$\ell$ gap and $\ell$ separate one-letter gaps both score $\ell g$. It cannot express a preference for one longer event over several separate events. An *affine* gap score gives starting a gap a different cost from continuing it.
 
@@ -167,6 +167,10 @@ Each of the three tables has $(n+1)(m+1)$ entries. An interior entry compares at
 ::: {.algorithm}
 **Algorithm: score a global alignment with affine gaps.**
 
+**Input:** strings $x$ and $y$, a substitution score $s$, and gap costs $d_o$ and $d_e$.
+
+**Output:** the optimal global score under affine gaps.
+
 1. Create three tables for paired-letter, letter/gap, and gap/letter endings; initialize impossible states to $-\infty$.
 2. Set the origin and gap-only borders using the stated global boundary rules.
 3. In row order, fill all three states at each interior cell using @eq-affine-recurrence.
@@ -228,6 +232,10 @@ A *seed* is a short pattern from the query used to find candidate positions in a
 
 ::: {.algorithm}
 **Algorithm: seed and extend.**
+
+**Input:** a query, a target, a seed length $k$, and pair scores.
+
+**Output:** scored candidate alignments between the query and the target.
 
 1. Build an index from target $k$-mers to their positions.
 2. Look up each query $k$-mer in the index.

@@ -143,6 +143,10 @@ Every continuation from a cell adds the same score to all paths that reach it, s
 ::: {.algorithm}
 **Algorithm: fill the global-alignment table.**
 
+**Input:** strings $x$ and $y$, a substitution score $s$, and a linear gap score $g<0$.
+
+**Output:** the optimal global score $F(n,m)$.
+
 1. Create an $(n+1)\times(m+1)$ table.
 2. Set the boundary values.
 3. Fill interior cells in row or column order using @eq-global-recurrence.
@@ -239,6 +243,10 @@ A *backpointer* from $(i,j)$ records a predecessor whose candidate attains the m
 
 ::: {.algorithm}
 **Algorithm: recover one optimal global alignment.**
+
+**Input:** the filled table $F$ and its backpointers.
+
+**Output:** an optimal global alignment of $x$ and $y$.
 
 1. Start at $(n,m)$.
 2. Follow one backpointer to a predecessor.
@@ -387,7 +395,14 @@ A traceback implementation can return the correct table value beside the wrong a
 ::: {.algorithm}
 **Algorithm: check an alignment score.**
 
-Scan the displayed columns, reject a gap-gap column, and add the specified score for each letter pair or gap. Compare the total with the reported optimum and check that removing gaps recovers both inputs.
+**Input:** a displayed alignment, the scores $s$ and $g$, the input strings $x$ and $y$, and the reported optimum.
+
+**Output:** whether the alignment is valid and attains the reported optimum.
+
+1. Scan the displayed columns and reject a gap-gap column.
+2. Add the specified score for each letter pair or gap.
+3. Compare the total with the reported optimum.
+4. Check that removing gaps recovers both inputs.
 :::
 
 ```{.python .execute}

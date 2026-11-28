@@ -291,7 +291,16 @@ Rotating, reflecting, or shifting every point by $y_i'=Ry_i+b$, with $R$ an orth
 
 ::: {.algorithm}
 **Algorithm: t-SNE by gradient descent.**
-Compute the $p_{ij}$ at the target perplexity and start from small random positions with a fixed seed. Repeatedly compute $w_{ij}$, $q_{ij}$, and @eq-tsne-gradient, then move each $y_i$ a step against the gradient plus a fraction of its previous move (momentum). For the first 250 iterations multiply every $p_{ij}$ by 12 (early exaggeration), so attraction dominates while groups form.
+
+**Input:** score vectors $t_1,\ldots,t_n$ and a target perplexity.
+
+**Output:** a t-SNE embedding $Y=(y_1,\ldots,y_n)$ in $\mathbb R^2$.
+
+1. Compute the $p_{ij}$ at the target perplexity.
+2. Start from small random positions with a fixed seed.
+3. Repeat the following steps. For the first 250 iterations multiply every $p_{ij}$ by 12 (early exaggeration), so attraction dominates while groups form.
+   a. Compute $w_{ij}$, $q_{ij}$, and @eq-tsne-gradient.
+   b. Move each $y_i$ a step against the gradient plus a fraction of its previous move (momentum).
 :::
 
 In the code, $\sum_jF_{ij}(y_i-y_j)$ with $F_{ij}=(p_{ij}-q_{ij})w_{ij}$ is computed for all cells at once as $\bigl(\sum_jF_{ij}\bigr)y_i-(FY)_i$.

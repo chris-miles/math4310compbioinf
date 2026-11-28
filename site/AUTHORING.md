@@ -85,7 +85,7 @@ The source syntax does not change; the builder and site.css set each block's app
 | `eq-` | Number at the right margin, as (3.1); references still read "Equation 3.1" |
 | Figure | Caption begins "Figure 3.1." below the image |
 
-In a definition, paragraphs that begin `**Input:**` or `**Output:**` hang those labels in a column. Printed output follows its code as an attached panel labeled Output.
+In a definition or an algorithm, paragraphs that begin `**Input:**` or `**Output:**` hang those labels in a column; on phones the label runs into its line. In an algorithm, give each as its own paragraph after the `**Algorithm: name.**` line, then the numbered steps. A step with sub-steps lists them as `a.`, `b.`, indented three spaces under it; a displayed equation inside a step is indented the same way. Printed output follows its code as an attached panel labeled Output.
 
 A `.proof` is a native disclosure that starts closed and shows **Proof**, or **Proof sketch** when the proof's first word is "Sketch." (the builder drops that word). It attaches to a theorem directly above it; otherwise it stands alone with a light red rule. Proofs and collapsed callouts open by keyboard and without JavaScript. A link to an anchor inside one opens it. They print fully expanded. Folded code (`code-fold`) stays folded in print.
 

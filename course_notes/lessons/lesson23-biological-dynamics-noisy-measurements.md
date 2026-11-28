@@ -228,7 +228,17 @@ With measurement error only, $\rho(\ell)=0$ at every positive lag. With process 
 
 ::: {.algorithm}
 **Algorithm: estimate autocorrelations from one series.**
-Subtract the series average from every reading. For each lag $\ell=0,1,\ldots,L$, multiply each deviation by the deviation $\ell$ positions later, sum the products, and divide by the sum of squared deviations. Return the $L+1$ ratios.
+
+**Input:** readings $y_0,\ldots,y_n$ from one cell and a largest lag $L$.
+
+**Output:** the estimates $\hat\rho(0),\ldots,\hat\rho(L)$.
+
+1. Subtract the series average from every reading.
+2. For each lag $\ell=0,1,\ldots,L$:
+   a. Multiply each deviation by the deviation $\ell$ positions later.
+   b. Sum the products.
+   c. Divide by the sum of squared deviations.
+3. Return the $L+1$ ratios.
 :::
 
 The function below applies $\hat\rho(\ell)$ to 2,000 simulated readings in each case, all with reading variance $0.04$; the combined case also produced @fig-noisy-dynamics-traces. Each row prints estimates at lags 1 to 4, then the values from @thm-noise-autocorrelation.
@@ -308,7 +318,7 @@ Several claims remain out of reach of one trajectory. Photobleaching or focus dr
 
 ## Intrinsic and extrinsic biological variability
 
-Process noise has biological causes, and Elowitz and colleagues separated two kinds [@elowitz2002]. Their *E. coli* strains carried two copies of the same promoter, one driving a cyan and one a yellow fluorescent protein, in one cellular environment. *Intrinsic* noise, the randomness of each gene's own transcription and translation, affects the copies independently. *Extrinsic* noise, from variation in other cellular components such as ribosome numbers, moves both copies together. They reported that both kinds contribute substantially to the overall variation.
+Process noise has biological causes, and a two-reporter experiment separated two kinds [@elowitz2002]. Its *E. coli* strains carried two copies of the same promoter, one driving a cyan and one a yellow fluorescent protein, in one cellular environment. *Intrinsic* noise, the randomness of each gene's own transcription and translation, affects the copies independently. *Extrinsic* noise, from variation in other cellular components such as ribosome numbers, moves both copies together. Both kinds contributed substantially to the overall variation.
 
 :::: {.callout-note collapse="true" title="Going deeper: a two-reporter simulation"}
 A toy version uses our model twice per cell: cell $j$ has a production rate $\beta_j$ shared by both reporters (extrinsic), and each reporter has its own disturbances (intrinsic). At a snapshot,
@@ -319,7 +329,7 @@ where $S_j=\beta_j/\alpha$ is the steady level both copies share and $I^A_j,I^B_
 $$
 \operatorname{Cov}(A,B)=\operatorname{Var}(S),\qquad \tfrac12E\bigl[(A-B)^2\bigr]=\tfrac12E\bigl[(I^A-I^B)^2\bigr]=\operatorname{Var}(I).
 $$
-The shared term cancels in the difference, so extrinsic variation spreads cells along the diagonal $A=B$ and intrinsic variation spreads them across it (@fig-noisy-dynamics-two-reporter). The chunk samples cells from this snapshot model and prints both summaries beside the generating variances. Elowitz and colleagues divide the same two quantities by the product of the reporters' mean levels, reporting squared coefficients of variation so that noise is comparable across expression levels.
+The shared term cancels in the difference, so extrinsic variation spreads cells along the diagonal $A=B$ and intrinsic variation spreads them across it (@fig-noisy-dynamics-two-reporter). The chunk samples cells from this snapshot model and prints both summaries beside the generating variances. The published analysis divides the same two quantities by the product of the reporters' mean levels and reports squared coefficients of variation [@elowitz2002] so that noise is comparable across expression levels.
 
 ```{.python .execute}
 #| label: fig-noisy-dynamics-two-reporter

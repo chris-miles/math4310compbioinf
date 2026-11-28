@@ -73,12 +73,16 @@ For large $R_{ij}$, doubling it adds approximately one to $X_{ij}$ and halving i
 ::: {.algorithm}
 **Algorithm: prepare a count matrix for this illustrative PCA.**
 
+**Input:** a count matrix $C$ with one row per sample, and the sample metadata.
+
+**Output:** PCA scores, loadings, and component variances for each representation.
+
 1. Match sample rows to metadata; verify the count units and orientation.
 2. Compute positive sample totals on the full count table and divide each row by its total, multiplying by $10^6$.
 3. Apply $\log_2(1+R)$, then retain a stated set of genes.
 4. Subtract each retained gene's mean across samples. Optionally divide by its standard deviation if unit-variance weighting is the intended objective.
-
-For each representation, fit PCA using the Lesson 15 algorithm: center the columns, compute the SVD, and return scores $T=ZV$, loadings $V$, and component variances $d_k^2/(n-1)$. Record which matrix was supplied to each fit.
+5. For each representation, fit PCA using the Lesson 15 algorithm: center the columns, compute the SVD, and return scores $T=ZV$, loadings $V$, and component variances $d_k^2/(n-1)$.
+6. Record which matrix was supplied to each fit.
 :::
 
 ```{.python .execute}
@@ -285,7 +289,15 @@ $$
 It removes the known additive batch shift while preserving the condition contrast. The calculation relies on the balanced design and the additive model; the next section shows what happens without balance.
 
 ::: {.algorithm}
-**Algorithm: center known batches in the balanced example.** Compute the overall gene means. For each batch, subtract its gene means from its sample rows and add the overall means. Fit PCA to the adjusted matrix and check which planted contrast remains.
+**Algorithm: center known batches in the balanced example.**
+
+**Input:** sample rows $x_i$ and their known batch labels.
+
+**Output:** the adjusted rows $x_i^{\mathrm{adj}}$ and their PCA.
+
+1. Compute the overall gene means.
+2. For each batch, subtract its gene means from its sample rows and add the overall means.
+3. Fit PCA to the adjusted matrix and check which planted contrast remains.
 :::
 
 ```{.python .execute}

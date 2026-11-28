@@ -190,7 +190,14 @@ The right side of @eq-fdr-bh-line is a line through the origin with slope $q/m$ 
 
 ::: {.algorithm}
 **Algorithm: Benjamini–Hochberg selection.**
-Given p-values $p_1,\ldots,p_m$ and a target $q$, sort them so that $p_{(1)}\le\cdots\le p_{(m)}$. Find the largest rank $k$ with $p_{(k)}\le kq/m$. If no rank qualifies, select nothing; otherwise select the genes with the $k$ smallest p-values.
+
+**Input:** p-values $p_1,\ldots,p_m$ and a target $q\in(0,1)$.
+
+**Output:** a list of selected genes.
+
+1. Sort the p-values so that $p_{(1)}\le\cdots\le p_{(m)}$.
+2. Find the largest rank $k$ with $p_{(k)}\le kq/m$.
+3. If no rank qualifies, select nothing; otherwise select the genes with the $k$ smallest p-values.
 :::
 
 Why the largest rank, rather than stopping at the first failure? The estimate $mt/R(t)$ does not increase steadily with $t$. A gene whose p-value sits just above its line may be followed closely by several more, and each extra selection divides the same estimated floor among more genes. BH judges the list as a whole, so a gene that fails its own inequality is still selected when a later rank passes. Because it searches for the last crossing, BH is called a *step-up* procedure.

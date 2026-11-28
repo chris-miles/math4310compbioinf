@@ -41,7 +41,7 @@ cf.torn_copies(ax, cuts=[(4.0, 7.5), (2.2, 5.6), (3.0, 8.4)], bridge=(1, 1))
 plt.show()
 ```
 
-To see what such data look like, we simulate them from a genome we already know. The bacteriophage phiX174, a virus that infects bacteria, has a circular genome of 5,386 bases; it was the first DNA genome ever sequenced, by Frederick Sanger's group in 1977 [@compeau2015], and its sequence is in the course [data folder](../data/phix174-NC_001422.1.fasta). The chunk below draws 162 synthetic reads of length 100 from it, with independent, uniformly random starts and no sequencing errors. To run it, download the repository and work from the lesson folder.
+To see what such data look like, we simulate them from a genome we already know. The bacteriophage phiX174, a virus that infects bacteria, has a circular genome of 5,386 bases; it was the first DNA genome ever sequenced, in 1977 [@compeau2015], and its sequence is in the course [data folder](../data/phix174-NC_001422.1.fasta). The chunk below draws 162 synthetic reads of length 100 from it, with independent, uniformly random starts and no sequencing errors. To run it, download the repository and work from the lesson folder.
 
 ```{.python .execute}
 #| label: code-reads-simulate-phix
@@ -193,6 +193,10 @@ The total of 8 is a useful check on a counting program: a different total means 
 ::: {.algorithm}
 **Algorithm: count words in reads.**
 
+**Input:** reads $r_1,\ldots,r_m$ and a word length $k$.
+
+**Output:** the number of observations of each $k$-mer in the reads.
+
 1. Start an empty count dictionary.
 2. Within each read, visit each starting position that leaves at least $k$ symbols.
 3. Add one to the count of that length-$k$ word. Do not join separate reads.
@@ -272,6 +276,10 @@ It is a directed multigraph, so parallel edges remain separate.
 
 ::: {.algorithm}
 **Algorithm: construct the de Bruijn edges.**
+
+**Input:** a multiset $K$ of $k$-mers.
+
+**Output:** the edge list of $D(K)$.
 
 1. For each $k$-mer occurrence, remove its last symbol to obtain the source node.
 2. Remove its first symbol to obtain the target node.

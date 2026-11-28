@@ -112,7 +112,14 @@ $d_H(x, y)$ is the number of substitutions that turn $x$ into $y$ when substitut
 
 ::: {.algorithm}
 **Algorithm: count fixed-position mismatches.**
-Require equal-length strings $x$ and $y$. Start a counter at zero. For each position $i$, add one if $x_i\ne y_i$. Return the counter.
+
+**Input:** strings $x$ and $y$ of equal length $n$.
+
+**Output:** the Hamming distance $d_H(x,y)$.
+
+1. Start a counter at zero.
+2. For each position $i$, add one to the counter if $x_i\ne y_i$.
+3. Return the counter.
 :::
 
 ```{.python .execute}
@@ -301,7 +308,15 @@ Every alignment ends in one of three kinds of column, and removing that column l
 
 ::: {.algorithm}
 **Algorithm: count alignments by prefix lengths.**
-Create a table indexed by $i=0,\ldots,n$ and $j=0,\ldots,m$. Set its boundary row and column to one. Fill the remaining entries row by row, adding the entries above, to the left, and diagonally above-left. Return $A(n,m)$.
+
+**Input:** string lengths $n,m\geq0$.
+
+**Output:** the number $A(n,m)$ of alignments.
+
+1. Create a table indexed by $i=0,\ldots,n$ and $j=0,\ldots,m$.
+2. Set its boundary row and column to one.
+3. Fill the remaining entries row by row, adding the entries above, to the left, and diagonally above-left.
+4. Return $A(n,m)$.
 :::
 
 The three required entries have already been filled in this order. Storing their counts avoids reconstructing all the alignments they represent.
@@ -370,7 +385,13 @@ For $k=3$, the windows of $x=\texttt{ACGTT}$ start at positions 1, 2, and 3: ACG
 
 ::: {.algorithm}
 **Algorithm: count and compare short words.**
-For a chosen positive $k$, slide a length-$k$ window along each string and increment the count of each word encountered. Return the number of distinct words with a positive count in both strings. A string shorter than $k$ contributes no words.
+
+**Input:** two strings and a chosen positive integer $k$.
+
+**Output:** the number of distinct $k$-mers that occur in both strings.
+
+1. Slide a length-$k$ window along each string and increment the count of each word encountered. A string shorter than $k$ contributes no words.
+2. Return the number of distinct words with a positive count in both strings.
 :::
 
 ```{.python .execute}

@@ -98,6 +98,10 @@ A backpointer records which $\ell$ attained the maximum. The final maximum gives
 ::: {.algorithm}
 **Algorithm: Viterbi decoding.**
 
+**Input:** an HMM with states $Q$ and parameters $p$, $A$, $E$, and observations $x=x_1\ldots x_n$.
+
+**Output:** a Viterbi path $\pi^*$.
+
 1. Initialize $v_k(1)=p_ke_k(x_1)$ for every state $k$.
 2. For $i=2,\ldots,n$ and every state $k$, compute the recurrence and store the maximizing previous state.
 3. Choose the state with largest $v_k(n)$.
@@ -339,7 +343,14 @@ $$
 
 ::: {.algorithm}
 **Algorithm: check decoding by exhaustive paths.**
-Enumerate all length-$n$ state sequences. For each, multiply its initial, transition, and emission factors directly. Sort the resulting joint probabilities and compare their maximum with the dynamic-programming output.
+
+**Input:** a short observed sequence $x=x_1\ldots x_n$, the HMM parameters, and the Viterbi output.
+
+**Output:** whether the largest joint probability over all paths matches the Viterbi output.
+
+1. Enumerate all length-$n$ state sequences.
+2. For each, multiply its initial, transition, and emission factors directly.
+3. Sort the resulting joint probabilities and compare their maximum with the dynamic-programming output.
 :::
 
 ```{.python .execute}

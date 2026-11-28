@@ -118,6 +118,10 @@ The zero candidate starts a new alignment wherever every way of continuing the o
 ::: {.algorithm}
 **Algorithm: find one optimal local alignment.**
 
+**Input:** strings $x$ and $y$, a substitution score $s$, and a linear gap score $g<0$.
+
+**Output:** a substring of $x$, a substring of $y$, and an alignment of the two with the best local score $\max_{i,j}H(i,j)$.
+
 1. Set the first row and column of $H$ to zero.
 2. Fill each cell with @def-local-recurrence and remember a maximizing predecessor.
 3. Start traceback at a largest cell in the table.

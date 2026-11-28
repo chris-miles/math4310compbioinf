@@ -161,7 +161,16 @@ In words, $p$ is the fraction of allowed relabelings whose absolute difference i
 
 ::: {.algorithm}
 **Algorithm: exact permutation test for one gene.**
-Given measurements $x_1,\ldots,x_n$ and the observed set of treated cultures, compute $S_{\mathrm{obs}}=|\bar x_T-\bar x_C|$. For each of the $\binom{n}{n_T}$ subsets $a$ of size $n_T$, compute $\widehat\Delta(a)$ as the mean over $a$ minus the mean over the remaining cultures, and add one to a counter when $|\widehat\Delta(a)|\ge S_{\mathrm{obs}}$. Return the counter divided by $\binom{n}{n_T}$.
+
+**Input:** measurements $x_1,\ldots,x_n$ and the observed set of treated cultures.
+
+**Output:** the exact permutation p-value $p$.
+
+1. Compute $S_{\mathrm{obs}}=|\bar x_T-\bar x_C|$ and start a counter at zero.
+2. For each of the $\binom{n}{n_T}$ subsets $a$ of size $n_T$:
+   a. Compute $\widehat\Delta(a)$ as the mean over $a$ minus the mean over the remaining cultures.
+   b. Add one to the counter when $|\widehat\Delta(a)|\ge S_{\mathrm{obs}}$.
+3. Return the counter divided by $\binom{n}{n_T}$.
 :::
 
 ```{.python .execute}

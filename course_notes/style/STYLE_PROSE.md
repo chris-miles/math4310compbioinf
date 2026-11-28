@@ -283,7 +283,7 @@ Unnumbered structure:
 
 | Markup | Use |
 |---|---|
-| `::: {.algorithm}` | Pseudocode. First line bold: `**Algorithm: fill the alignment table.**` No manual numbering; refer to algorithms by name. |
+| `::: {.algorithm}` | A procedure in numbered steps, one action per step, with lettered sub-steps (`a.`, `b.`) for the body of a loop. First line bold: `**Algorithm: fill the alignment table.**`, then `**Input:**` and `**Output:**` lines naming, in the lesson's symbols, what the algorithm takes and returns, consistent with any definition that states the problem. The block holds only the procedure. The block itself is unnumbered; refer to algorithms by name. |
 | `::: {.callout-note title="Key idea"}` | One or two sentences stating a central idea of the lesson, placed where it has been earned. |
 | `::: {.biology}` | A brief biological background note. At most one or two per lesson. Motivation needed to follow the argument belongs in the main prose. |
 | `::: {.callout-warning title="..."}` | One misconception worth interrupting the page for. Discuss ordinary limitations in the main prose where they matter. |

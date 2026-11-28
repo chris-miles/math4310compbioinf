@@ -303,6 +303,10 @@ This piece describes two low-score samples and two high-score samples sharing th
 ::: {.algorithm}
 **Algorithm: PCA of supplied transformed data.**
 
+**Input:** a transformed expression matrix $X\in\mathbb R^{n\times p}$, one row per sample, and a number of components $r$.
+
+**Output:** loadings $V$, scores $T=ZV$, component variances, and the rank-$r$ reconstruction $Z_r$.
+
 1. Subtract the column means to form $Z$.
 2. Compute its SVD and order components by descending singular value.
 3. Read loadings from $V$ and scores from $ZV$.

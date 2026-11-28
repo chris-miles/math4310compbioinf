@@ -189,9 +189,16 @@ The sets describe minima for isolated subtrees. To see why this matters, change 
 ::: {.algorithm}
 **Algorithm: Fitch scoring and one reconstruction.**
 
-1. In postorder, initialize each leaf set to its observed base. At each internal node, use a nonempty child intersection; otherwise use the union and add one change. Sum child scores.
+**Input:** a rooted binary tree $T$ with root $r$, and the observed base at each leaf for one site.
+
+**Output:** the site score $c_r$ and one optimal assignment of states to the internal nodes.
+
+1. In postorder, compute a set $S_v$ and score $c_v$ at each node $v$:
+   a. At a leaf, initialize the set to its observed base.
+   b. At an internal node, use a nonempty child intersection; otherwise use the union and add one change. Sum child scores.
 2. Choose a state from the root set.
-3. In preorder, reuse the parent state when it belongs to the child set; otherwise choose a child-set state. Return the root score and assigned states.
+3. In preorder, reuse the parent state when it belongs to the child set; otherwise choose a child-set state.
+4. Return the root score and assigned states.
 :::
 
 Represent the binary tree by a dictionary mapping each internal node to its two children; nodes absent from that dictionary are leaves. A separate dictionary supplies one observed base per leaf. The function returns a score, the Fitch sets, and one assignment. Sorting a set before choosing a state makes ties reproducible; alphabetical order has no biological meaning.

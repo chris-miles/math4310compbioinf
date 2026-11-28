@@ -120,6 +120,8 @@ h3{margin:24px 0 10px}
 /* Algorithms: pseudocode between rules, like a typeset algorithm float. */
 .algorithm{margin:24px 0;padding:12px 20px 14px;background:var(--accent-tint);border-top:2px solid var(--accent);border-bottom:2px solid var(--accent)}
 .algorithm>p:first-child{padding-bottom:8px;border-bottom:1px solid var(--accent-line)}.algorithm ol{margin:0;padding-left:1.6em}.algorithm li{margin:3px 0}
+/* Input and Output lines sit under the heading, with a little space before the steps. */
+.algorithm>.problem-io+:not(.problem-io){margin-top:12px}
 /* Equation numbers at the right margin. */
 .equation.numbered-block{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:16px;margin:14px 0}.equation>p{margin:0;grid-row:1}.equation>p:first-child{grid-column:2;color:var(--muted);font-size:15px;font-variant-numeric:tabular-nums}.equation>p:last-child{grid-column:1}
 /* Code: folded code uses the shared disclosure; printed output attaches to the code that produced it. */
