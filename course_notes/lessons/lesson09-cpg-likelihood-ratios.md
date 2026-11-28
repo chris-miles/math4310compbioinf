@@ -12,10 +12,8 @@ Which stretches of DNA retain unusually many neighboring CG pairs?
 
 ```{.python .execute}
 #| label: setup
-#| code-fold: true
-#| code-summary: "Setup: imports and figure style"
+#| echo: false
 import math
-import random
 import sys
 
 sys.path.insert(0, "../style")
@@ -28,16 +26,15 @@ cf.use_style()
 
 Many genes have nearby *promoters*, DNA regions where the cell's machinery can begin copying DNA into RNA. Some promoters lie in *CpG islands*, stretches of DNA that retain many adjacent CG pairs compared with the surrounding genome [@durbin1998]. CpG means C followed by G on the same strand, a neighboring pair rather than a base pair across the two DNA strands. In vertebrate DNA, the C of a CpG often carries a chemical modification called *methylation*, and a methylated C is prone to mutate to T. Over evolutionary time this depletes CG pairs from most of the genome, in human DNA to about a quarter of the frequency that base composition predicts, while many promoter regions escape the depletion [@compeau2015]. Islands are typically a few hundred to a few thousand bases long [@durbin1998]. Because many islands sit at gene starts, they serve as landmarks for where genes may lie in a mammalian genome that has no annotation yet [@compeau2015].
 
-@fig-cpg-island-track shows what an island looks like along a stretch of DNA. The 1,000 bases are simulated from the two models used later in this lesson, with one 300-base island placed around the start of a gene, and each tick marks a CG pair. Outside the shaded island, CG pairs are scattered tens of bases apart; inside it, they occur every few bases, and a count of CG pairs in a sliding 100-base window rises and falls with the island. The printed excerpts show the same contrast in the letters themselves. If we have the genome sequence but no map of these regions, where should we look?
+@fig-cpg-island-track shows what an island looks like along a stretch of DNA. The 1,000 bases are simulated from the two models used later in this lesson, with one 300-base island placed around the start of a gene, and each tick marks a CG pair. Outside the shaded island, CG pairs are scattered tens of bases apart; inside it, they occur every few bases, and a count of CG pairs in a sliding 100-base window rises and falls with the island.
 
 ```{.python .execute}
-#| label: fig-cpg-island-track
+#| label: code-cpg-simulate-track
 #| code-fold: true
-#| code-summary: "Simulate a stretch of DNA with one island and mark its CG pairs"
-#| fig-cap: "A simulated 1,000-base stretch with an island at positions 301 to 600 (shaded). Top: each tick is one CG pair, and the arrow marks an illustrative gene start. Bottom: number of CG pairs in a 100-base window centered at each position. CG pairs cluster inside the island and are sparse outside it."
-#| fig-alt: "Two stacked panels sharing a position axis from 1 to 1000. The top panel has sparse vertical ticks outside a shaded band from 301 to 600 and dense ticks inside it, with a right-pointing arrow labeled gene start inside the band. The bottom panel shows a curve near 1 or 2 outside the band rising to about 20 inside it."
-#| fig-width: 6
-#| fig-height: 3.4
+#| code-summary: "Simulate a DNA stretch with one CpG island"
+#| output: false
+import random
+
 # The two synthetic chains introduced in "A synthetic CpG classifier" below.
 plus_row = {"A": 0.2, "C": 0.3, "G": 0.3, "T": 0.2}
 minus_row = {"A": 0.3, "C": 0.2, "G": 0.2, "T": 0.3}
@@ -63,6 +60,17 @@ cg_starts = [i + 1 for i in range(length - 1) if track[i:i + 2] == "CG"]
 centers = list(range(51, length - 49, 5))
 window_counts = [track[c - 51:c + 49].count("CG") for c in centers]
 
+print("background, positions 101-140:", track[100:140])
+print("island,     positions 401-440:", track[400:440])
+```
+
+```{.python .execute}
+#| label: fig-cpg-island-track
+#| echo: false
+#| fig-cap: "A simulated 1,000-base stretch with an island at positions 301 to 600 (shaded). Top: each tick is one CG pair, and the arrow marks an illustrative gene start. Bottom: number of CG pairs in a 100-base window centered at each position. CG pairs cluster inside the island and are sparse outside it."
+#| fig-alt: "Two stacked panels sharing a position axis from 1 to 1000. The top panel has sparse vertical ticks outside a shaded band from 301 to 600 and dense ticks inside it, with a right-pointing arrow labeled gene start inside the band. The bottom panel shows a curve near 1 or 2 outside the band rising to about 20 inside it."
+#| fig-width: 6
+#| fig-height: 3.4
 fig, axes = plt.subplots(2, 1, sharex=True, height_ratios=[1, 2])
 for ax in axes:
     ax.axvspan(island_start - 0.5, island_end + 0.5, color=cf.LIGHT, zorder=0)
@@ -75,9 +83,14 @@ axes[0].spines["left"].set_visible(False)
 axes[1].plot(centers, window_counts)
 axes[1].set(xlabel="Base position", ylabel="CG pairs per 100 bases")
 plt.show()
-print("background, positions 101-140:", track[100:140])
-print("island,     positions 401-440:", track[400:440])
 ```
+
+| Simulated region | Positions | Sequence |
+|---|---:|---|
+| Background | 101–140 | `ATGAGCCCCGGCAAAGTTTTATGAAATAAGCAAGAATCCC` |
+| Island | 401–440 | `TTCGAAGTAGTCGTCGGGTTTGACCGGAGGCGAGATTGCT` |
+
+The background excerpt contains one CG pair, and the island excerpt contains five. If we have the genome sequence but no map of these regions, where should we look?
 
 Our input is a contiguous interval of assembled genomic DNA, called a *window*, together with its position in the genome. We want to score how closely a window resembles an island rather than surrounding sequence, then mark candidates for further study of gene regulation. The letters record neither methyl groups nor gene activity, so the score predicts a sequence feature; it does not measure methylation or show that a promoter is active.
 
@@ -215,17 +228,24 @@ The likelihood ratio for `CGTA` is $2^{1.152}\approx2.22$. Threshold zero calls 
 ::: {.algorithm}
 **Algorithm: score a window by log odds.**
 
-**Input:** a window $x=x_1\ldots x_n$, chain parameters $q^+,q^-,A^+,A^-$, and a threshold $c$.
+**Input:** a nonempty window $x=x_1\ldots x_n$, positive island and background chain parameters $q^+,q^-,A^+,A^-$, and a threshold $c$ in bits.
 
-**Output:** the label island if $S(x)>c$, and background otherwise.
+**Output:** the log-likelihood ratio $S(x)$ and its window label.
 
-1. Set the score to the initial-base log ratio.
-2. For every adjacent pair $x_{i-1}x_i$, add its transition log ratio.
-3. Compare the total with threshold $c$.
+1. $S\leftarrow\log_2(q^+_{x_1}/q^-_{x_1})$. `// score first base`{.algorithm-comment}
+2. `For` $i=2,\ldots,n$: `// scan adjacent pairs`{.algorithm-comment}
+   a. $s\leftarrow x_{i-1}$ and $t\leftarrow x_i$. `// read neighboring bases`{.algorithm-comment}
+   b. $S\leftarrow S+\log_2(a^+_{st}/a^-_{st})$, using row $s$, column $t$ of each transition matrix. `// add log odds`{.algorithm-comment}
+3. `If` $S>c$, `return` $S$ and “island”. `Otherwise`, `return` $S$ and “background”. `// label by threshold`{.algorithm-comment}
 :::
 
 ```{.python .execute}
 #| label: code-cpg-likelihood-score
+#| code-fold: true
+#| code-summary: "markov_log_ratio"
+#| output: false
+import math
+
 def markov_log_ratio(
     sequence: str,
     initial_plus: dict[str, float],
@@ -253,16 +273,17 @@ transition_minus["C"] = {"A": 0.3, "C": 0.3, "G": 0.1, "T": 0.3}
 initial_plus = {base: 0.25 for base in "ACGT"}
 initial_minus = initial_plus.copy()
 
-[
-    markov_log_ratio(
+threshold = 0
+for sequence in ["GCTA", "CGTA"]:
+    score = markov_log_ratio(
         sequence,
         initial_plus,
         initial_minus,
         transition_plus,
         transition_minus,
     )
-    for sequence in ["GCTA", "CGTA"]
-]
+    label = "island" if score > threshold else "background"
+    print(f"{sequence}: {score:.3f} bits, {label}")
 ```
 
 One length-$w$ window costs $\mathcal{O}(w)$ time: it has one initial-base contribution and $w-1$ pair contributions.
@@ -298,27 +319,43 @@ Each step adds the table entry for the newest adjacent pair, so plotting $S_i$ a
 ::: {.algorithm}
 **Algorithm: accumulate evidence along a sequence.**
 
-**Input:** a sequence $x=x_1\ldots x_n$, its initial-base log ratio, and the pair contributions $\beta$.
+**Input:** a nonempty sequence $x=x_1\ldots x_n$ and the positive chain parameters $q^+,q^-,A^+,A^-$.
 
-**Output:** the prefix scores $S_1,\ldots,S_n$.
+**Output:** $S_i$, the score in bits of each prefix $x_1\ldots x_i$.
 
-1. Set $S_1$ to the initial-base log ratio.
-2. For $i=2,\ldots,n$, add $\beta(x_{i-1},x_i)$ to $S_{i-1}$ to obtain $S_i$.
-3. Return $S_1,\ldots,S_n$.
+1. $S_1\leftarrow\log_2(q^+_{x_1}/q^-_{x_1})$. This is zero for the equal initial distributions used here. `// score first base`{.algorithm-comment}
+2. `For` $i=2,\ldots,n$: `// scan adjacent pairs`{.algorithm-comment}
+   a. $s\leftarrow x_{i-1}$ and $t\leftarrow x_i$. `// read neighboring bases`{.algorithm-comment}
+   b. $\beta(s,t)\leftarrow\log_2(a^+_{st}/a^-_{st})$. `// transition log odds`{.algorithm-comment}
+   c. $S_i\leftarrow S_{i-1}+\beta(s,t)$. `// update the prefix score`{.algorithm-comment}
+3. `Return` $(S_1,\ldots,S_n)$. `// keep every prefix score`{.algorithm-comment}
 :::
 
 ```{.python .execute}
-#| label: fig-cpg-cumulative-evidence
+#| label: code-cpg-cumulative-evidence
 #| code-fold: true
 #| code-summary: "Accumulate pair contributions along the simulated stretch"
-#| fig-cap: "Prefix score S_i along the simulated stretch of the opening figure; the shaded interval is the island. The walk falls through background, climbs inside the island, and falls again, so its slope shows which chain explains the local pairs better."
-#| fig-alt: "A jagged line against base position from 1 to 1000. It falls through the first 300 positions, rises inside a shaded band from 301 to 600, then falls again to position 1000."
+#| output: false
+# Use track from the island simulation, and initial probabilities and
+# transition matrices from the markov_log_ratio example.
 prefix_scores = [math.log2(initial_plus[track[0]] / initial_minus[track[0]])]
 for previous, current in zip(track, track[1:]):
     contribution = math.log2(transition_plus[previous][current]
                              / transition_minus[previous][current])
     prefix_scores.append(prefix_scores[-1] + contribution)
 
+for label, first, last in [("background", 1, island_start - 1),
+                           ("island", island_start, island_end),
+                           ("background", island_end, length)]:
+    slope = (prefix_scores[last - 1] - prefix_scores[first - 1]) / (last - first)
+    print(f"{label} positions {first}-{last}: {slope:+.3f} bits per base")
+```
+
+```{.python .execute}
+#| label: fig-cpg-cumulative-evidence
+#| echo: false
+#| fig-cap: "Prefix score S_i along the simulated stretch of the opening figure; the shaded interval is the island. The walk falls through background, climbs inside the island, and falls again, so its slope shows which chain explains the local pairs better."
+#| fig-alt: "A jagged line against base position from 1 to 1000. It falls through the first 300 positions, rises inside a shaded band from 301 to 600, then falls again to position 1000."
 fig, ax = plt.subplots()
 ax.axvspan(island_start - 0.5, island_end + 0.5, color=cf.LIGHT, label="Island")
 ax.plot(range(1, length + 1), prefix_scores)
@@ -326,11 +363,6 @@ ax.axhline(0, color=cf.RULE, linewidth=0.8)
 ax.set(xlabel="Base position i", ylabel="Prefix score $S_i$ (bits)")
 ax.legend()
 plt.show()
-for label, first, last in [("background", 1, island_start - 1),
-                           ("island", island_start, island_end),
-                           ("background", island_end, length)]:
-    slope = (prefix_scores[last - 1] - prefix_scores[first - 1]) / (last - first)
-    print(f"{label} positions {first}-{last}: {slope:+.3f} bits per base")
 ```
 
 Why does the walk fall in background and climb in the island? Suppose the previous base is $a$ and the next base is drawn from row $a$ of the background chain. The expected contribution of the new pair is
@@ -339,7 +371,7 @@ $$
 =\sum_{b}a^-_{ab}\log_2\frac{a^+_{ab}}{a^-_{ab}}
 \leq 0 .
 $$
-This is the inequality of @thm-background-log-odds applied to two rows instead of two pair tables: a log ratio averaged under the distribution in its denominator cannot be positive, and it equals zero only when the two rows agree. Exchanging the roles of the chains shows that the average is nonnegative when the next base comes from the island row. For our tables, the background averages are $-0.117$ bit after A, G, or T and $-0.719$ bit after C; the island averages are $+0.117$ and $+0.844$. Most of the evidence therefore arrives right after a C, where the two chains disagree most about what comes next. Weighting these averages by how often each base occurs over a long stretch gives slopes of about $-0.25$ bit per base in background and $+0.34$ in the island, close to the printed slopes of the simulated walk.
+This is the inequality of @thm-background-log-odds applied to two rows instead of two pair tables: a log ratio averaged under the distribution in its denominator cannot be positive, and it equals zero only when the two rows agree. Exchanging the roles of the chains shows that the average is nonnegative when the next base comes from the island row. For our tables, the background averages are $-0.117$ bit after A, G, or T and $-0.719$ bit after C; the island averages are $+0.117$ and $+0.844$. Most of the evidence therefore arrives right after a C, where the two chains disagree most about what comes next. Weighting these averages by how often each base occurs over a long stretch gives slopes of about $-0.25$ bit per base in background and $+0.34$ in the island, close to what we observe in the simulation. In the two background stretches the slopes are $-0.285$ and $-0.275$ bit per base. Across the island the slope is $+0.392$ bit per base.
 
 ::: {.callout-note title="Key idea"}
 The log-likelihood ratio of two Markov chains is a walk with one step per adjacent pair. It drifts upward where the island chain explains the pairs better and downward where the background chain does, and a window's score is the walk's rise across that window.
@@ -355,16 +387,14 @@ S(x_i\ldots x_j)=S_j-S_i .
 $$
 A window is called island when the walk climbs more than $c$ bits across it. A window of $w$ bases inside one region contains $w-1$ steps, so its expected score is about $w-1$ times that region's slope: roughly $+0.34(w-1)$ bits in an island and $-0.25(w-1)$ in background. The expected separation therefore grows in proportion to $w$. Individual steps, however, range from $-1.585$ to $+2.322$ bits, so a short window can land on the wrong side of the threshold by chance.
 
-@fig-cpg-window-calls applies the threshold $c=0$ to every window of the simulated stretch, drawing each call at its window's center. With $w=20$, calls flicker: 47 background windows, each containing at least one CG, are called island, and 18 island windows are called background. With $w=100$, the chance calls disappear and only 16 windows are miscalled, all centered within ten bases of a boundary. These errors come from mixing: every window centered within 50 bases of a boundary contains bases from both regions, so where the called interval begins and ends depends on how the evidence in a mixed window happens to balance.
+@fig-cpg-window-calls applies the threshold $c=0$ to every window of the simulated stretch, drawing each call at its window's center. With $w=20$, calls flicker: 47 background windows, each containing at least one CG, are called island, and 18 island windows are called background. With $w=100$, the chance calls disappear and the six background windows called island and the ten island windows called background are all centered within ten bases of a boundary. These errors come from mixing: every window centered within 50 bases of a boundary contains bases from both regions, so where the called interval begins and ends depends on how the evidence in a mixed window happens to balance.
 
 ```{.python .execute}
-#| label: fig-cpg-window-calls
+#| label: code-cpg-window-calls
 #| code-fold: true
-#| code-summary: "Call every window of two lengths from differences of the prefix scores"
-#| fig-cap: "Island calls at threshold 0 for every window of 20 and of 100 bases along the simulated stretch, each drawn at its window's center, beneath the true island. Short windows produce scattered false calls; long windows remove them but cannot place the island boundaries exactly."
-#| fig-alt: "Three horizontal strips over positions 1 to 1000. The top strip, labeled true island, is filled from 301 to 600. The middle strip, labeled 20-base windows, is filled mostly across the island with a few gaps and has several thin slivers outside it. The bottom strip, labeled 100-base windows, is one filled interval close to 301 to 600."
-#| fig-width: 6
-#| fig-height: 2.2
+#| code-summary: "Call islands from prefix-score differences"
+#| output: false
+# Use prefix_scores from the cumulative evidence example.
 def window_calls(width: int, threshold: float) -> tuple[list[float], list[bool]]:
     """Return the center and island call of every window of the given width."""
     centers, calls = [], []
@@ -375,16 +405,10 @@ def window_calls(width: int, threshold: float) -> tuple[list[float], list[bool]]
         calls.append(window_score > threshold)
     return centers, calls
 
-fig, ax = plt.subplots()
-positions = list(range(1, length + 1))
-truth = [island_start <= i <= island_end for i in positions]
-ax.fill_between(positions, -0.35, 0.35, where=truth, color=cf.INK, step="mid")
-labels = ["true island"]
-for row, width in enumerate([20, 100], start=1):
+calls_by_width = {}
+for width in (20, 100):
     centers, calls = window_calls(width, threshold=0)
-    ax.fill_between(centers, -row - 0.35, -row + 0.35, where=calls,
-                    color="C0", step="mid")
-    labels.append(f"{width}-base windows")
+    calls_by_width[width] = centers, calls
     false_calls, missed = 0, 0
     for center, is_island in zip(centers, calls):
         inside = island_start <= center <= island_end
@@ -392,6 +416,24 @@ for row, width in enumerate([20, 100], start=1):
         missed += inside and not is_island
     print(f"w = {width}: {false_calls} background windows called island, "
           f"{missed} island windows called background")
+```
+
+```{.python .execute}
+#| label: fig-cpg-window-calls
+#| echo: false
+#| fig-cap: "Island calls at threshold 0 for every window of 20 and of 100 bases along the simulated stretch, each drawn at its window's center, beneath the true island. Short windows produce scattered false calls; long windows remove them but cannot place the island boundaries exactly."
+#| fig-alt: "Three horizontal strips over positions 1 to 1000. The top strip, labeled true island, is filled from 301 to 600. The middle strip, labeled 20-base windows, is filled mostly across the island with a few gaps and has several thin slivers outside it. The bottom strip, labeled 100-base windows, is one filled interval close to 301 to 600."
+#| fig-width: 6
+#| fig-height: 2.2
+fig, ax = plt.subplots()
+positions = list(range(1, length + 1))
+truth = [island_start <= i <= island_end for i in positions]
+ax.fill_between(positions, -0.35, 0.35, where=truth, color=cf.INK, step="mid")
+labels = ["true island"]
+for row, (width, (centers, calls)) in enumerate(calls_by_width.items(), start=1):
+    ax.fill_between(centers, -row - 0.35, -row + 0.35, where=calls,
+                    color="C0", step="mid")
+    labels.append(f"{width}-base windows")
 ax.set_yticks([0, -1, -2], labels)
 ax.set(xlabel="Base position", xlim=(1, length))
 ax.spines["left"].set_visible(False)

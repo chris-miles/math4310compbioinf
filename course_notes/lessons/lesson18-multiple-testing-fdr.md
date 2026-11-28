@@ -12,12 +12,10 @@ Which genes should we follow up when we test thousands of them at once and some 
 
 ```{.python .execute}
 #| label: setup
-#| include: false
-import itertools
+#| echo: false
 import sys
 
 import matplotlib.pyplot as plt
-import numpy as np
 
 sys.path.insert(0, "../style")
 import coursefigs as cf
@@ -29,12 +27,26 @@ cf.use_style()
 
 Lesson 17 asked whether a drug changes the expression of one stress-response gene in a human cell line. Comparing treated and control cultures produced two numbers for that gene: an effect size $\widehat\Delta_j$, the difference in mean expression, and a permutation p-value $p_j$ measuring how unusual that difference is among relabelings of the cultures. The sequencing run behind that comparison measured far more than one gene. RNA sequencing counts reads from every expressed gene in each culture, so the expression matrix $X$ has a column for every measured gene, roughly 20,000 protein-coding genes for human cells, and nothing stops us from repeating the comparison on every column.
 
-The result is a table with one row per gene. On the $\log_2(1+\text{CPM})$ scale, $\widehat\Delta_j=1$ means the treated cultures have about twice the typical abundance of the controls. Here are the first rows of a simulated screen that we will use throughout:
+The result is a table with one row per gene. On the $\log_2(1+\text{CPM})$ scale, $\widehat\Delta_j=1$ means the treated cultures have about twice the typical abundance of the controls. The first five rows of the simulated screen are shown below.
+
+| Gene | Effect estimate $\widehat\Delta_j$ | p-value $p_j$ |
+|---|---:|---:|
+| gene0000 | 0.02 | 0.9502 |
+| gene0001 | -0.15 | 0.6991 |
+| gene0002 | -0.94 | 0.0022 |
+| gene0003 | -0.12 | 0.4502 |
+| gene0004 | 0.46 | 0.3203 |
 
 ```{.python .execute}
 #| label: code-fdr-simulate-screen
 #| code-fold: true
 #| code-summary: "Simulate the screen and compute permutation p-values"
+#| output: false
+import itertools
+
+import numpy as np
+
+
 def permutation_p_values(X: np.ndarray, n_control: int) -> tuple[np.ndarray, np.ndarray]:
     """Effect sizes and exact two-sided permutation p-values for every gene column."""
     n = X.shape[0]
@@ -92,10 +104,13 @@ Each null gene has at most a $t$ chance of slipping under the threshold, and the
 
 ### A simulated screen with known answers
 
-In a simulated screen we know which genes are null, so we can count false selections. Six control and six treated cultures are measured for $m=5000$ genes; each gene's values are centered at its control level, so they can be negative. For 500 of them the drug shifts mean $\log_2$ expression by between $0.3$ and $2$ in either direction; the other 4500 are null. Each gene gets the exact two-sided permutation p-value of Lesson 17, computed over all $\binom{12}{6}=924$ relabelings.
+In a simulated screen we know which genes are null, so we can count false selections. Six control and six treated cultures are measured for $m=5000$ genes; each gene's values are centered at its control level, so they can be negative. For 500 of them the drug shifts mean $\log_2$ expression by between $0.3$ and $2$ in either direction; the other 4500 are null. Each gene gets the exact two-sided permutation p-value of Lesson 17, computed over all $\binom{12}{6}=924$ relabelings. For each relabeling, assign weight $+1/6$ to each treated culture and $-1/6$ to each control. Multiplying these weights by the measurements and summing down each gene's column gives all the relabeled differences for that assignment.
 
 ```{.python .execute}
 #| label: code-fdr-flag-005
+#| code-fold: true
+#| code-summary: "Count selections using fixed thresholds"
+#| output: false
 flagged = p_values <= 0.05
 print("p <= 0.05:", flagged.sum(), "genes, of which null:", (flagged & is_null).sum())
 print("p <= 0.05 / m (Bonferroni):", (p_values <= 0.05 / len(p_values)).sum(), "genes")
@@ -107,8 +122,7 @@ Flagging every gene with $p_j\le0.05$ selects 634 genes, and 225 of them are nul
 
 ```{.python .execute}
 #| label: fig-fdr-screen
-#| code-fold: true
-#| code-summary: "Draw the volcano plot and p-value histogram"
+#| echo: false
 #| fig-width: 6.4
 #| fig-height: 3
 #| fig-cap: "The simulated screen of 5000 genes, colored by the truth that real data hide. (A) Volcano plot, changed genes as orange triangles; no permutation p-value with six cultures per group falls below 2/924, which produces the flat top row. (B) Stacked p-value histogram, bar width 0.05, with the expected null count per bar dashed. Null genes form a flat floor and changed genes a spike near zero, so the first bar contains both."
@@ -191,19 +205,25 @@ The right side of @eq-fdr-bh-line is a line through the origin with slope $q/m$ 
 ::: {.algorithm}
 **Algorithm: Benjamini–Hochberg selection.**
 
-**Input:** p-values $p_1,\ldots,p_m$ and a target $q\in(0,1)$.
+**Input:** one p-value $p_j$ for each gene $j=1,\ldots,m$, and a target FDR $q\in(0,1)$.
 
-**Output:** a list of selected genes.
+**Output:** indicators $b_1,\ldots,b_m$, with $b_j=1$ if gene $j$ is selected at target $q$ and $b_j=0$ otherwise.
 
-1. Sort the p-values so that $p_{(1)}\le\cdots\le p_{(m)}$.
-2. Find the largest rank $k$ with $p_{(k)}\le kq/m$.
-3. If no rank qualifies, select nothing; otherwise select the genes with the $k$ smallest p-values.
+1. Sort the gene indices as $j_1,\ldots,j_m$ so that the p-values $p_{(i)}=p_{j_i}$ are in nondecreasing order.
+2. $k\leftarrow0$. `// no passing rank yet`{.algorithm-comment}
+3. `For` rank $i=1,\ldots,m$:
+   a. `If` $p_{(i)}\le iq/m$, set $k\leftarrow i$. `// keep largest passing rank`{.algorithm-comment}
+4. Initialize each selection indicator $b_j\leftarrow0$. `// start with no selections`{.algorithm-comment}
+5. `For` rank $i=1,\ldots,k$, set $b_{j_i}\leftarrow1$. `// select ranks 1 through k`{.algorithm-comment}
+6. `Return` $(b_1,\ldots,b_m)$. All entries are zero if $k=0$. `// report in gene order`{.algorithm-comment}
 :::
 
 Why the largest rank, rather than stopping at the first failure? The estimate $mt/R(t)$ does not increase steadily with $t$. A gene whose p-value sits just above its line may be followed closely by several more, and each extra selection divides the same estimated floor among more genes. BH judges the list as a whole, so a gene that fails its own inequality is still selected when a later rank passes. Because it searches for the last crossing, BH is called a *step-up* procedure.
 
 ```{.python .execute}
 #| label: code-fdr-bh
+#| code-fold: true
+#| code-summary: "Benjamini–Hochberg selection"
 def benjamini_hochberg(p_values: np.ndarray, q: float) -> np.ndarray:
     """Boolean array marking the genes that Benjamini-Hochberg selects at target q."""
     m = len(p_values)
@@ -243,18 +263,20 @@ The same table gives three different lists: thresholding each gene at $0.05$ sel
 
 ```{.python .execute}
 #| label: code-fdr-ten-genes
+#| code-fold: true
+#| code-summary: "Apply Benjamini–Hochberg to ten genes"
+#| output: false
 genes = np.array(["g07", "g02", "g09", "g04", "g01", "g10", "g05", "g03", "g08", "g06"])
 toy_p = np.array([0.0004, 0.0042, 0.0180, 0.0190, 0.0320,
                   0.0410, 0.0470, 0.2200, 0.5300, 0.8600])
-genes[benjamini_hochberg(toy_p, 0.05)]
+print("Selected genes:", ", ".join(genes[benjamini_hochberg(toy_p, 0.05)]))
 ```
 
 @fig-fdr-ranked-cutoff draws the rules as lines over the sorted p-values. Bonferroni is a flat line at the height of the first BH threshold and the unadjusted rule a flat line at $0.05$. BH's line rises with rank, so it becomes more lenient as more genes lie below it. Panel B shows the step-up rule at work on the simulated screen.
 
 ```{.python .execute}
 #| label: fig-fdr-ranked-cutoff
-#| code-fold: true
-#| code-summary: "Draw sorted p-values against the thresholds"
+#| echo: false
 #| fig-width: 6.4
 #| fig-height: 3
 #| fig-cap: "Sorted p-values against rank. (A) The ten-gene table with the BH line iq/m at q = 0.05 (solid) and the Bonferroni and unadjusted thresholds (dashed); filled points are selected. Rank 3 lies above its line, but rank 4, ringed in red, is the last rank on or below it. (B) The 450 smallest p-values of the simulated screen and the BH line at q = 0.1. The smallest attainable value, 2/924, lies above the line for about the first hundred ranks, yet those genes are selected because later ranks pass; the red line marks the cutoff."
@@ -292,6 +314,9 @@ plt.show()
 
 ```{.python .execute}
 #| label: code-fdr-screen-bh
+#| code-fold: true
+#| code-summary: "Apply Benjamini–Hochberg to the simulated screen"
+#| output: false
 selected = benjamini_hochberg(p_values, 0.1)
 print("BH at q = 0.1:", selected.sum(), "genes, of which null:", (selected & is_null).sum())
 ```
@@ -328,10 +353,13 @@ $$
 for every $k$. Summing over the $m_0$ null genes gives $\mathrm{FDR}\le m_0q/m$.
 :::
 
-The theorem bounds an average over experiments. The next chunk runs the simulated screen 200 times with $m=2000$ genes, 200 of them changed, and records the realized FDP of each list.
+The theorem bounds an average over experiments. To see how much an individual list can vary, repeat the simulated screen 200 times with $m=2000$ genes, 200 of them changed, and record the realized FDP of each list.
 
 ```{.python .execute}
 #| label: code-fdr-repeat
+#| code-fold: true
+#| code-summary: "Simulate repeated screens and record their FDP"
+#| output: false
 rng = np.random.default_rng(1995)
 fdp_bh, fdp_unadjusted = [], []
 for run in range(200):
@@ -346,8 +374,7 @@ print(f"p <= 0.05: mean FDP {np.mean(fdp_unadjusted):.3f}")
 
 ```{.python .execute}
 #| label: fig-fdr-repeated-fdp
-#| code-fold: true
-#| code-summary: "Draw the realized FDP across repeated experiments"
+#| echo: false
 #| fig-cap: "Realized false discovery proportion in 200 simulated experiments, each with 2000 genes of which 200 changed. Lists from BH at q = 0.1 (blue) vary from run to run but average below q (red line); thresholding each gene at 0.05 (orange) gives lists about a third false. FDR control describes the average over experiments, not any single list."
 #| fig-alt: "Two histograms of false discovery proportion. The blue BH histogram spans about 0.02 to 0.16 and is centered just below a red vertical line at 0.1; the orange unadjusted histogram is centered near 0.35."
 fig, ax = plt.subplots()
@@ -360,7 +387,7 @@ ax.legend(loc="upper right")
 plt.show()
 ```
 
-The BH lists average an FDP of 0.084, a little below the bound $m_0q/m=0.09$, partly because permutation p-values are slightly conservative. Individual runs range from 0.025 to 0.16. A lab that runs the experiment once gets one draw from the blue histogram, not its mean.
+The BH lists average an FDP of 0.084, a little below the bound $m_0q/m=0.09$, partly because permutation p-values are slightly conservative. Individual BH lists range from 0.025 to 0.160, while the lists from the unadjusted rule average 0.357. A lab that runs the experiment once gets one draw from the blue histogram, not its mean.
 
 ::: {.callout-note title="Key idea"}
 BH selects the longest list whose estimated false fraction $m\,p_{(k)}/k$ is at most $q$. It guarantees that false discoveries make up at most a fraction $q$ of the list on average over repeated experiments.

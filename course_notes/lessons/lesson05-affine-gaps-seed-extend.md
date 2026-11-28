@@ -18,7 +18,6 @@ import sys
 
 sys.path.insert(0, "../style")
 import matplotlib.pyplot as plt
-import numpy as np
 
 import coursefigs as cf
 
@@ -48,8 +47,7 @@ The difference is visible even in the toy strings AAAA and AA. Both corresponden
 
 ```{.python .execute}
 #| label: fig-affine-gap-runs
-#| code-fold: true
-#| code-summary: "Compare one gap run with two gap runs"
+#| echo: false
 #| fig-cap: "Two alignments of AAAA with AA use the same number of gap columns, in one run (left) or two runs (right). With opening penalty 4 and extension penalty 1, their gap costs are 5 and 8, expressing a preference for fewer separate events."
 #| fig-alt: "AAAA over A--A on the left, and AAAA over -A-A on the right. Both pairs have two A matches, but their gaps form one run and two runs respectively."
 #| fig-width: 6
@@ -88,6 +86,7 @@ This version forbids immediate switches between $I_x$ and $I_y$; other formulati
 
 ```{.python .execute}
 #| label: fig-affine-state-transitions
+#| echo: false
 #| fig-cap: "Allowed ending-state transitions for affine alignment. The highlighted loop continues a gap for extension cost rather than paying another opening cost."
 #| fig-alt: "Three states M, I sub x, and I sub y, each with a self-loop. M connects in both directions to each gap state; there is no edge between the gap states."
 #| fig-width: 6
@@ -167,20 +166,29 @@ Each of the three tables has $(n+1)(m+1)$ entries. An interior entry compares at
 ::: {.algorithm}
 **Algorithm: score a global alignment with affine gaps.**
 
-**Input:** strings $x$ and $y$, a substitution score $s$, and gap costs $d_o$ and $d_e$.
+**Input:** strings $x$ and $y$ of lengths $n$ and $m$, a substitution score $s$, and gap costs $d_o$ and $d_e$.
 
-**Output:** the optimal global score under affine gaps.
+**Output:** the best global score with affine gap costs and no direct switch between opposite gap states.
 
-1. Create three tables for paired-letter, letter/gap, and gap/letter endings; initialize impossible states to $-\infty$.
-2. Set the origin and gap-only borders using the stated global boundary rules.
-3. In row order, fill all three states at each interior cell using @eq-affine-recurrence.
-4. Return the largest state score at $(n,m)$.
+1. Create tables $M$, $I_x$, and $I_y$ with rows $0,\ldots,n$ and columns $0,\ldots,m$. Initialize every entry to $-\infty$.
+2. $M(0,0)\leftarrow 0$. `// score the empty alignment`{.algorithm-comment}
+3. `For` $i=1,\ldots,n$, $I_x(i,0)\leftarrow -d_o-(i-1)d_e$. `// one gap run in y`{.algorithm-comment}
+4. `For` $j=1,\ldots,m$, $I_y(0,j)\leftarrow -d_o-(j-1)d_e$. `// one gap run in x`{.algorithm-comment}
+5. `For` $i=1,\ldots,n$, and `for` $j=1,\ldots,m$ within each row: `// fill the interior`{.algorithm-comment}
+   a. $b\leftarrow\max\{M(i-1,j-1),$ $I_x(i-1,j-1),$ $I_y(i-1,j-1)\}$. `// best diagonal score`{.algorithm-comment}
+   b. $M(i,j)\leftarrow b+s(x_i,y_j)$. `// score the final pair`{.algorithm-comment}
+   c. $I_x(i,j)\leftarrow\max\{M(i-1,j)-d_o,$ $I_x(i-1,j)-d_e\}$. `// open or extend a gap in y`{.algorithm-comment}
+   d. $I_y(i,j)\leftarrow\max\{M(i,j-1)-d_o,$ $I_y(i,j-1)-d_e\}$. `// open or extend a gap in x`{.algorithm-comment}
+6. `Return` $\max\{M(n,m),I_x(n,m),I_y(n,m)\}$. `// allow any ending state`{.algorithm-comment}
 :::
 
 Here `gap_in_y` implements $I_x$, because a letter of $x$ faces a gap in $y$; `gap_in_x` implements $I_y$.
 
 ```{.python .execute}
 #| label: code-affine-global-score
+#| code-fold: true
+#| code-summary: "Score a global alignment with affine gaps"
+#| output: false
 def affine_global_score(
     x: str, y: str, match: int = 1, mismatch: int = -1,
     gap_open: int = 4, gap_extend: int = 1,
@@ -217,7 +225,7 @@ def affine_global_score(
 affine_global_score("ACG", "C"), affine_global_score("ACG", "C", gap_extend=4)
 ```
 
-The outputs are `(-6, -7)`. The affine score agrees with @exm-affine-gap, and setting opening and extension costs both to 4 recovers the best linear score. Impossible border states remain $-\infty$ so that they can never win a maximum.
+For ACG/C, the affine score is $-6$, as in @exm-affine-gap. Setting the opening and extension costs both to 4 recovers the best linear score of $-7$ for this pair. Impossible border states remain $-\infty$ so that they can never win a maximum.
 
 The function returns a score. Recovering the alignment would require traceback that records both a predecessor cell and its state. A pointer to $(i-1,j)$ alone cannot tell whether that step opened a gap from $M$ or extended it from $I_x$.
 
@@ -233,21 +241,39 @@ A *seed* is a short pattern from the query used to find candidate positions in a
 ::: {.algorithm}
 **Algorithm: seed and extend.**
 
-**Input:** a query, a target, a seed length $k$, and pair scores.
+**Input:** query $x$ and target $y$ of lengths $n$ and $m$, seed length $k\geq 1$, substitution and gap scores, a positive score-drop threshold $D$, a score cutoff $\tau$, and window padding $w\geq0$. Use positions starting at zero.
 
 **Output:** scored candidate alignments between the query and the target.
 
-1. Build an index from target $k$-mers to their positions.
-2. Look up each query $k$-mer in the index.
-3. Extend each hit along its ungapped offset by adding pair scores in both directions. Keep the best endpoints; a common stopping rule quits after the running score falls a chosen amount below its best value.
-4. For promising hits, allow gaps by filling a local-alignment table in a window or band around the hit.
-5. Return the scored candidate alignments.
+1. Create an index $J$ of target starts, with an empty list for each word. `For` $j=0,\ldots,m-k$:
+   a. $u\leftarrow y_j\ldots y_{j+k-1}$. `// read one target word`{.algorithm-comment}
+   b. Append $j$ to $J(u)$. `// index its start`{.algorithm-comment}
+2. Create an empty list of hits. `For` $i=0,\ldots,n-k$: `// scan query words`{.algorithm-comment}
+   a. $u\leftarrow x_i\ldots x_{i+k-1}$. `// read one query word`{.algorithm-comment}
+   b. `For` each $j$ in $J(u)$, append $(i,j)$ to the hit list. `// record exact seed hits`{.algorithm-comment}
+3. Write $s(a,b)$ for the supplied substitution score. Create an empty list of candidate alignments. `For` each hit $(i,j)$:
+   a. Offset $\delta\leftarrow j-i$. Seed score $S_0\leftarrow\sum_{t=0}^{k-1}s(x_{i+t},y_{j+t})$. `// seed diagonal and score`{.algorithm-comment}
+   b. `For` direction $\sigma=-1$ (left) and then $\sigma=1$ (right):
+      i. `If` $\sigma=-1$, endpoint $e\leftarrow i$. `Otherwise`, $e\leftarrow i+k-1$. `// start at the seed edge`{.algorithm-comment}
+      ii. Running score $S\leftarrow 0$, best flank score $B\leftarrow 0$, and next query position $p\leftarrow e+\sigma$.
+      iii. `While` $0\leq p<n$, $0\leq p+\delta<m$, and $B-S<D$: `// stop D below best`{.algorithm-comment}
+           - $S\leftarrow S+s(x_p,y_{p+\delta})$. `// score one more column`{.algorithm-comment}
+           - `If` $S>B$, $B\leftarrow S$ and $e\leftarrow p$. `// save the best extension`{.algorithm-comment}
+           - $p\leftarrow p+\sigma$. `// advance along the flank`{.algorithm-comment}
+      iv. Record the best flank score $B_\sigma\leftarrow B$ and endpoint $e_\sigma\leftarrow e$.
+   c. `If` $S_0+B_{-1}+B_1\geq\tau$: `// filter by ungapped score`{.algorithm-comment}
+      i. Use query interval $[e_{-1},e_1]$ and target interval $[e_{-1}+\delta,e_1+\delta]$. Pad each interval by up to $w$ bases on each end, stopping at the string boundaries. `// pad the window`{.algorithm-comment}
+      ii. Run local alignment on these two windows using the supplied scores. Append the alignment and score, with coordinates in the original strings. `// align with gaps`{.algorithm-comment}
+4. `Return` the list of candidate alignments, reporting identical alignments at the same coordinates once.
 :::
 
-Index lookup avoids considering most query-target position pairs. For query `ACGTAC` and target `AGGTTC`, the 3-mer call should return no hits. The 2-mer call should return one hit, `[(2, 2)]`, because GT begins at zero-based position 2 in both strings.
+The Python function implements the first two steps. Index lookup avoids considering most query-target position pairs. For query `ACGTAC` and target `AGGTTC`, the 3-mer call should return no hits. The 2-mer call should return one hit, `[(2, 2)]`, because GT begins at zero-based position 2 in both strings.
 
 ```{.python .execute}
 #| label: code-exact-seeds
+#| code-fold: true
+#| code-summary: "Find shared exact seeds"
+#| output: false
 def exact_seed_hits(query: str, target: str, k: int) -> list[tuple[int, int]]:
     """Return positions of all shared exact length-k words."""
     if k < 1:
@@ -278,8 +304,7 @@ The ungapped ACGTAC/AGGTTC comparison has four matches and two mismatches, scori
 
 ```{.python .execute}
 #| label: fig-affine-seed-interruptions
-#| code-fold: true
-#| code-summary: "Show how mismatches interrupt an exact seed"
+#| echo: false
 #| fig-cap: "Four paired bases match in ACGTAC/AGGTTC, but the two mismatch dots split them into runs of lengths 1, 2, and 1. The exact 3-mer search misses this pair; a 2-mer search finds the central GT run."
 #| fig-alt: "ACGTAC above AGGTTC, with match marks at positions one, three, four, and six and red mismatch dots at positions two and five."
 #| fig-width: 5
@@ -303,12 +328,11 @@ $$
 The first two factors count the comparisons the index makes implicitly; the last is the chance that any one of them succeeds. Overlapping words make hit events dependent, but an expected count still adds over events. Lengthening the seed by one letter multiplies the expected number of chance hits by $4^{-(k+1)}/4^{-k}=1/4$, while the number of position pairs barely changes. For a length-100 query against a length-1,000 target, $k=4$ gives $97\cdot997/256\approx378$ expected chance hits and $k=8$ gives $93\cdot993/65536\approx1.4$.
 
 ```{.python .execute}
-#| label: fig-affine-seed-dotplot
+#| label: code-affine-seed-demo
 #| code-fold: true
-#| code-summary: "Plot seed hits for a query that shares one region with a random target"
-#| fig-cap: "Exact seed hits for a length-100 query against a random length-1,000 target; the query is a copy of target positions 401 to 500 with about 20% of its bases substituted. Red hits lie on the true offset and grey hits arise by chance. With k = 4 the true diagonal is surrounded by about as many chance hits as the formula predicts; with k = 8 almost all chance hits disappear, and so do the true seeds in stretches where substitutions leave no 8-letter match."
-#| fig-alt: "Two dot plots of query position against target position. The left panel, k equals 4, has several hundred grey points scattered everywhere and a red near-vertical line of points near target position 400 to 500. The right panel, k equals 8, has one grey point and a broken red line covering only the first 60 query positions."
-#| fig-height: 3.5
+#| code-summary: "Simulate a shared region and count seed hits"
+import numpy as np
+
 rng = np.random.default_rng(7)
 target = "".join(rng.choice(list("ACGT"), size=1000))
 true_offset = 400
@@ -321,11 +345,23 @@ for base in target[true_offset:true_offset + 100]:
         query_letters.append(rng.choice([b for b in "ACGT" if b != base]))
 query = "".join(query_letters)
 
-fig, axes = plt.subplots(1, 2, sharey=True)
-for ax, k in zip(axes, (4, 8)):
+hits_by_length = {}
+for k in (4, 8):
     hits = exact_seed_hits(query, target, k)
     true_hits = [(q, t) for q, t in hits if t - q == true_offset]
     chance_hits = [(q, t) for q, t in hits if t - q != true_offset]
+    hits_by_length[k] = (true_hits, chance_hits)
+```
+
+```{.python .execute}
+#| label: fig-affine-seed-dotplot
+#| echo: false
+#| fig-cap: "Exact seed hits for a length-100 query against a random length-1,000 target; the query is a copy of target positions 401 to 500 with about 20% of its bases substituted. Red hits lie on the true offset and grey hits arise by chance. With k = 4 the true diagonal is surrounded by about as many chance hits as the formula predicts; with k = 8 almost all chance hits disappear, and so do the true seeds in stretches where substitutions leave no 8-letter match."
+#| fig-alt: "Two dot plots of query position against target position. The left panel, k equals 4, has several hundred grey points scattered everywhere and a red near-vertical line of points near target position 400 to 500. The right panel, k equals 8, has one grey point and a broken red line covering only the first 60 query positions."
+#| fig-height: 3.5
+fig, axes = plt.subplots(1, 2, sharey=True)
+for ax, k in zip(axes, hits_by_length):
+    true_hits, chance_hits = hits_by_length[k]
     ax.plot([t for q, t in chance_hits], [q for q, t in chance_hits], "o",
             markersize=2.5, color=cf.RULE, label="chance offset")
     ax.plot([t for q, t in true_hits], [q for q, t in true_hits], "o",

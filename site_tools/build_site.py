@@ -8,7 +8,7 @@ from __future__ import annotations
 import ast
 from collections import defaultdict
 from datetime import date
-from contextlib import redirect_stdout, redirect_stderr
+from contextlib import redirect_stdout
 import html
 import io
 import json
@@ -57,16 +57,41 @@ def span(cls: str, content: list) -> dict:
     return {"t": "Span", "c": [["", [cls], []], content]}
 
 
+# Decorative line icons echo the visible label. The disclosure arrow stays separate.
+LABEL_ICONS = {
+    "Python": "M7 7l-5 5 5 5m10-10 5 5-5 5m-3-14-4 18",
+    "Definition": "M12 6c-3-2-6-3-10-2v14c4-1 7 0 10 2 3-2 6-3 10-2V4c-4-1-7 0-10 2z M12 6v14",
+    "Algorithm": "M3 5h2v2H3z M3 11h2v2H3z M3 17h2v2H3z M9 6h12 M9 12h12 M9 18h12",
+    "Key idea": "M9 17v-1c0-2-4-3-4-8a7 7 0 0 1 14 0c0 5-4 6-4 8v1z M9 20h6 M11 23h2",
+    "Going deeper": "M12 3L2 8l10 5 10-5z M2 12l10 5 10-5 M2 16l10 5 10-5",
+    "Caution": "M12 3l10 18H2z M12 9v5 M12 17v.5",
+    "Check": "M3 12l6 6L21 5",
+}
+
+
+def label_icon(label: str) -> str:
+    path = LABEL_ICONS.get("Definition" if label.startswith("Definition ") else label)
+    if not path:
+        return ""
+    return (f'<svg class="label-icon" viewBox="0 0 24 24" aria-hidden="true" '
+            f'focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" '
+            f'stroke-linejoin="round" stroke-linecap="round"><path d="{path}"/></svg>')
+
+
 def block_heading(label: str, title: list | None = None) -> dict:
     """A block's heading line: a type label ("Definition 3.2") and an optional title."""
-    content = [span("block-label", inlines(label))]
+    icon = label_icon(label)
+    label_text = inlines(label)
+    if icon:
+        label_text.insert(0, {"t": "RawInline", "c": ["html", icon]})
+    content = [span("block-label", label_text)]
     if title:
         content += [{"t": "Space"}, span("block-title", title)]
     return {"t": "Para", "c": [{"t": "Strong", "c": content}]}
 
 
 def heading_html(label: str, title: str = "") -> str:
-    text = f'<span class="block-label">{html.escape(label)}</span>'
+    text = f'<span class="block-label">{label_icon(label)}{html.escape(label)}</span>'
     return text + (f' <span class="block-title">{html.escape(title)}</span>' if title else "")
 
 
@@ -78,6 +103,8 @@ def callout_heading(title: str, kind: str) -> tuple[str, str]:
     if title.lower() == "key idea":
         return "Key idea", ""
     prefix, colon, rest = title.partition(":")
+    if prefix.strip().casefold() == "going deeper":
+        return "Going deeper", rest.strip()
     if colon and rest.strip() and len(prefix.split()) <= 2:
         return prefix.strip(), rest.strip()
     return CALLOUT_LABELS.get(kind, "Note"), title
@@ -125,7 +152,6 @@ def execute_chunks(body: str, path: Path, route: str) -> str:
             # The builder saves open figures below; interactive display has no target.
             with (
                 redirect_stdout(output),
-                redirect_stderr(output),
                 patch.object(plt, "show", new=lambda *args, **kwargs: None),
             ):
                 exec(compile(tree, str(path), "exec"), namespace)
@@ -138,10 +164,10 @@ def execute_chunks(body: str, path: Path, route: str) -> str:
         if options.get("echo", label != "setup"):
             block = "\n".join(["~~~python", code, "~~~"])
             if options.get("code-fold"):
-                summary = heading_html("Code", options.get("code-summary", "Show code"))
+                summary = heading_html("Python", options.get("code-summary", "Source code"))
                 block = f"<details class='code-fold'><summary>{summary}</summary>\n\n{block}\n\n</details>"
             parts.append(block)
-        if output.getvalue().strip():
+        if options.get("output", True) and output.getvalue().strip():
             parts.append("~~~{.output}\n" + output.getvalue().strip() + "\n~~~")
         for i, number in enumerate(plt.get_fignums()):
             figure = plt.figure(number)
@@ -190,6 +216,11 @@ def prepare(path: Path, route: str, number: str = "") -> dict:
     counters = defaultdict(int)
 
     def labels(node):
+        if node.get("t") in ("Plain", "Para") and node["c"]:
+            last = node["c"][-1]
+            if last["t"] == "Code" and "algorithm-comment" in last["c"][0][1]:
+                instruction = span("step-text", node["c"][:-1])
+                node["c"] = [span("annotated-step", [instruction, last])]
         if node.get("t") == "Table":
             caption = node["c"][1]
             match = re.search(r"\{#(tbl-[\w-]+)\}", plain(caption))

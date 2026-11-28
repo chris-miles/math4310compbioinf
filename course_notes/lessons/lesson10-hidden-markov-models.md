@@ -12,10 +12,7 @@ Where do island-like regions begin and end along the DNA?
 
 ```{.python .execute}
 #| label: setup
-#| code-fold: true
-#| code-summary: "Setup: imports and figure style"
-import itertools
-import random
+#| echo: false
 import sys
 
 sys.path.insert(0, "../style")
@@ -88,8 +85,7 @@ The emission table says that $S$ is more common in islands, and the transition t
 
 ```{.python .execute}
 #| label: fig-hidden-markov-model-diagram
-#| code-fold: true
-#| code-summary: "Draw the hidden-region model"
+#| echo: false
 #| fig-cap: "The B/I hidden Markov model used in Lessons 10 to 12. Transitions describe region changes; emission tables describe the observed symbol within each region."
 #| fig-alt: "Two circular states labeled B and I with self-loops and arrows in both directions; beneath each state is a table of S and W emission probabilities."
 #| fig-width: 5
@@ -150,13 +146,15 @@ Running the machine on a computer shows what kind of data the model treats as ty
 ::: {.algorithm}
 **Algorithm: simulate an HMM.**
 
-**Input:** an HMM with states $Q$ and parameters $p$, $A$, $E$, and a length $n$.
+**Input:** an HMM with states $Q$ and parameters $p$, $A$, $E$, and a length $n\geq 1$.
 
 **Output:** observations $x=x_1\ldots x_n$ and a hidden path $\pi=\pi_1\ldots\pi_n$.
 
-1. Draw $\pi_1$ with probabilities $p_k$, then draw $x_1$ with probabilities $e_{\pi_1}(b)$.
-2. For $i=2,\ldots,n$, draw $\pi_i$ with probabilities $a_{\pi_{i-1}\ell}$, $\ell\in Q$, then draw $x_i$ with probabilities $e_{\pi_i}(b)$.
-3. Return the observations $x$ and the hidden path $\pi$.
+1. $\pi_1\leftarrow$ a draw from $Q$ with probabilities $p_k$ for state $k$. `// draw the starting state`{.algorithm-comment}
+2. `For` $i=1,\ldots,n$:
+   a. $x_i\leftarrow$ a draw from the alphabet with probabilities $e_{\pi_i}(b)$ for symbol $b$. `// emit from this state`{.algorithm-comment}
+   b. `If` $i<n$, $\pi_{i+1}\leftarrow$ a draw from $Q$ with probabilities $a_{\pi_i k}$ for state $k$. `// advance the hidden state`{.algorithm-comment}
+3. `Return` $(x_1,\ldots,x_n)$ and $(\pi_1,\ldots,\pi_n)$. `// observations and path`{.algorithm-comment}
 :::
 
 With a mean island length of 2.5 symbols, 300 positions simulated from our parameters contain dozens of island runs, most too short to look like regions. To see the model's structure at a scale closer to a chromosome map, we also simulate a *sticky variant* that keeps $p$ and $E$ and raises both self-transitions:
@@ -172,6 +170,11 @@ so the mean background and island lengths are $1/0.02=50$ and $1/0.05=20$. These
 
 ```{.python .execute}
 #| label: code-hidden-markov-model-simulate
+#| code-fold: true
+#| code-summary: "simulate_hmm and the B/I model parameters"
+#| output: false
+import random
+
 def simulate_hmm(
     n: int,
     initial: dict[str, float],
@@ -233,8 +236,7 @@ for previous, current in zip(x_sim, x_sim[1:]):
 
 ```{.python .execute}
 #| label: fig-hidden-markov-model-simulated
-#| code-fold: true
-#| code-summary: "Draw the two simulated sequences"
+#| echo: false
 #| fig-width: 6
 #| fig-height: 3
 #| fig-cap: "Three hundred positions simulated from the B/I model (A) and from the sticky variant with the same emissions (B). Each black tick is an observed S; grey bars and shading mark the hidden island runs, which the simulation records but an observer would not see. S symbols crowd into islands without being confined to them, so a dense run of S is evidence for an island even though no single letter is."
@@ -310,17 +312,21 @@ The mixed path wins among these three because it uses island emissions for the t
 ::: {.algorithm}
 **Algorithm: score a specified HMM path.**
 
-**Input:** HMM parameters $p$, $A$, $E$, observations $x$, and a hidden path $\pi$ of the same length.
+**Input:** HMM parameters $p$, $A$, $E$, observations $x_1,\ldots,x_n$, and a specified state path $\pi_1,\ldots,\pi_n$.
 
 **Output:** the joint probability $P(x,\pi)$.
 
-1. Multiply the initial probability and first emission probability.
-2. At each later position, multiply by the transition into its state and the emission from that state.
-3. Return the product.
+1. `If` $n=0$, `return` $1$ (the empty product).
+2. $w\leftarrow p_{\pi_1}e_{\pi_1}(x_1)$. `// initial × first emission`{.algorithm-comment}
+3. `For` $i=2,\ldots,n$, $w\leftarrow w\cdot a_{\pi_{i-1}\pi_i}\cdot e_{\pi_i}(x_i)$. `// transition × emission`{.algorithm-comment}
+4. `Return` $w$. `// joint probability`{.algorithm-comment}
 :::
 
 ```{.python .execute}
 #| label: code-hidden-markov-model-joint
+#| code-fold: true
+#| code-summary: "joint_probability"
+#| output: false
 def joint_probability(
     observations: str,
     path: str,
@@ -356,17 +362,25 @@ For $x=\texttt{SSW}$, all eight paths sum to $P(x)=0.1368$. The best path, $\tex
 ::: {.algorithm}
 **Algorithm: sum over a tiny hidden-path space.**
 
-**Input:** HMM parameters $p$, $A$, $E$ with $K$ states, and observations $x=x_1\ldots x_n$.
+**Input:** an HMM with an ordered state set $Q$ of size $K$, parameters $p$, $A$, $E$, and observations $x=x_1\ldots x_n$.
 
-**Output:** $P(x)$ and the joint probability $P(x,\pi)$ of every path.
+**Output:** $P(x)$, the joint probability of every candidate path, and one best path.
 
-1. Generate all $K^n$ paths.
-2. Compute each path joint probability.
-3. Sum the probabilities to obtain $P(x)$ and compare each path with this total.
+1. `For` each path $\pi\in Q^n$ (all $K^n$ choices of one state per position):
+   a. $w_\pi\leftarrow P(x,\pi)$ using the algorithm for scoring a specified HMM path. `// store the joint weight`{.algorithm-comment}
+2. $P(x)\leftarrow\sum_{\pi\in Q^n}w_\pi$. `// add all path weights`{.algorithm-comment}
+3. $\hat\pi\leftarrow$ a path with largest $w_\pi$. Break ties by comparing paths at their first differing position and taking the one whose state comes earlier in the supplied order. `// best path`{.algorithm-comment}
+4. `Return` $P(x)$, all $w_\pi$, and $\hat\pi$.
 :::
 
 ```{.python .execute}
 #| label: code-hidden-markov-model-enumerate
+#| code-fold: true
+#| code-summary: "Enumerate paths and sum their joint probabilities"
+#| output: false
+import itertools
+
+# Use joint_probability and the B/I model parameters from the earlier examples.
 def enumerate_paths(states: str, n: int) -> list[str]:
     """List all state paths of a specified length."""
     return ["".join(path) for path in itertools.product(states, repeat=n)]
@@ -387,9 +401,10 @@ The denominator is shared by every path, so the most probable joint path is also
 
 ```{.python .execute}
 #| label: fig-hidden-markov-model-path-mass
+#| echo: false
 #| fig-cap: "Probabilities of all eight hidden paths after observing SSW, sorted from largest to smallest. IIB is the best explanation, but the remaining paths together hold most of the probability."
 #| fig-alt: "Eight bars labeled by length-three B/I paths; IIB is the tallest and is highlighted, with height about 0.393."
-#| code-fold: true
+# Use paths and joint probabilities from the enumeration above.
 ranked = sorted(zip(paths, probabilities), key=lambda item: item[1], reverse=True)
 path_names = [path for path, probability in ranked]
 path_mass = [probability / sum(probabilities) for path, probability in ranked]

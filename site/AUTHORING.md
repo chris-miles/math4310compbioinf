@@ -73,15 +73,15 @@ The source syntax does not change; the builder and site.css set each block's app
 
 | Block | Appearance |
 |---|---|
-| `def-` | Teal-tinted outlined card |
+| `def-` | Teal-tinted outlined card with an open-book icon and underlined defined terms |
 | `thm-`, `.proof` | Red-tinted outlined card; the proof attaches below it |
 | `exm-` | Green rule along the whole example, no box |
 | `exr-` | Thin grey rule; the label runs into the task ("Exercise 7.1. Run ...") |
-| `.algorithm` | Slate rules above and below, like a typeset algorithm; the bold `**Algorithm: name.**` line becomes its label and title |
-| Key idea callout | Gold tint and rule |
-| `callout-warning`, `callout-important` | Orange tint and rule, labeled CAUTION or IMPORTANT unless the title starts with a short "Label:" |
-| Other `callout-note`, `callout-tip` | Grey tint and rule; a title such as "Check: x" shows CHECK as the label and x as the title |
-| `collapse="true"` callout | Grey outlined panel that opens in place; "Going deeper: x" shows GOING DEEPER and x |
+| `.algorithm` | Lavender outlined card with a violet accent rule and a steps icon; the bold `**Algorithm: name.**` line becomes its label and title |
+| Key idea callout | Gold outlined card with a lightbulb icon |
+| `callout-warning`, `callout-important` | Orange tint and rule, with a warning icon on CAUTION, labeled CAUTION or IMPORTANT unless the title starts with a short "Label:" |
+| Other `callout-note`, `callout-tip` | Grey tint and rule; a title such as "Check: x" shows a checkmark, CHECK as the label and x as the title |
+| `collapse="true"` callout | Grey outlined panel that opens in place. "Going deeper: x" shows a stacked-layers icon, the GOING DEEPER label and the title x |
 | `eq-` | Number at the right margin, as (3.1); references still read "Equation 3.1" |
 | Figure | Caption begins "Figure 3.1." below the image |
 
@@ -93,7 +93,7 @@ A `.proof` is a native disclosure that starts closed and shows **Proof**, or **P
 
 A code block marked with {.python .execute} runs during the build. A plain python code fence is displayed without execution. Chunks on a page share a namespace, run in order with that page's directory as the working directory, and display their final expression and printed output. Use the existing lecture files as examples.
 
-Keep using coursefigs.use_style(), figstyle.mplstyle, and the existing #| options: label, fig-cap, fig-alt, fig-width, fig-height, code-fold, code-summary, echo, and eval. Figure captions and alt text are required. Default dimensions are 6 × 4 inches at 150 dpi. Generated figures are SVGs and are not committed. The builder executes trusted course code; never build unreviewed code with access to credentials.
+Keep using coursefigs.use_style(), figstyle.mplstyle, and the existing #| options: label, fig-cap, fig-alt, fig-width, fig-height, code-fold, code-summary, echo, output, and eval. Figure captions and alt text are required. Default dimensions are 6 × 4 inches at 150 dpi. For a lesson implementation, set `#| code-fold: true` and give `#| code-summary` a descriptive title. The disclosure has a blue code icon and opens in place with a Copy button. Directly beneath an algorithm it forms a white footer with the same violet left rule. Set `#| echo: false` on illustration-only code. When a figure also needs a calculation that students may want to copy, keep that calculation in a named disclosure and hide the drawing commands. A figure or text result appears outside the fold. Use `#| output: false` when the prose, table, or figure already shows the result. The example still runs and produces its figures. Diagnostics go to the build log. Generated figures are SVGs and are not committed. The builder executes trusted course code; never build unreviewed code with access to credentials.
 
 ## HTML and interactive content
 

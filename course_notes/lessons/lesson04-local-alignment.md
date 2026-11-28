@@ -17,7 +17,6 @@ Which regions of two proteins have similar sequences?
 import sys
 sys.path.insert(0, "../style")
 import matplotlib.pyplot as plt
-import numpy as np
 import coursefigs as cf
 cf.use_style()
 ```
@@ -30,8 +29,7 @@ Global alignment requires every letter in both records. Its penalties for those 
 
 ```{.python .execute}
 #| label: fig-local-shared-domain
-#| code-fold: true
-#| code-summary: "Draw two proteins that share one domain"
+#| echo: false
 #| fig-cap: "Two hypothetical homeobox proteins, 360 and 280 residues long, share a 60-residue homeodomain (red) at different positions. A global alignment must pair them end to end (left, grey band), so it scores mostly unrelated residues and can set each domain opposite unrelated sequence; a local alignment pairs only the domains (right)."
 #| fig-alt: "Two panels, each with two horizontal bars labeled protein 1 and protein 2; the upper bar has a red block near its right end and the lower bar has one near its left end. On the left, a wide grey band joins the bars along their full lengths. On the right, a narrow grey band joins only the two red blocks."
 #| fig-width: 6
@@ -45,8 +43,7 @@ For a short calculation, use DNA strings $x=\texttt{TTACGCC}$ and $y=\texttt{GGA
 
 ```{.python .execute}
 #| label: fig-local-whole-versus-region
-#| code-fold: true
-#| code-summary: "Compare the whole strings with their shared region"
+#| echo: false
 #| fig-cap: "The toy DNA strings paired end to end (left) and restricted to their shared ACG region (right). Four flank mismatches cancel the full alignment's three match rewards; selecting the interior retains the shared-region score of 3."
 #| fig-alt: "TTACGCC over GGACGAA has mismatches at the first two and last two positions. A second pair of rows contains only ACG over ACG, with three match marks."
 #| fig-width: 6
@@ -118,14 +115,27 @@ The zero candidate starts a new alignment wherever every way of continuing the o
 ::: {.algorithm}
 **Algorithm: find one optimal local alignment.**
 
-**Input:** strings $x$ and $y$, a substitution score $s$, and a linear gap score $g<0$.
+**Input:** strings $x$ and $y$ of lengths $n$ and $m$, a substitution score $s$, and a linear gap score $g<0$.
 
-**Output:** a substring of $x$, a substring of $y$, and an alignment of the two with the best local score $\max_{i,j}H(i,j)$.
+**Output:** the best local score, a gapped alignment attaining it, and its boundary coordinates expressed as prefix lengths. The aligned regions use positions $i_0+1,\ldots,i_1$ in $x$ and $j_0+1,\ldots,j_1$ in $y$.
 
-1. Set the first row and column of $H$ to zero.
-2. Fill each cell with @def-local-recurrence and remember a maximizing predecessor.
-3. Start traceback at a largest cell in the table.
-4. Follow pointers until reaching a cell with value zero.
+1. Create score and predecessor tables $H$ and $B$ with rows $0,\ldots,n$ and columns $0,\ldots,m$.
+2. `For` $i=0,\ldots,n$, $H(i,0)\leftarrow 0$. `For` $j=0,\ldots,m$, $H(0,j)\leftarrow 0$. `// empty prefix scores zero`{.algorithm-comment}
+3. Best endpoint $(i_1,j_1)\leftarrow (0,0)$. `// begin with empty result`{.algorithm-comment}
+4. `For` $i=1,\ldots,n$, and `for` $j=1,\ldots,m$ within each row: `// fill the interior`{.algorithm-comment}
+   a. Diagonal candidate $d\leftarrow H(i-1,j-1)+s(x_i,y_j)$. `// pair the final letters`{.algorithm-comment}
+   b. Upward candidate $u\leftarrow H(i-1,j)+g$. `// add a gap in y`{.algorithm-comment}
+   c. Leftward candidate $\ell\leftarrow H(i,j-1)+g$. `// add a gap in x`{.algorithm-comment}
+   d. $H(i,j)\leftarrow\max\{0,d,u,\ell\}$. `// allow a fresh start`{.algorithm-comment}
+   e. `If` $H(i,j)>0$, $B(i,j)\leftarrow$ a predecessor attaining $H(i,j)$. In ties, prefer diagonal, then up, then left. `// no pointer at zero`{.algorithm-comment}
+   f. `If` $H(i,j)>H(i_1,j_1)$, $(i_1,j_1)\leftarrow(i,j)$. `// track the best endpoint`{.algorithm-comment}
+5. $(i,j)\leftarrow(i_1,j_1)$. Create an empty list $C$ of alignment columns. `// start at the best cell`{.algorithm-comment}
+6. `While` $H(i,j)>0$: `// stop at a zero score`{.algorithm-comment}
+   a. `If` $B(i,j)=(i-1,j-1)$, append $x_i/y_j$ to $C$. `// pair the final letters`{.algorithm-comment}
+   b. `Otherwise`, `if` $B(i,j)=(i-1,j)$, append $x_i/-$ to $C$. `// add a gap in y`{.algorithm-comment}
+   c. `Otherwise`, append $-/y_j$ to $C$. `// add a gap in x`{.algorithm-comment}
+   d. $(i,j)\leftarrow B(i,j)$. `// step to the predecessor`{.algorithm-comment}
+7. $(i_0,j_0)\leftarrow(i,j)$. Reverse $C$. `Return` $H(i_1,j_1)$, the alignment in $C$, and the boundary coordinates $(i_0,j_0)$ and $(i_1,j_1)$. `// save the start boundary`{.algorithm-comment}
 :::
 
 ## A shared interior region
@@ -162,6 +172,9 @@ The function returns the score, the two gapped strings, and the grid coordinates
 
 ```{.python .execute}
 #| label: code-local-alignment
+#| code-fold: true
+#| code-summary: "Find an optimal local alignment"
+#| output: false
 def local_alignment(x: str, y: str, match: int = 1,
                     mismatch: int = -1, gap: int = -2
                     ) -> tuple[int, str, str, tuple[int, int], tuple[int, int]]:
@@ -212,11 +225,12 @@ assert aligned_y.replace("-", "") == y[start[1]:end[1]]
 result, local_alignment("ACGCC", "GGACG")
 ```
 
-The first output is `(3, "ACG", "ACG", (2, 2), (5, 5))`, agreeing with the hand calculation. For the shifted pair of @exm-local-global-shift, the coordinates `(0, 2)` and `(3, 5)` locate the same core at the start of one string and the end of the other. Placing `stop` first in a score tie discards a neutral prefix; updating `best_cell` only when the score increases chooses the first maximizing endpoint.
+For TTACGCC/GGACGAA, the function returns score 3 and ACG/ACG, with boundaries $(2,2)$ and $(5,5)$. For the shifted pair of @exm-local-global-shift, the coordinates `(0, 2)` and `(3, 5)` locate the same core at the start of one string and the end of the other. The `stop` entry comes first in the Python score comparison, so a zero tie stops traceback and discards a neutral prefix. The endpoint $(i_1,j_1)$ is stored as `best_cell` and updates only when the score increases, keeping the first maximizing endpoint.
 
 
 ```{.python .execute}
 #| label: fig-local-traceback
+#| echo: false
 #| fig-cap: "Computed local-alignment table for TTACGCC and GGACGAA, with the ACG traceback in red. The zero restart drops the leading mismatches, and the interior maximum excludes the trailing mismatches."
 #| fig-alt: "An eight-by-eight table with zero borders. Red diagonal cells run from a zero at (2,2) through scores one, two, and three at (5,5)."
 #| fig-width: 6
@@ -309,11 +323,11 @@ $$
 Both add the new column's score; $H_k$ then replaces a negative result by zero, as the local recurrence does along diagonal moves. In @fig-local-score-drift, columns 81 to 110 come from a shared region with 90% identity and the flanks are unrelated. The running total drifts down through the flanks, while the restarted score waits near zero, climbs through the shared region, and peaks where it ends. Chance runs of matches still raise small bumps in the flanks, so a small positive local score is weak evidence.
 
 ```{.python .execute}
-#| label: fig-local-score-drift
+#| label: code-local-score-drift
 #| code-fold: true
 #| code-summary: "Simulate one diagonal through unrelated and shared columns"
-#| fig-cap: "Running total C_k (blue) and restarted score H_k (red) along one simulated ungapped diagonal, using match +1 and mismatch -1. Columns 81 to 110 (shaded) match with probability 0.9 and the rest with probability 1/4. Negative background expectation pulls the running total down in both flanks, while the restart holds the local score near zero until the shared region, so its maximum marks the region's end."
-#| fig-alt: "Two score curves against column number from 1 to 190. A blue line falls steadily to about minus 50, rises across a shaded band from 81 to 110, and falls again to about minus 75. A red line stays near zero with small bumps, rises across the shaded band to a peak of 28 at column 110, and declines back to zero."
+import numpy as np
+
 rng = np.random.default_rng(4)
 flank_length, core_length = 80, 30
 # Unrelated columns match with probability 1/4; shared-region columns with 0.9.
@@ -328,7 +342,13 @@ for s_k in column_scores:
     h_k = max(0, h_k + s_k)
     running_total.append(c_k)
     restarted.append(h_k)
+```
 
+```{.python .execute}
+#| label: fig-local-score-drift
+#| echo: false
+#| fig-cap: "Running total C_k (blue) and restarted score H_k (red) along one simulated ungapped diagonal, using match +1 and mismatch -1. Columns 81 to 110 (shaded) match with probability 0.9 and the rest with probability 1/4. Negative background expectation pulls the running total down in both flanks, while the restart holds the local score near zero until the shared region, so its maximum marks the region's end."
+#| fig-alt: "Two score curves against column number from 1 to 190. A blue line falls steadily to about minus 50, rises across a shaded band from 81 to 110, and falls again to about minus 75. A red line stays near zero with small bumps, rises across the shaded band to a peak of 28 at column 110, and declines back to zero."
 columns = range(1, len(column_scores) + 1)
 fig, ax = plt.subplots()
 ax.axvspan(flank_length + 0.5, flank_length + core_length + 0.5,

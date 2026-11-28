@@ -13,12 +13,10 @@ How much evidence does a match provide when matching bases can occur by chance?
 ```{.python .execute}
 #| label: setup
 #| code-fold: true
-import math
 import sys
 
 sys.path.insert(0, "../style")
 import matplotlib.pyplot as plt
-import numpy as np
 import coursefigs as cf
 
 cf.use_style()
@@ -39,8 +37,7 @@ with eight A/A matches and two mismatches. The simple rule of $+1$ per match and
 
 ```{.python .execute}
 #| label: fig-log-odds-chance-pair
-#| code-fold: true
-#| code-summary: "Show how independent base draws create chance matches"
+#| echo: false
 #| fig-cap: "Each square represents all outcomes of two independent base draws; red marks A/A outcomes. Raising the A frequency from one quarter to 0.8 enlarges the chance-match area from one sixteenth to 0.64, so an A/A match carries less evidence against an A-rich background."
 #| fig-alt: "Two unit squares divided into A and other outcomes along each axis. The red lower-left A/A area occupies one sixteenth of the left square and 64 percent of the right square."
 #| fig-width: 6
@@ -161,17 +158,25 @@ Because the model treats columns identically and independently, the count table 
 ::: {.algorithm}
 **Algorithm: score a fixed ungapped alignment.**
 
-**Input:** strings $x$ and $y$, related-model pair probabilities $p_{ab}$, and background frequencies $q_a$.
+**Input:** strings $x$ and $y$ of equal length $n$, positive related-model pair probabilities $p_{ab}$, and positive background frequencies $q_a$.
 
 **Output:** the log-odds score $S(x,y)$ in bits.
 
-1. Check that the strings have equal length.
-2. For each aligned pair, divide its related-model probability by its background probability.
-3. Add the base-2 logarithms of these ratios.
+1. `If` $|x|\ne |y|$, report unequal lengths and stop. `// require paired positions`{.algorithm-comment}
+2. $S\leftarrow 0$. `// start the running score`{.algorithm-comment}
+3. `For` $i=1,\ldots,n$: `// visit each column`{.algorithm-comment}
+   a. $a\leftarrow x_i$, $b\leftarrow y_i$. `// take the aligned letters`{.algorithm-comment}
+   b. $S\leftarrow S+\log_2\bigl(p_{ab}/(q_aq_b)\bigr)$. `// add the pair’s log odds`{.algorithm-comment}
+4. `Return` $S$. `// total evidence in bits`{.algorithm-comment}
 :::
 
 ```{.python .execute}
 #| label: code-log-odds-fixed-alignment
+#| code-fold: true
+#| code-summary: "Score a fixed ungapped alignment"
+#| output: false
+import math
+
 def alignment_log_odds(
     x: str, y: str, pair: dict[tuple[str, str], float],
     background: dict[str, float],
@@ -255,6 +260,9 @@ Its C/C, G/G, and T/T matches each contribute 3 bits. The $+1/-1$ rule gives bot
 
 ```{.python .execute}
 #| label: code-log-odds-rich-background
+#| code-fold: true
+#| code-summary: "Build and score with the A-rich model"
+#| output: false
 rich_background = {"A": 0.8, "C": 1 / 15, "G": 1 / 15, "T": 1 / 15}
 rich_pair = {}
 for a in "ACGT":
@@ -304,44 +312,60 @@ The expectation describes repeated sampling. In @fig-log-odds-composition-walk, 
 ::: {.algorithm}
 **Algorithm: compare score accumulation under the two models.**
 
-**Input:** the pair models $M$ and $R$.
+**Input:** the pair models $M$ and $R$ with respective probabilities $p_{ab}$ and $r_{ab}$ for pair $(a,b)$, and a stream length $N$.
 
 **Output:** running score sums for a stream of pairs from each model, under both scores.
 
-1. Draw independent ordered pairs from each supplied model.
-2. Score each stream first by match $+1$/mismatch $-1$, then by its calibrated log-odds table.
-3. Plot the running sums against the number of observed pairs.
+1. `For` each model $Q$ in $M,R$: `// one stream per model`{.algorithm-comment}
+   a. Initialize point total $U_0\leftarrow 0$ and log-odds total $S_0\leftarrow 0$ for this model.
+   b. `For` $j=1,\ldots,N$: `// advance the stream`{.algorithm-comment}
+      i. Draw an ordered pair $(a,b)$ independently from $Q$.
+      ii. `If` $a=b$, $U_j\leftarrow U_{j-1}+1$. `Otherwise`, $U_j\leftarrow U_{j-1}-1$. `// match +1, mismatch −1`{.algorithm-comment}
+      iii. $S_j\leftarrow S_{j-1}+\log_2(p_{ab}/r_{ab})$. `// add the pair’s log odds`{.algorithm-comment}
+   c. Save both sequences of totals under model $Q$.
+2. Plot the saved totals against $j$ for each model. `// compare how scores drift`{.algorithm-comment}
 :::
 
 ```{.python .execute}
-#| label: fig-log-odds-composition-walk
+#| label: code-log-odds-composition-walk
 #| code-fold: true
 #| code-summary: "Simulate and compare accumulated scores"
-#| fig-cap: "Simulated pair streams under the A-rich background R and related model M, scored in two ways. Ordinary match rewards rise even for chance pairs; calibrated log-odds scores accumulate evidence in opposite directions."
-#| fig-alt: "Two line plots against number of paired columns. Both cumulative point scores rise on the left; the background log-odds falls and the related-model log-odds rises on the right."
-#| fig-width: 6
-#| fig-height: 3.5
+import numpy as np
+
 np.random.seed(2)
 # reuse the A-rich tables built in code-log-odds-rich-background
 words = list(rich_pair)
 related_probabilities = [rich_pair[word] for word in words]
 random_probabilities = [rich_background[a] * rich_background[b] for a, b in words]
 
-fig, axes = plt.subplots(1, 2)
-for label, probabilities, line_style in [
-    ("Background R", random_probabilities, "-"),
-    ("Related M", related_probabilities, "--"),
+n_pairs = 300
+walks = {}
+for label, probabilities in [
+    ("Background R", random_probabilities),
+    ("Related M", related_probabilities),
 ]:
-    draws = np.random.choice(len(words), size=300, p=probabilities)
+    draws = np.random.choice(len(words), size=n_pairs, p=probabilities)
     raw_scores, calibrated_scores = [], []
     for word_index in draws:
         a, b = words[word_index]
         raw_scores.append(1 if a == b else -1)
         calibrated_scores.append(math.log2(
             related_probabilities[word_index] / random_probabilities[word_index]))
-    columns = np.arange(1, len(draws) + 1)
-    axes[0].plot(columns, np.cumsum(raw_scores), line_style, label=label)
-    axes[1].plot(columns, np.cumsum(calibrated_scores), line_style, label=label)
+    walks[label] = (np.cumsum(raw_scores), np.cumsum(calibrated_scores))
+```
+
+```{.python .execute}
+#| label: fig-log-odds-composition-walk
+#| echo: false
+#| fig-cap: "Simulated pair streams under the A-rich background R and related model M, scored in two ways. Ordinary match rewards rise even for chance pairs; calibrated log-odds scores accumulate evidence in opposite directions."
+#| fig-alt: "Two line plots against number of paired columns. Both cumulative point scores rise on the left; the background log-odds falls and the related-model log-odds rises on the right."
+#| fig-width: 6
+#| fig-height: 3.5
+fig, axes = plt.subplots(1, 2)
+columns = np.arange(1, n_pairs + 1)
+for (label, (raw_totals, calibrated_totals)), line_style in zip(walks.items(), ("-", "--")):
+    axes[0].plot(columns, raw_totals, line_style, label=label)
+    axes[1].plot(columns, calibrated_totals, line_style, label=label)
 for ax in axes:
     ax.set_xlabel("Paired columns")
     ax.axhline(0, color=cf.RULE, linewidth=0.8)

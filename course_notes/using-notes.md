@@ -14,14 +14,14 @@ Small datasets for examples and homework are in the GitHub [data folder](https:/
 
 The [Computing and Math Reference](appendices/computing-math-reference.html) collects setup information and reminders. Python is the language used by the examples; assignments also welcome R and other languages unless a problem says otherwise.
 
-Code chunks are part of the notes. They are small mathematical examples, not finished software. Use the copy button to move an example into a notebook or script, change one input, and check whether the output changes in the way the definition predicts.
+Open a disclosure labeled **Python** to see the code for an algorithm, example, or figure. Use its Copy button to move the code into a notebook or script. Examples in a lesson run in order and may use earlier functions or inputs.
 
-Try the chunk below. First predict the output by hand. Then expand the code, read the loop, and change one of the two strings.
+How many fixed-position mismatches are there between `ACGTT` and `ACGCT`? Predict the answer, then open the Python below, read the loop, and try changing one of the strings.
 
 ```{.python .execute}
 #| label: code-using-notes-hamming
 #| code-fold: true
-#| code-summary: "Show code"
+#| code-summary: "Count fixed-position mismatches"
 def hamming_distance(x: str, y: str) -> int:
     """Count positions where two equal-length strings differ."""
     if len(x) != len(y):

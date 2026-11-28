@@ -30,8 +30,7 @@ Two strains of the same bacterial species can differ at only a handful of DNA po
 
 ```{.python .execute}
 #| label: fig-first-problem-sequencing
-#| code-fold: true
-#| code-summary: "Draw the sequencing cartoon"
+#| echo: false
 #| fig-cap: "A short-read experiment in cartoon form. The sample holds many copies of one genome region; they break into fragments, the sequencer reads a stretch of letters from each fragment on its flow cell, and the reads come out as strings with no genomic positions. Before any comparison, each read, like the red one, has to be placed somewhere along the reference."
 #| fig-alt: "Four steps joined by grey arrows: four parallel black lines titled DNA sample, the same lines broken into short pieces titled Fragments, a rounded box holding a grey flow cell with short lines titled Sequencer, and four nine-letter strings titled Reads with the first in red. Below, a 22-letter reference string with the red read floating above it between a left and a right red arrow, beside the text Where does each read belong?"
 #| fig-width: 6
@@ -47,13 +46,11 @@ The plan is to place each read at the stretch of reference it resembles most and
 
 ```{.python .execute}
 #| label: fig-first-problem-pileup
-#| code-fold: true
-#| code-summary: "Draw the made-up reads under the reference"
+#| echo: false
 #| fig-cap: "Six made-up reads placed under a reference segment. Grey letters agree with the reference and bold letters do not. All four reads covering the red column report T where the reference has C, so the sample probably differs there; the lone bold G in the last read is contradicted by the read above it and is more likely a sequencing error."
 #| fig-alt: "A reference string of 22 bold letters above six staggered rows of read letters. Most read letters are grey. Four reads have a red-filled T in the same column; one read has a single bold G elsewhere."
 #| fig-width: 6
 #| fig-height: 2.6
-reference = "TTGACGTTAGCCATGCAAGTCA"
 reads = ["TTGACGTTA", "ACGTTAGTC", "GTTAGTCAT", "TAGTCATGC", "GTCATGCAA", "TGCGAGTCA"]
 starts = [0, 3, 5, 7, 9, 13]
 fig, ax = plt.subplots()
@@ -65,8 +62,7 @@ Exact matching is too strict for placing reads, because the reads we most want t
 
 ```{.python .execute}
 #| label: fig-first-problem-read-reference
-#| code-fold: true
-#| code-summary: "Draw the read/reference correspondence"
+#| echo: false
 #| fig-cap: "A proposed correspondence between the toy read ACGTT and reference segment ACTT. The gap preserves the pairing of the final TT bases and identifies an extra G in the read relative to this segment."
 #| fig-alt: "ACGTT in the upper row and AC-TT in the lower row, with matching A, C, T, and T columns and a gap opposite G."
 #| fig-width: 4
@@ -93,13 +89,6 @@ A read can come from either strand, so read mapping also tries its *reverse comp
 
 To compare one read with one candidate segment, start with the simplest rule. Let $x=\texttt{ACGTT}$ be a read, and consider two candidate reference segments in the same orientation. The first, $y=\texttt{ACGCT}$, differs from $x$ at one base, as a true variant or a basecalling error would make it. The second, $z=\texttt{CGTTA}$, shares the four letters CGTT with $x$ but has them one position earlier, as happens when the read carries an extra base at its start relative to this segment. Which segment is closer to the read? The answer depends on which differences we allow. If the bases are already known to correspond position by position, counting disagreeing positions gives a first comparison.
 
-```{.python .execute}
-#| label: code-first-problem-strings
-x = "ACGTT"
-y = "ACGCT"
-z = "CGTTA"
-```
-
 ::: {#def-hamming-distance}
 ## Hamming distance
 For sequences $x$ and $y$ with $|x| = |y| = n$,
@@ -108,7 +97,7 @@ d_H(x, y) = \bigl|\{\, i \in \{1, \ldots, n\} : x_i \ne y_i \,\}\bigr| .
 $$
 :::
 
-$d_H(x, y)$ is the number of substitutions that turn $x$ into $y$ when substitution is the only allowed change.
+$d_H(x, y)$ is the number of substitutions that turn $x$ into $y$ when substitution is the only allowed change. In the pseudocode below, $\leftarrow$ assigns a value. For example, $d\leftarrow d+1$ replaces the mismatch count $d$ with its previous value plus one.
 
 ::: {.algorithm}
 **Algorithm: count fixed-position mismatches.**
@@ -117,13 +106,17 @@ $d_H(x, y)$ is the number of substitutions that turn $x$ into $y$ when substitut
 
 **Output:** the Hamming distance $d_H(x,y)$.
 
-1. Start a counter at zero.
-2. For each position $i$, add one to the counter if $x_i\ne y_i$.
-3. Return the counter.
+1. $d\leftarrow 0$. `// start the mismatch count`{.algorithm-comment}
+2. `For` $i=1,\ldots,n$: `// visit each position`{.algorithm-comment}
+   a. `If` $x_i\ne y_i$, $d\leftarrow d+1$. `// count a mismatch`{.algorithm-comment}
+3. `Return` $d$. `// Hamming distance`{.algorithm-comment}
 :::
 
 ```{.python .execute}
 #| label: code-first-problem-hamming
+#| code-fold: true
+#| code-summary: "Hamming distance"
+#| output: false
 def hamming_distance(x: str, y: str) -> int:
     """Count positions at which two equal-length strings differ."""
     if len(x) != len(y):
@@ -135,6 +128,9 @@ def hamming_distance(x: str, y: str) -> int:
     return distance
 
 
+x = "ACGTT"
+y = "ACGCT"
+z = "CGTTA"
 hamming_distance(x, y), hamming_distance(x, z)
 ```
 
@@ -150,10 +146,13 @@ $$
 $d_H(x, y) = 1$ and $d_H(x, z) = 4$.
 :::
 
-Hamming distance already gives a way to place the reads of @fig-first-problem-pileup. Slide a read along the reference, compute $d_H$ between the read and the reference letters beneath it at each start position, and choose the start with the smallest value.
+Hamming distance already gives a way to place the reads of @fig-first-problem-pileup. For a read $r$ of length $\ell\geq1$ and a reference $R$ of length $n$, scan starts $i=1,\ldots,n-\ell+1$ and record the distance from $r$ to each window $R_i\ldots R_{i+\ell-1}$. A start with the smallest distance proposes a placement. The Python scan uses the pileup's reference `TTGACGTTAGCCATGCAAGTCA` and calls `hamming_distance` from the preceding listing.
 
 ```{.python .execute}
 #| label: code-first-problem-hamming-scan
+#| code-fold: true
+#| code-summary: "Hamming scan along a reference"
+#| output: false
 def hamming_scan(read: str, reference: str) -> list[int]:
     """Hamming distance from the read to the reference window at each start."""
     scores = []
@@ -163,6 +162,7 @@ def hamming_scan(read: str, reference: str) -> list[int]:
     return scores
 
 
+reference = "TTGACGTTAGCCATGCAAGTCA"
 substitution_read = "ACGTTAGTC"   # second read of the pileup
 deletion_read = "ACGTAGCCA"       # reference from position 4 with one T deleted
 hamming_scan(substitution_read, reference), hamming_scan(deletion_read, reference)
@@ -172,8 +172,7 @@ For the second read, `ACGTTAGTC`, the scan has a sharp minimum: one mismatch at 
 
 ```{.python .execute}
 #| label: fig-first-problem-offset-scan
-#| code-fold: true
-#| code-summary: "Plot the two scans"
+#| echo: false
 #| fig-cap: "Hamming distance between a read and the reference window at each start position. The read with one substitution (blue) has a sharp minimum at its true start, position 4 (dotted line). The read with one deleted base (orange) has no good placement: its best score, 3, falls at position 5, and the true start scores 4."
 #| fig-alt: "Two jagged curves of Hamming distance against start positions 1 to 14. The blue curve drops to 1 at position 4 and stays at 3 or more elsewhere. The orange curve has its lowest value, 3, at position 5 and a value of 4 at position 4. A dotted vertical line marks position 4."
 positions_sub = range(1, len(reference) - len(substitution_read) + 2)
@@ -194,6 +193,7 @@ The same failure appears on the small example. $z$ can be obtained from $x$ by d
 
 ```{.python .execute}
 #| label: fig-first-problem-shift
+#| echo: false
 #| fig-cap: "The read x and candidate z paired at fixed positions (left) and with a shifted correspondence (right). Four fixed-position mismatches become four matches and two gap columns."
 #| fig-alt: "Two pairs of sequence rows: ACGTT over CGTTA has four mismatch dots; ACGTT- over -CGTTA pairs the middle CGTT letters."
 #| fig-width: 6
@@ -309,20 +309,23 @@ Every alignment ends in one of three kinds of column, and removing that column l
 ::: {.algorithm}
 **Algorithm: count alignments by prefix lengths.**
 
-**Input:** string lengths $n,m\geq0$.
+**Input:** lengths $n,m\geq0$ of strings $x,y$, respectively.
 
 **Output:** the number $A(n,m)$ of alignments.
 
-1. Create a table indexed by $i=0,\ldots,n$ and $j=0,\ldots,m$.
-2. Set its boundary row and column to one.
-3. Fill the remaining entries row by row, adding the entries above, to the left, and diagonally above-left.
-4. Return $A(n,m)$.
+1. Create a table $A$ with rows $0,\ldots,n$ and columns $0,\ldots,m$. `// index by prefix lengths`{.algorithm-comment}
+2. `For` $i=0,\ldots,n$, $A(i,0)\leftarrow 1$. `// all gaps in y`{.algorithm-comment}
+3. `For` $j=0,\ldots,m$, $A(0,j)\leftarrow 1$. `// all gaps in x`{.algorithm-comment}
+4. `For` $i=1,\ldots,n$, and `for` $j=1,\ldots,m$ within each row: `// fill the interior`{.algorithm-comment}
+   a. $A(i,j)\leftarrow A(i-1,j)$ $+\,A(i,j-1)$ $+\,A(i-1,j-1)$. `// gap in y, gap in x, pair`{.algorithm-comment}
+5. `Return` $A(n,m)$. `// count full alignments`{.algorithm-comment}
 :::
-
-The three required entries have already been filled in this order. Storing their counts avoids reconstructing all the alignments they represent.
 
 ```{.python .execute}
 #| label: code-first-problem-count-alignments
+#| code-fold: true
+#| code-summary: "Count alignments by prefix lengths"
+#| output: false
 def count_alignments(n: int, m: int) -> int:
     """Number of alignments of a length-n string with a length-m string."""
     # table[i][j] holds A(i, j); the boundary row and column are all ones
@@ -336,8 +339,11 @@ def count_alignments(n: int, m: int) -> int:
 [count_alignments(k, k) for k in range(1, 9)]
 ```
 
+The three required entries have already been filled in this order. Storing their counts avoids reconstructing all the alignments they represent.
+
 ```{.python .execute}
 #| label: fig-first-problem-count-table
+#| echo: false
 #| fig-cap: "The table `count_alignments` fills for two three-letter strings. Each entry counts the alignments of the prefixes ending at that row and column; the arrows show the three entries the shaded cell is computed from. Lesson 3 fills a table of this shape with a different rule."
 #| fig-alt: "A four-by-four grid of integers with a boundary row and column of ones; three red arrows point into the shaded middle cell from its upper, left, and upper-left neighbors."
 #| fig-width: 4
@@ -351,12 +357,11 @@ cf.dp_table(ax, ["$x_1$", "$x_2$", "$x_3$"], ["$y_1$", "$y_2$", "$y_3$"], table,
 plt.show()
 ```
 
-The first output is 3, agreeing with our one-letter enumeration. Two five-letter strings already have $1{,}683$ alignments; two of length 20 have more than $10^{14}$. Computing a count does not enumerate those objects: the table has only $(n+1)(m+1)$ entries and uses three previous counts per interior entry. @fig-first-problem-count-growth puts the two numbers side by side.
+The one-letter check gives 3, agreeing with our enumeration. Two five-letter strings already have $1{,}683$ alignments; two of length 20 have more than $10^{14}$. Computing a count does not enumerate those objects: the table has only $(n+1)(m+1)$ entries and uses three previous counts per interior entry. @fig-first-problem-count-growth puts the two numbers side by side.
 
 ```{.python .execute}
 #| label: fig-first-problem-count-growth
-#| code-fold: true
-#| code-summary: "Plot alignment counts against table size"
+#| echo: false
 #| fig-cap: "The number of alignments of two length-n strings (red) and the number of table entries used to count them (blue), on a logarithmic axis. The count grows exponentially while the table grows only quadratically, so any method that examines alignments one at a time is hopeless for reads of realistic length."
 #| fig-alt: "Two curves against string length from 1 to 20 on a log vertical axis: a red curve rising steeply to above ten to the fourteenth, and a blue curve rising slowly to about four hundred."
 lengths = list(range(1, 21))
@@ -386,16 +391,23 @@ For $k=3$, the windows of $x=\texttt{ACGTT}$ start at positions 1, 2, and 3: ACG
 ::: {.algorithm}
 **Algorithm: count and compare short words.**
 
-**Input:** two strings and a chosen positive integer $k$.
+**Input:** strings $x$ and $y$ and a positive integer $k$.
 
 **Output:** the number of distinct $k$-mers that occur in both strings.
 
-1. Slide a length-$k$ window along each string and increment the count of each word encountered. A string shorter than $k$ contributes no words.
-2. Return the number of distinct words with a positive count in both strings.
+1. Create count tables $c_x$ and $c_y$ with all counts zero.
+2. `For` each string $u$ in the pair $x,y$: `// count strings separately`{.algorithm-comment}
+   a. `For` $i=1,\ldots,|u|-k+1$ (no starts if $|u|<k$): `// visit valid word starts`{.algorithm-comment}
+      i. $w\leftarrow u_i\ldots u_{i+k-1}$. `// extract one k-mer`{.algorithm-comment}
+      ii. $c_u(w)\leftarrow c_u(w)+1$. `// count this occurrence`{.algorithm-comment}
+3. `Return` the number of distinct words $w$ with $c_x(w)>0$ and $c_y(w)>0$. `// distinct shared words`{.algorithm-comment}
 :::
 
 ```{.python .execute}
 #| label: code-first-problem-kmers
+#| code-fold: true
+#| code-summary: "Count and compare shared k-mers"
+#| output: false
 def count_kmers(sequence: str, k: int) -> dict[str, int]:
     """Count the length-k substrings of a sequence."""
     if k < 1:

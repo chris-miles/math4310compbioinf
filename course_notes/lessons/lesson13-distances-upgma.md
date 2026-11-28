@@ -12,7 +12,7 @@ Which samples share a more recent ancestor?
 
 ```{.python .execute}
 #| label: setup
-#| include: false
+#| echo: false
 import sys
 
 import matplotlib.pyplot as plt
@@ -34,8 +34,7 @@ The sequences must be *homologous*: descended from a corresponding sequence in a
 
 ```{.python .execute}
 #| label: fig-upgma-data
-#| code-fold: true
-#| code-summary: "Draw the alignment and the tree it suggests"
+#| echo: false
 #| fig-width: 6
 #| fig-height: 2
 #| fig-cap: "A made-up alignment of four sampled sequences (left), with shaded columns where the rows differ, and the rooted tree these differences suggest (right). Tips are the samples, internal nodes are unobserved ancestors, and branch extents are drawing coordinates. A and B, which differ at one column, share the most recent ancestor."
@@ -83,6 +82,7 @@ For A and B, $f=1/8$ gives $d\approx0.137$, only slightly more than the observed
 
 ```{.python .execute}
 #| label: fig-upgma-saturation
+#| echo: false
 #| fig-cap: "Expected mismatch fraction under the Jukes-Cantor model (blue) and the line on which every substitution stays visible (dashed). The red arrow is the correction for samples A and D, from an observed fraction of 1/2 to about 0.82 substitutions per site. Near the 3/4 level, extra substitutions barely change the observed fraction."
 #| fig-alt: "A rising concave curve of mismatch fraction against substitutions per site approaches a dotted horizontal line at 0.75; a dashed diagonal line rises above it. A red horizontal arrow at height 0.5 runs from the diagonal at 0.5 to the curve at about 0.82."
 distance = np.linspace(0, 3, 301)
@@ -135,7 +135,7 @@ Under a molecular clock, the distance between two tips is twice the height of th
 
 ::: {#def-ultrametric}
 ## Ultrametric distances
-A symmetric, nonnegative matrix with zero diagonal is **ultrametric** if
+A symmetric, nonnegative matrix with zero diagonal is *ultrametric* if
 $$
 d_{ij}\leq\max(d_{ik},d_{jk})
 \quad\text{for every }i,j,k.
@@ -147,36 +147,43 @@ A clock tree has this property. For three tips, either all share the same most r
 
 ## UPGMA: merge the closest clusters
 
-UPGMA builds the tree from the bottom up as if the data came from a clock tree, which lets it return a tree even when the matrix fits none exactly [@compeau2015]. Start with one cluster per tip. After a merge, a cluster represents an inferred ancestral group. How should we measure its separation from another group? UPGMA uses the average over all original cross-cluster tip pairs:
+UPGMA builds the tree from the bottom up as if the data came from a clock tree, which lets it return a tree even when the matrix fits none exactly [@compeau2015]. Start with one cluster per tip. After a merge, a cluster represents an inferred ancestral group. How should we measure its separation from another group? For clusters $P$ and $Q$, UPGMA defines their distance as the average over all original cross-cluster tip pairs.
 $$
-d(C,D)=\frac{1}{|C||D|}\sum_{i\in C}\sum_{j\in D}d_{ij}.
+d(P,Q)=\frac{1}{|P||Q|}\sum_{i\in P}\sum_{j\in Q}d_{ij}.
 $$
 Every tip pair has equal weight. The method's name is *unweighted pair group method with arithmetic mean*; equal weighting of tips requires weighting cluster updates by their sizes.
 
-When $C$ and $D$ merge, partitioning the sum into pairs originating in $C$ and pairs originating in $D$ gives
+After merging $P$ and $Q$, compute the new cluster's distance to any other active cluster $K$ by partitioning the sum into pairs originating in $P$ and pairs originating in $Q$.
 $$
-d(C\cup D,E)
-=\frac{|C|d(C,E)+|D|d(D,E)}{|C|+|D|}.
+d(P\cup Q,K)
+=\frac{|P|d(P,K)+|Q|d(Q,K)}{|P|+|Q|}.
 $$
 This update avoids revisiting every original pair.
 
 ::: {.algorithm}
 **Algorithm: UPGMA.**
 
-**Input:** an $n\times n$ distance matrix $D=(d_{ij})$.
+**Input:** a symmetric $n\times n$ matrix of nonnegative tip distances $d_{ij}$ with $d_{ii}=0$, for $n\geq 1$ distinctly named samples.
 
-**Output:** a rooted tree with the $n$ samples as tips, node heights, and branch lengths.
+**Output:** a rooted tree with the $n$ samples as tips, node heights and branch lengths, plus the merge history.
 
-1. Initialize singleton clusters, each with size one and height zero.
-2. Choose two distinct active clusters $C,D$ with smallest distance $\delta$.
-3. Create their parent at height $\delta/2$. Its branches to their roots have lengths $\delta/2-h_C$ and $\delta/2-h_D$.
-4. Replace $C,D$ by $C\cup D$, whose size is $|C|+|D|$. Update its distances to the other clusters by the size-weighted formula.
-5. Repeat steps 2 to 4 until one cluster remains; its node is the root. Break ties by a stated rule.
+1. Initialize the active list to $(\{1\},\ldots,\{n\})$ in sample order. `// one cluster per tip`{.algorithm-comment}
+2. `For` each singleton $P=\{i\}$, set its size $m_P\leftarrow 1$ and its height $h_P\leftarrow 0$. `// tips have height zero`{.algorithm-comment}
+3. `For` each pair $i<j$, set $d(\{i\},\{j\})\leftarrow d_{ij}$. Use this value in both orders. `// copy the tip distances`{.algorithm-comment}
+4. `While` the active list contains at least two clusters:
+   a. Choose distinct active clusters $P,Q$ with smallest $d(P,Q)$. Among tied pairs with $P$ before $Q$, take the earliest $P$ in the active list, then the earliest $Q$ after it.
+   b. $\delta\leftarrow d(P,Q)$, $M\leftarrow P\cup Q$, $m_M\leftarrow m_P+m_Q$, and $h_M\leftarrow\delta/2$. `// merge at height δ/2`{.algorithm-comment}
+   c. Add branches from $M$ to $P$ and $Q$ with lengths $h_M-h_P$ and $h_M-h_Q$. `// subtract heights`{.algorithm-comment}
+   d. `For` each other active cluster $K$,
+      $$d(M,K)\leftarrow\frac{m_P\,d(P,K)+m_Q\,d(Q,K)}{m_M}.$$
+      `// weight by cluster size`{.algorithm-comment}
+   e. Record the merge $(P,Q,\delta,h_M)$. Remove $P,Q$ from the active list and append $M$.
+5. `Return` the tree rooted at the sole remaining cluster and the merge history.
 :::
 
 The merge distances never decrease. If $\delta$ is the current minimum, each distance from the new cluster is a weighted average of two distances that are both at least $\delta$:
 $$
-d(C\cup D,E)\geq\min\{d(C,E),\,d(D,E)\}\geq\delta,
+d(P\cup Q,K)\geq\min\{d(P,K),\,d(Q,K)\}\geq\delta,
 $$
 and the retained distances are also at least $\delta$. Parent heights therefore never lie below child heights, so the algorithm produces nonnegative branches even when its input is not ultrametric.
 
@@ -217,6 +224,11 @@ The implementation stores a size, a height, and the distances for each active cl
 
 ```{.python .execute}
 #| label: code-upgma
+#| code-fold: true
+#| code-summary: "upgma"
+#| output: false
+import numpy as np
+
 def upgma(labels: list[str], matrix: np.ndarray) -> tuple[dict, list[tuple]]:
     """Return an average-linkage clock tree and its merge history."""
     matrix = np.asarray(matrix, dtype=float)
@@ -282,12 +294,13 @@ merge_history
 
 ```{.python .execute}
 #| label: fig-upgma-clock-tree
+#| echo: false
 #| fig-width: 6
 #| fig-height: 3
 #| fig-cap: "UPGMA tree for the matrix of @exm-upgma-four-samples. Parentheses give node heights in units of 0.01 substitutions per site; all tips have height zero, and internal branches carry their lengths. The tips line up because UPGMA imposes a clock, even though the input distances were not exactly ultrametric."
 #| fig-alt: "Root at the left branches to D and a cluster containing C and the sister tips A and B; all four tips have the same horizontal coordinate."
 fig, ax = plt.subplots()
-# Name the internal nodes of this worked instance, leaving the algorithm general.
+# Label the internal nodes of clock_tree from the upgma example.
 clock_tree["name"] = "R (9)"
 clock_tree["children"][1]["name"] = "V (4)"
 clock_tree["children"][1]["children"][1]["name"] = "U (2)"
@@ -305,19 +318,19 @@ Given an ultrametric distance matrix, UPGMA constructs a rooted tree whose tip-t
 :::
 
 ::: {.proof}
-For active clusters $C,D$, maintain the invariant
+For active clusters $P,Q$, maintain the invariant
 $$
-d_{ij}=d(C,D)\qquad\text{for every }i\in C,\ j\in D,
+d_{ij}=d(P,Q)\qquad\text{for every }i\in P,\ j\in Q,
 $$
-which holds initially for singletons. Suppose $C,D$ merge at minimum distance $\delta$, and let $E$ be another active cluster. For tips $i\in C$, $j\in D$, $k\in E$, the invariant gives the triple
+which holds initially for singletons. Suppose $P,Q$ merge at minimum distance $\delta$, and let $K$ be another active cluster. For tips $i\in P$, $j\in Q$, $k\in K$, the invariant gives the triple
 $$
-d_{ij}=\delta,\qquad d_{ik}=d(C,E)\geq\delta,\qquad d_{jk}=d(D,E)\geq\delta.
+d_{ij}=\delta,\qquad d_{ik}=d(P,K)\geq\delta,\qquad d_{jk}=d(Q,K)\geq\delta.
 $$
 If the last two differed, the larger would be the unique largest distance in the triple, which ultrametricity forbids. Hence
 $$
-d(C\cup D,E)=\frac{|C|\,d(C,E)+|D|\,d(D,E)}{|C|+|D|}=d(C,E)=d(D,E),
+d(P\cup Q,K)=\frac{|P|\,d(P,K)+|Q|\,d(Q,K)}{|P|+|Q|}=d(P,K)=d(Q,K),
 $$
-so every original distance from $C\cup D$ to $E$ equals the stored one, and the invariant survives the merge.
+so every original distance from $P\cup Q$ to $K$ equals the stored one, and the invariant survives the merge.
 
 Two tips $i,j$ first share a cluster at a merge with distance $\delta=d_{ij}$. Its node has height $\delta/2$, and branch lengths telescope from it down to each tip, so
 $$
@@ -346,6 +359,10 @@ A and C have the smallest distance, 3, even though they belong to different pair
 
 ```{.python .execute}
 #| label: code-upgma-clock-failure
+#| code-fold: true
+#| code-summary: "Run UPGMA on the unequal-rate distances"
+#| output: false
+# Reuse upgma and the sample labels A through D from the first example.
 unequal_rate_distances = np.array([
     [0, 9, 3, 10],
     [9, 0, 10, 17],
@@ -356,14 +373,16 @@ wrong_tree, wrong_merges = upgma(labels, unequal_rate_distances)
 wrong_merges
 ```
 
-After merging A,C, their distances to B and D are both 9.5. The code resolves that tie by joining B next; the last merge occurs at distance 12. The inferred A-to-C path has length 3, but the inferred A-to-B path has length 9.5 instead of 9. More sequence data would not repair this example: the input distances were already exact; the failed assumption was the clock.
+After merging A,C, their distances to B and D are both 9.5. The tie rule joins B next. The last merge occurs at distance 12. The inferred A-to-C path has length 3, but the inferred A-to-B path has length 9.5 instead of 9. More sequence data would not repair this example: the input distances were already exact; the failed assumption was the clock.
 
 ```{.python .execute}
 #| label: fig-upgma-rate-failure
+#| echo: false
 #| fig-width: 6
 #| fig-height: 6
 #| fig-cap: "An unequal-rate tree and UPGMA's reconstruction from its exact distances. The true tree pairs A with B and C with D; UPGMA instead joins the slowly changing A and C. Horizontal extents show branch lengths in both panels."
 #| fig-alt: "Two trees with root drawn at the left. In the true tree A and C have short terminal branches and B and D long ones. UPGMA pairs A and C and places all tips at the same horizontal coordinate."
+# Compare the known tree to wrong_tree computed from the unequal-rate distances.
 true_tree = {"name": "", "length": 0, "children": [
     {"name": "", "length": 0.5, "children": [
         {"name": "A", "length": 1}, {"name": "B", "length": 8}]},

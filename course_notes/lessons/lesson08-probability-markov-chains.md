@@ -14,8 +14,6 @@ When do neighboring DNA bases matter for a sequence model?
 #| label: setup
 #| code-fold: true
 #| code-summary: "Setup: imports and figure style"
-import math
-import random
 import sys
 
 sys.path.insert(0, "../style")
@@ -38,8 +36,7 @@ Does a region contain many CG neighbors simply because it contains many C and G 
 
 ```{.python .execute}
 #| label: fig-probability-same-counts-neighbors
-#| code-fold: true
-#| code-summary: "Mark neighboring CG pairs"
+#| echo: false
 #| fig-cap: "Two strings have identical base counts but different numbers of adjacent CG pairs, marked by underlines. Base composition alone loses the order that a neighboring-base model needs."
 #| fig-alt: "ACGCG has underlines below positions two to three and four to five; AGCCG has one underline below positions four to five."
 #| fig-width: 6
@@ -156,7 +153,7 @@ The chain rule writes the probability of any string as a product of next-base pr
 
 ::: {#exm-markov-sequence}
 ## One sequence under two models
-Use the synthetic transition matrix below. Rows give the current base and columns the next base.
+Use the initial probabilities from @exm-iid-sequence, $q=(0.3,0.2,0.2,0.3)$ in A, C, G, T order, and the synthetic transition matrix below. Rows give the current base and columns the next base.
 
 | current | $A$ | $C$ | $G$ | $T$ |
 |---|---:|---:|---:|---:|
@@ -188,15 +185,25 @@ The logarithm converts products into sums and preserves order. Base 2 reports ev
 
 **Input:** a sequence $x=x_1\ldots x_n$, initial probabilities $q$, and a transition matrix $A$.
 
-**Output:** the log-likelihood $\log P(x)$.
+**Output:** the natural-log likelihood $\ln P(x)$.
 
-1. Start with $\log q_{x_1}$.
-2. For each adjacent pair $x_{i-1}x_i$, add $\log a_{x_{i-1}x_i}$.
-3. Return the sum.
+1. `If` $n=0$, `return` $0$. `// ln(1) for no bases`{.algorithm-comment}
+2. `If` $q_{x_1}=0$, `return` $-\infty$. `// impossible first base`{.algorithm-comment}
+3. $\ell\leftarrow\ln q_{x_1}$. `// score the first base`{.algorithm-comment}
+4. `For` $i=2,\ldots,n$: `// visit adjacent pairs`{.algorithm-comment}
+   a. $p\leftarrow a_{x_{i-1}x_i}$. `// previous → current base`{.algorithm-comment}
+   b. `If` $p=0$, `return` $-\infty$. `// impossible transition`{.algorithm-comment}
+   c. $\ell\leftarrow\ell+\ln p$. `// add the transition score`{.algorithm-comment}
+5. `Return` $\ell$. `// total log-likelihood`{.algorithm-comment}
 :::
 
 ```{.python .execute}
 #| label: code-probability-markov-score
+#| code-fold: true
+#| code-summary: "Score a sequence under a Markov chain"
+#| output: false
+import math
+
 def markov_log_likelihood(
     sequence: str,
     initial: dict[str, float],
@@ -225,6 +232,8 @@ transition = {
 
 markov_log_likelihood("ACGCG", initial, transition)
 ```
+
+Using the initial distribution and transition matrix from @exm-markov-sequence, the Python check gives $\ln(0.00288)\approx-5.850$ for `ACGCG`.
 
 ## Estimating a chain
 
@@ -268,20 +277,29 @@ When fitting separate sequence records, keep their boundaries: records `ACG` and
 
 ## Simulation
 
+The simulation reuses `initial` and `transition` from the scoring listing for @exm-markov-sequence.
+
 ::: {.algorithm}
 **Algorithm: simulate a Markov chain.**
 
-**Input:** an initial distribution $q$, a transition matrix $A$, and a length $n$.
+**Input:** an initial distribution $q$, a transition matrix $A$, and a length $n\geq0$.
 
 **Output:** a random sequence $X_1\ldots X_n$ drawn from the chain.
 
-1. Draw $X_1$ from the initial distribution $q$.
-2. For $i=2,\ldots,n$, draw $X_i$ from row $X_{i-1}$ of $A$.
-3. Return $X_1\ldots X_n$.
+1. `If` $n=0$, `return` the empty sequence.
+2. Draw the first base $X_1$ from $q$.
+3. `For` $i=2,\ldots,n$: `// generate the rest`{.algorithm-comment}
+   a. $s\leftarrow X_{i-1}$. `// use the previous base`{.algorithm-comment}
+   b. Draw $X_i$ from row $s$ of $A$, so that base $b$ has probability $a_{sb}$.
+4. `Return` $X_1\ldots X_n$. `// one chain sample`{.algorithm-comment}
 :::
 
 ```{.python .execute}
 #| label: code-probability-markov-simulate
+#| code-fold: true
+#| code-summary: "Simulate a Markov chain"
+import random
+
 def simulate_markov_chain(
     n: int,
     initial: dict[str, float],
@@ -301,7 +319,8 @@ def simulate_markov_chain(
     return "".join(sequence)
 
 rng = random.Random(0)
-simulate_markov_chain(30, initial, transition, rng)
+print("One simulated sequence (30 bases)")
+print(simulate_markov_chain(30, initial, transition, rng))
 ```
 
 Scoring and simulation take $\mathcal{O}(n)$ time because each new base requires one transition lookup or draw.
@@ -314,14 +333,13 @@ R(ab)=\frac{f(ab)}{f(a)f(b)}
 $$
 compares the observed frequency of the pair with the frequency predicted from composition alone. A ratio near one is consistent with independence for this pair; above one indicates enrichment and below one depletion.
 
-To see the ratio detect depletion, start from the iid model of @exm-iid-sequence, with $q_A=q_T=0.3$ and $q_C=q_G=0.2$, and change only what happens after C. The new C row is $(0.3,0.3,0.1,0.3)$ in A, C, G, T order: G after C becomes half as likely, and the removed probability goes to C. Every other row still equals $q$. We simulate 10,000 bases from each model and compute all sixteen ratios.
+To see the ratio detect depletion, start from the iid model of @exm-iid-sequence, with $q_A=q_T=0.3$ and $q_C=q_G=0.2$, and change only what happens after C. The new C row is $(0.3,0.3,0.1,0.3)$ in A, C, G, T order: G after C becomes half as likely, and the removed probability goes to C. Every other row still equals $q$. We simulate $N=10{,}000$ bases from each model. For each simulated sequence, count bases over its $N$ positions and ordered pairs over its $N-1$ adjacent positions. Divide by $N$ and $N-1$, respectively, to get $f(a)$ and $f(ab)$ before computing the sixteen ratios.
 
 ```{.python .execute}
-#| label: fig-probability-neighbor-ratio
-#| fig-cap: "Observed-to-expected ratio R(ab) for all sixteen adjacent pairs in 10,000 simulated bases from the iid model and from the chain with a depleted C row. Only the chain dips at CG (red); dividing by composition removes the effect of how common C and G are, so the dip measures order."
-#| fig-alt: "Grouped bars for sixteen pairs AA through TT with a dotted reference line at one. Blue iid bars all lie near one. Orange chain bars lie near one except a red CG bar near 0.5 and a CC bar near 1.4."
-#| fig-width: 6
-#| fig-height: 3
+#| label: code-probability-neighbor-ratio
+#| code-fold: true
+#| code-summary: "Compute adjacent-pair ratios for two models"
+#| output: false
 def pair_ratios(sequence: str) -> dict[str, float]:
     """Return f(ab) / (f(a) f(b)) for every ordered pair of DNA bases."""
     n = len(sequence)
@@ -346,6 +364,16 @@ rng = random.Random(1)
 iid_ratios = pair_ratios(simulate_markov_chain(10000, iid_row, iid_rows, rng))
 chain_ratios = pair_ratios(simulate_markov_chain(10000, iid_row, depleted_rows, rng))
 
+print("R(CG): iid", round(iid_ratios["CG"], 2), "chain", round(chain_ratios["CG"], 2))
+```
+
+```{.python .execute}
+#| label: fig-probability-neighbor-ratio
+#| echo: false
+#| fig-cap: "Observed-to-expected ratio R(ab) for all sixteen adjacent pairs in 10,000 simulated bases from the iid model and from the chain with a depleted C row. Only the chain dips at CG (red); dividing by composition removes the effect of how common C and G are, so the dip measures order."
+#| fig-alt: "Grouped bars for sixteen pairs AA through TT with a dotted reference line at one. Blue iid bars all lie near one. Orange chain bars lie near one except a red CG bar near 0.5 and a CC bar near 1.4."
+#| fig-width: 6
+#| fig-height: 3
 pairs = list(iid_ratios)
 chain_colors = [cf.EMPHASIS if pair == "CG" else "C1" for pair in pairs]
 fig, ax = plt.subplots()
@@ -357,7 +385,6 @@ ax.set_xticks(range(16), pairs, fontfamily=cf.MONO)
 ax.set(xlabel="Adjacent pair ab", ylabel="Observed / expected, R(ab)")
 ax.legend()
 plt.show()
-print("R(CG): iid", round(iid_ratios["CG"], 2), "chain", round(chain_ratios["CG"], 2))
 ```
 
 In the iid sequence every ratio stays near one. In the chain, CG drops to about one half, the only pair far below one, and CC rises because it received the probability taken from G. The other ratios move by roughly ten percent, because the change makes G slightly rarer and C slightly more common overall. Since $R$ divides out composition, a GC-rich region with independent positions would still give $R(CG)$ near one; a dip means that G follows C less often than the frequencies of C and G predict. The human figures quoted at the start of the lesson give $R(CG)\approx1/4.4\approx0.23$, a deeper dip than our synthetic chain's one half. This CG-depleted chain will reappear as the background model when we classify genomic regions in the next lesson.
@@ -389,6 +416,9 @@ An iid model can use the same scoring function by repeating $\widehat q$ in ever
 
 ```{.python .execute}
 #| label: code-markov-held-out
+#| code-fold: true
+#| code-summary: "Score training and held-out sequences"
+#| output: false
 fitted_initial = {"A": 0.2, "C": 0.3, "G": 0.3, "T": 0.2}
 fitted_transition = {
     "A": {"A": 1/5, "C": 2/5, "G": 1/5, "T": 1/5},
@@ -407,7 +437,7 @@ for label, sequence in [("training", "ACGCGT"), ("held-out", "AGCCGA")]:
           round(chain_score / len(sequence), 3))
 ```
 
-The columns report natural-log likelihood per base for iid and chain models:
+Compare the natural-log likelihood per base for each sequence and model.
 
 | sequence | iid | chain |
 |---|---:|---:|

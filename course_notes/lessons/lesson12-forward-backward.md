@@ -12,9 +12,7 @@ How much support does each base have for belonging to an island-like region?
 
 ```{.python .execute}
 #| label: setup
-#| code-fold: true
-import math
-import random
+#| echo: false
 import sys
 
 import matplotlib.pyplot as plt
@@ -250,23 +248,35 @@ An annotation can therefore report a likely region while assigning only moderate
 
 ## Computing and comparing the probabilities
 
+In the implementation, `forward_backward` returns the two tables and $P(x)$. The example turns those values into posteriors and checks the identities for SSWS. Long sequences require the log-space modification below.
+
 ::: {.algorithm}
 **Algorithm: forward-backward inference.**
 
-**Input:** an HMM with states $Q$ and parameters $p$, $A$, $E$, and observations $x=x_1\ldots x_n$ with $P(x)>0$.
+**Input:** an HMM with states $Q$ and parameters $p$, $A$, $E$, and observations $x=x_1\ldots x_n$ with $n\ge 1$ and $P(x)>0$.
 
-**Output:** the posterior probabilities $\gamma_k(i)$ for every position $i$ and state $k$.
+**Output:** forward and backward tables, sequence probability $P(x)$, and the state posteriors $\gamma_k(i)$.
 
-1. Fill the forward table left to right and sum its final column.
-2. Fill the backward table right to left, starting with ones.
-3. At every position, multiply corresponding forward and backward entries and divide by the sequence probability.
-4. Check that posterior columns sum to one and that every forward-backward cut gives the same sequence probability.
+1. `For` each $k\in Q$, $f_k(1)\leftarrow p_ke_k(x_1)$. `// initial × first emission`{.algorithm-comment}
+2. `For` $i=2,\ldots,n$ and each $k\in Q$: `// scan left to right`{.algorithm-comment}
+   a. $f_k(i)\leftarrow e_k(x_i)\sum_{\ell\in Q}f_\ell(i-1)a_{\ell k}$. `// sum over previous states`{.algorithm-comment}
+3. $P(x)\leftarrow\sum_{k\in Q}f_k(n)$. `// add all final weights`{.algorithm-comment}
+4. `For` each $k\in Q$, $b_k(n)\leftarrow 1$. `// empty suffix has weight 1`{.algorithm-comment}
+5. `For` $i=n-1,n-2,\ldots,1$ and each $k\in Q$: `// scan right to left`{.algorithm-comment}
+   a. $b_k(i)\leftarrow\sum_{\ell\in Q}a_{k\ell}e_\ell(x_{i+1})b_\ell(i+1)$. `// sum over next states`{.algorithm-comment}
+6. `For` $i=1,\ldots,n$:
+   a. `For` each $k\in Q$, $\gamma_k(i)\leftarrow f_k(i)b_k(i)/P(x)$. `// state probability given x`{.algorithm-comment}
+   b. In the worked example, `check` that $\sum_k\gamma_k(i)=1$ and $\sum_k f_k(i)b_k(i)=P(x)$ within floating-point tolerance. `// check probability totals`{.algorithm-comment}
+7. `Return` the tables $f_k(i)$ and $b_k(i)$, $P(x)$, and $\gamma_k(i)$.
 :::
-
-The code uses ordinary probabilities so each line matches the hand tables; long sequences require the log-space modification below.
 
 ```{.python .execute}
 #| label: code-forward-backward
+#| code-fold: true
+#| code-summary: "forward_backward"
+#| output: false
+import math
+
 def forward_backward(
     observations: str, states: list[str],
     initial: dict[str, float],
@@ -329,9 +339,11 @@ $$
 These sum to $P(\texttt{SSWSS})=0.03048192$, so $\gamma_I(3)\approx0.323$ and positionwise decoding gives IIBII. IIIII alone holds more than half of the mass with I at position 3. The mass with B there is spread over 16 paths whose best member, IIBII at 0.004128768, loses to IIIII, yet together they outweigh the I paths about two to one. The two objectives can therefore disagree well away from the ends of a sequence.
 
 ```{.python .execute}
-#| label: fig-forward-backward-evidence
-#| fig-cap: "Island-state probabilities for SSWSS using the observed prefix or the entire sequence. Later S observations raise support for I at the interior W, but that support remains below one half."
-#| fig-alt: "Two curves over S S W S S compare normalized forward values with full posteriors. Both dip at the central W; the full posterior there is about 0.323, above the forward-only value about 0.214."
+#| label: code-forward-backward-evidence
+#| code-fold: true
+#| code-summary: "Compare prefix and full-sequence state probabilities"
+#| output: false
+# Use forward_backward and the B/I model from the SSWS example.
 observations = "SSWSS"
 left, right, likelihood = forward_backward(
     observations, states, initial, transition, emission
@@ -341,6 +353,16 @@ smoothed = []
 for prefix, suffix in zip(left, right):
     filtered.append(prefix["I"] / sum(prefix.values()))
     smoothed.append(prefix["I"] * suffix["I"] / likelihood)
+
+print("Island probability from the prefix:", [round(value, 3) for value in filtered])
+print("Island probability from the full sequence:", [round(value, 3) for value in smoothed])
+```
+
+```{.python .execute}
+#| label: fig-forward-backward-evidence
+#| echo: false
+#| fig-cap: "Island-state probabilities for SSWSS using the observed prefix or the entire sequence. Later S observations raise support for I at the interior W, but that support remains below one half."
+#| fig-alt: "Two curves over S S W S S compare normalized forward values with full posteriors. Both dip at the central W; the full posterior there is about 0.323, above the forward-only value about 0.214."
 positions = list(range(1, len(observations) + 1))
 fig, ax = plt.subplots()
 ax.plot(positions, filtered, "o--", label="Observed prefix only")
@@ -362,13 +384,13 @@ With $K=|Q|$ states, each table has $nK$ entries and each entry sums $K$ terms. 
 The same computation applies to the 300-position sequence simulated from the sticky variant ($a_{BB}=0.98$, $a_{II}=0.95$, emissions unchanged) and decoded by Viterbi in the previous lesson. Its probability, about $5\times10^{-83}$, is still within floating-point range, so the plain-probability code suffices here. @fig-forward-backward-simulated plots $\gamma_I(i)$ against the true islands and the Viterbi path.
 
 ```{.python .execute}
-#| label: fig-forward-backward-simulated
+#| label: code-forward-backward-simulated
 #| code-fold: true
-#| code-summary: "Simulate the sequence and compute posteriors"
-#| fig-width: 6
-#| fig-height: 2.8
-#| fig-cap: "Posterior probability of the island state (blue) along the simulated sticky-variant sequence; shading marks the true islands and red bars the Viterbi islands. The posterior is near 0 or 1 where the letters are unambiguous and drops toward one half at boundaries, in W-rich islands, and in short S-rich stretches of background, places where the single Viterbi path draws sharp edges without showing any doubt."
-#| fig-alt: "A blue curve over positions 1 to 300 between 0 and 1, with six light grey shaded intervals and six red bars above the curve near the top. The curve is near 1 inside most shaded intervals, near 0 between them, near 0.5 around positions 90 to 96 and 146 to 154, and between 0.55 and 0.7 at positions 264 to 273. A dotted line marks 0.5."
+#| code-summary: "Simulate a sequence and compute its state posteriors"
+#| output: false
+import random
+
+# Use forward_backward from the SSWS example with the sticky transitions.
 def simulate_hmm(
     n: int,
     initial: dict[str, float],
@@ -402,6 +424,18 @@ left, right, likelihood = forward_backward(
 gamma_I = []
 for prefix, suffix in zip(left, right):
     gamma_I.append(prefix["I"] * suffix["I"] / likelihood)
+
+print(f"P(x) = {likelihood:.2g}; expected island positions = {sum(gamma_I):.1f}; "
+      f"true island positions = {path_sim.count('I')}")
+```
+
+```{.python .execute}
+#| label: fig-forward-backward-simulated
+#| echo: false
+#| fig-width: 6
+#| fig-height: 2.8
+#| fig-cap: "Posterior probability of the island state (blue) along the simulated sticky-variant sequence; shading marks the true islands and red bars the Viterbi islands. The posterior is near 0 or 1 where the letters are unambiguous and drops toward one half at boundaries, in W-rich islands, and in short S-rich stretches of background, places where the single Viterbi path draws sharp edges without showing any doubt."
+#| fig-alt: "A blue curve over positions 1 to 300 between 0 and 1, with six light grey shaded intervals and six red bars above the curve near the top. The curve is near 1 inside most shaded intervals, near 0 between them, near 0.5 around positions 90 to 96 and 146 to 154, and between 0.55 and 0.7 at positions 264 to 273. A dotted line marks 0.5."
 # (first, last) island intervals of this sequence's Viterbi path, from Lesson 11.
 viterbi_islands = [(43, 64), (97, 105), (133, 145), (185, 202), (213, 229), (249, 273)]
 
@@ -417,8 +451,6 @@ ax.axhline(0.5, color=cf.RULE, linewidth=0.8, linestyle=":")
 ax.set(xlim=(0.5, 300.5), ylim=(0, 1.13), yticks=[0, 0.5, 1],
        xlabel="Position", ylabel="P(island state | x)")
 plt.show()
-print(f"P(x) = {likelihood:.2g}; expected island positions = {sum(gamma_I):.1f}; "
-      f"true island positions = {path_sim.count('I')}")
 ```
 
 In islands made almost entirely of S, such as positions 99 to 105, 134 to 145, and 249 to 262, the posterior rises above 0.8 within a position or two of the boundary and stays there, and in long background stretches it stays near 0. Uncertainty concentrates elsewhere: the curve climbs over several positions at each boundary, stays between about 0.7 and 0.8 through the W-rich first half of the island at 215 to 228, and hovers near one half in short S-rich stretches of background such as 90 to 96 and 146 to 154, where a small island and a background fluctuation explain the letters about equally well. The 11 background positions that Viterbi appended to the last island carry island posteriors between about 0.56 and 0.87, a doubt the single path does not show. Summing the curve gives about 104 expected island positions, against 95 in the truth.

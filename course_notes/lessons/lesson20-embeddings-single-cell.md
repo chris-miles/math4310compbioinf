@@ -12,7 +12,7 @@ Which cells show similar RNA expression, and how faithfully can a two-dimensiona
 
 ```{.python .execute}
 #| label: setup
-#| include: false
+#| echo: false
 import sys
 
 import matplotlib
@@ -47,7 +47,7 @@ Each read therefore records a gene (by matching to gene sequences, as in Lesson 
 
 ```{.python .execute}
 #| label: fig-single-cell-barcode-counts
-#| code-fold: true
+#| echo: false
 #| fig-width: 6
 #| fig-height: 3.4
 #| fig-cap: "A toy capture-and-tag schematic connects two cells' RNA molecules to barcode-labeled records and count rows. Retaining cell identity reveals expression differences hidden by the average row (2, 2)."
@@ -77,6 +77,8 @@ To have data with a known answer, we simulate an experiment. Six cell types shar
 #| label: code-single-cell-simulate
 #| code-fold: true
 #| code-summary: "Simulate UMI counts for six cell types"
+import numpy as np
+
 TYPE_NAMES = ["1", "2", "3", "4", "5a", "5b"]
 TYPE_MARKERS = ["o", "s", "^", "D", "v", "P"]
 
@@ -107,7 +109,7 @@ counts, cell_type = simulate_counts()
 
 ```{.python .execute}
 #| label: fig-single-cell-count-heatmap
-#| code-fold: true
+#| echo: false
 #| fig-width: 6
 #| fig-height: 3.2
 #| fig-cap: "Simulated UMI counts for five cells of each type over the first 72 genes, which contain every marker block; white entries are zeros. Even marker genes are often recorded as zero, so a cell's type shows only as a pattern across many genes."
@@ -135,6 +137,9 @@ The factor $10^4$ replaces the per-million factor used for bulk samples because 
 
 ```{.python .execute}
 #| label: code-single-cell-pca
+#| code-fold: true
+#| code-summary: "Normalize counts and compute PCA scores"
+#| output: false
 totals = counts.sum(axis=1)
 X = np.log2(1 + 1e4 * counts / totals[:, None])
 Z = X - X.mean(axis=0)
@@ -145,7 +150,7 @@ print("fraction of zero counts:", round(np.mean(counts == 0), 3))
 print("explained by PC1-PC5:", np.round(explained[:5], 3))
 ```
 
-About two-thirds of the counts are zero, and no component dominates: PC1 and PC2 explain under 5% each, with no sharp drop afterward. Five expression programs raise disjoint gene blocks, so the type means differ along about five directions of comparable size. A PCA plot shows two of them, and types separated only along the other three land on top of each other, as in panel A of @fig-single-cell-embeddings below. Most of the remaining variance is sampling noise spread over all 300 genes.
+Of the simulated counts, 65.4% are zero. The first five PCs explain 4.7%, 3.8%, 2.4%, 2.2%, and 1.8% of the variance. Five expression programs raise disjoint gene blocks, so the type means differ along about five directions of comparable size. A PCA plot shows two of them, and types separated only along the other three land on top of each other, as in panel A of @fig-single-cell-embeddings below. Most of the remaining variance is sampling noise spread over all 300 genes.
 
 The 20 scores still recognize the types: on average 92% of each cell's ten nearest neighbors in $\mathbb R^{20}$ share its type (computed later). The information is in the neighbor relationships, and a linear projection to the plane discards it. We therefore seek points $y_1,\ldots,y_n\in\mathbb R^2$, an *embedding* $Y\in\mathbb R^{n\times2}$, that keep each cell's near neighbors close while letting large distances distort.
 
@@ -180,10 +185,32 @@ Place cells at $t=0,1,3$ and, to compute by hand, fix $\sigma_i=1$ instead of ca
 Symmetrizing gives $p_{12}=(0.982+0.818)/6=0.300$, $p_{23}=(0.182+0.924)/6=0.184$, and $p_{13}=0.016$. Each unordered pair appears twice in the sum over $i\ne j$, and $2(0.300+0.184+0.016)=1$.
 :::
 
-Cell 3's nearest cell is two units away, yet it gives that cell 92% of its probability: neighbor probabilities are relative to each cell's surroundings. The code below computes a row and its perplexity, then calibrates $\sigma_i$ by bisection on $\ln\sigma_i$. Perplexity increases with $\sigma_i$, so a trial bandwidth with too many effective neighbors is shrunk and one with too few is enlarged.
+Cell 3's nearest cell is two units away, yet it gives that cell 92% of its probability: neighbor probabilities are relative to each cell's surroundings. For a cell with unequal distances to its neighbors, increasing $\sigma_i$ makes its probabilities more uniform and raises its perplexity. This gives a direction for adjusting a trial bandwidth.
+
+::: {.algorithm}
+**Algorithm: calibrate neighbor probabilities by bisection.**
+
+**Input:** squared distances $d_{ij}^2$ between cells $i,j=1,\ldots,n$ and a target perplexity $\tau$.
+
+**Output:** the joint neighbor probabilities $p_{ij}$.
+
+1. `For` each cell $i=1,\ldots,n$:
+   a. Choose bounds $a,b$ on $\ln\sigma_i$ whose perplexities bracket $\tau$. Use $a\leftarrow-10$ and $b\leftarrow10$ for these data.
+   b. `Repeat` 50 times:
+      i. $s\leftarrow(a+b)/2$. `// bisect the log interval`{.algorithm-comment}
+      ii. $\sigma_i\leftarrow e^s$. `// get trial bandwidth`{.algorithm-comment}
+      iii. Compute and store the row $p_{j\mid i}$ and its perplexity $\operatorname{Perp}_i$ using @def-neighbor-probabilities.
+      iv. `If` $\operatorname{Perp}_i>\tau$, set $b\leftarrow s$. `// lower the upper bound`{.algorithm-comment}
+      v. `Else`, set $a\leftarrow s$. `// raise the lower bound`{.algorithm-comment}
+2. `For` each pair $i,j$, set $p_{ij}\leftarrow(p_{j\mid i}+p_{i\mid j})/(2n)$ using the last stored rows. `// pool both directions`{.algorithm-comment}
+3. `Return` the matrix $(p_{ij})$. `// report symmetric matrix`{.algorithm-comment}
+:::
 
 ```{.python .execute}
 #| label: code-single-cell-neighbor-probabilities
+#| code-fold: true
+#| code-summary: "Compute neighbor probabilities at a target perplexity"
+#| output: false
 def neighbor_row(sq_dists: np.ndarray, sigma: float) -> np.ndarray:
     """Conditional probabilities p_{j|i} from cell i's squared distances to others."""
     # subtracting the minimum rescales every weight equally and avoids underflow
@@ -230,7 +257,7 @@ row_from_cell_1 = neighbor_row(np.array([1.0, 9.0]), sigma=1.0)
 print(np.round(row_from_cell_1, 3), round(perplexity(row_from_cell_1), 3))
 ```
 
-The row agrees with the hand calculation, and its perplexity of 1.09 says that cell 1 effectively has one neighbor.
+The hand-calculated row for cell 1 has perplexity $1.09$, or about one effective neighbor.
 
 ## Placing cells in the plane
 
@@ -254,10 +281,13 @@ $$
 
 $\mathcal C$, called the Kullback-Leibler divergence, is zero when every $q_{ij}=p_{ij}$. Each term is weighted by $p_{ij}$. Input neighbors have large $p_{ij}$, and placing them far apart makes $q_{ij}$ small and the term large. When $p_{ij}\approx0$ the term is negligible wherever the two cells sit. Crowding unrelated cells together is penalized only indirectly: because the $q_{ij}$ sum to one, probability spent on unrelated pairs is taken from neighbor pairs.
 
-Continuing @exm-tsne-three-cells, try $y=(0,1,3)$, a copy of the input. The kernel values for pairs 12, 13, and 23 are $1/2$, $1/10$, and $1/5$, which total $1.6$ over ordered pairs, so $q_{12}=0.3125$, $q_{13}=0.0625$, and $q_{23}=0.125$. The pair terms are $0.300\ln(0.300/0.3125)=-0.0122$, $0.016\ln(0.016/0.0625)=-0.0218$, and $0.184\ln(0.184/0.125)=0.0712$; counting each pair twice gives $\mathcal C\approx0.074$. The code compares three other candidates, using the rounded probabilities of the table.
+Continuing @exm-tsne-three-cells, try $y=(0,1,3)$, a copy of the input. The kernel values for pairs 12, 13, and 23 are $1/2$, $1/10$, and $1/5$, which total $1.6$ over ordered pairs, so $q_{12}=0.3125$, $q_{13}=0.0625$, and $q_{23}=0.125$. The pair terms are $0.300\ln(0.300/0.3125)=-0.0122$, $0.016\ln(0.016/0.0625)=-0.0218$, and $0.184\ln(0.184/0.125)=0.0712$; counting each pair twice gives $\mathcal C\approx0.074$. Using the same rounded probabilities, we can compare three changes to the placement.
 
 ```{.python .execute}
 #| label: code-single-cell-cost
+#| code-fold: true
+#| code-summary: "Compute the t-SNE cost for four placements"
+#| output: false
 def low_dim_affinities(Y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Kernel values w_ij and normalized probabilities q_ij for an embedding."""
     W = 1 / (1 + squared_distances(Y))
@@ -277,7 +307,14 @@ for y in [(0, 1, 3), (0, 2, 6), (0, 1, 1.5), (0, 3, 1)]:
     print(y, round(tsne_cost(P_line, np.array(y, dtype=float)[:, None]), 3))
 ```
 
-Doubling every distance raises the cost only from $0.074$ to $0.087$. Pulling cell 3 in to $1.5$, closer to cell 1 than the input suggests, triples it. Swapping cells 2 and 3, so that cell 2 sits far from both of its neighbors, multiplies it by thirteen. The objective cares a great deal about who is next to whom and much less about how far apart things are.
+| Placement $(y_1,y_2,y_3)$ | Change from $(0,1,3)$ | Cost $\mathcal C$ |
+|---|---|---:|
+| $(0,1,3)$ | Copy the input | 0.074 |
+| $(0,2,6)$ | Double every distance | 0.087 |
+| $(0,1,1.5)$ | Move cell 3 toward cell 1 | 0.226 |
+| $(0,3,1)$ | Swap cells 2 and 3 | 0.988 |
+
+Doubling every distance raises the cost slightly. Swapping cells 2 and 3 moves cell 2 away from both of its neighbors and multiplies the cost by thirteen. The objective cares a great deal about who is next to whom and much less about how far apart things are.
 
 ### How the cost moves the points
 
@@ -292,23 +329,35 @@ Rotating, reflecting, or shifting every point by $y_i'=Ry_i+b$, with $R$ an orth
 ::: {.algorithm}
 **Algorithm: t-SNE by gradient descent.**
 
-**Input:** score vectors $t_1,\ldots,t_n$ and a target perplexity.
+**Input:** score vectors $t_1,\ldots,t_n$, a target perplexity, step size $\eta$, number of iterations $N$, and a random seed.
 
-**Output:** a t-SNE embedding $Y=(y_1,\ldots,y_n)$ in $\mathbb R^2$.
+**Output:** the final embedding $Y$, with row $y_i\in\mathbb R^2$ for each cell $i$.
 
-1. Compute the $p_{ij}$ at the target perplexity.
-2. Start from small random positions with a fixed seed.
-3. Repeat the following steps. For the first 250 iterations multiply every $p_{ij}$ by 12 (early exaggeration), so attraction dominates while groups form.
-   a. Compute $w_{ij}$, $q_{ij}$, and @eq-tsne-gradient.
-   b. Move each $y_i$ a step against the gradient plus a fraction of its previous move (momentum).
+1. Set $d_{ij}^2\leftarrow\|t_i-t_j\|^2$ for each pair $i,j$. Calibrate the $p_{ij}$ by bisection at the target perplexity.
+2. Seed the random generator once. `For` each cell $i=1,\ldots,n$:
+   a. Draw both coordinates of $y_i$ independently from a normal distribution with mean 0 and standard deviation $10^{-4}$. `// start near the origin`{.algorithm-comment}
+   b. Set the previous move $v_i\leftarrow(0,0)$. `// start with no motion`{.algorithm-comment}
+3. `For` iteration $k=1,\ldots,N$:
+   a. `If` $k\le250$, set the attraction multiplier $\gamma\leftarrow12$ and momentum $\mu\leftarrow0.5$. This *early exaggeration* strengthens attraction while groups form.
+   b. `Else`, set $\gamma\leftarrow1$ and $\mu\leftarrow0.8$. `// end early exaggeration`{.algorithm-comment}
+   c. Set $w_{ij}\leftarrow 1/(1+\|y_i-y_j\|^2)$ for $i\ne j$ and $w_{ii}\leftarrow0$. `// weight embedding pairs`{.algorithm-comment}
+   d. `For` each pair $i,j$, set $q_{ij}\leftarrow w_{ij}/\sum_{a\ne b}w_{ab}$. `// normalize over ordered pairs`{.algorithm-comment}
+   e. `For` each cell $i$, compute the gradient term with $p_{ij}$ replaced by $\gamma p_{ij}$ in @eq-tsne-gradient:
+      $$
+      g_i\leftarrow 4\sum_{j\ne i}(\gamma p_{ij}-q_{ij})w_{ij}(y_i-y_j).
+      $$
+   f. After all $g_i$ have been computed, `for` each cell $i$: `// use pre-move gradients`{.algorithm-comment}
+      i. $v_i\leftarrow\mu v_i-\eta g_i$. `// step with momentum`{.algorithm-comment}
+      ii. $y_i\leftarrow y_i+v_i$. `// move the embedded cell`{.algorithm-comment}
+4. `Return` $Y$ with rows $y_1,\ldots,y_n$. `// report cell coordinates`{.algorithm-comment}
 :::
 
-In the code, $\sum_jF_{ij}(y_i-y_j)$ with $F_{ij}=(p_{ij}-q_{ij})w_{ij}$ is computed for all cells at once as $\bigl(\sum_jF_{ij}\bigr)y_i-(FY)_i$.
+The Python implementation stores $F_{ij}=(\gamma p_{ij}-q_{ij})w_{ij}$ in a matrix $F$. It computes the sum $\sum_j F_{ij}(y_i-y_j)$ as $\bigl(\sum_jF_{ij}\bigr)y_i-(FY)_i$, where $(FY)_i$ is row $i$ of the matrix product of $F$ and $Y$.
 
 ```{.python .execute}
 #| label: code-single-cell-tsne
 #| code-fold: true
-#| code-summary: "t-SNE by gradient descent (implementation)"
+#| code-summary: "t-SNE by gradient descent"
 def tsne(T: np.ndarray, target: float, seed: int = 0,
          n_iter: int = 1000, step: float = 200.0) -> np.ndarray:
     """Two-dimensional t-SNE embedding of the rows of T by gradient descent."""
@@ -335,7 +384,7 @@ embeddings = {target: tsne(T, target, seed=0) for target in (5, 30, 100)}
 
 ```{.python .execute}
 #| label: fig-single-cell-embeddings
-#| code-fold: true
+#| echo: false
 #| fig-width: 6
 #| fig-height: 5.2
 #| fig-cap: "The simulated cells drawn by their first two PCA scores (A) and by t-SNE from 20 PCA scores at perplexity 5, 30, and 100 (B to D); color and marker show the true type. The linear projection overlaps several types, while every embedding separates the same five groups in a different arrangement."
@@ -361,10 +410,12 @@ fig.legend(handles, labels, loc="outside lower center", ncol=6,
 plt.show()
 ```
 
-Because we simulated the data, we can test the picture against the truth. The next chunk asks two questions of each representation: what fraction of each cell's ten nearest neighbors share its type, and how far apart the centers of types 1 to 4 lie.
+Because we simulated the data, we can test the picture against the truth. For each representation, measure the average fraction of each cell’s ten nearest neighbors that share its type. To compare island spacing, take the smallest and largest distances among the six pairs of centers for types 1 through 4.
 
 ```{.python .execute}
 #| label: code-single-cell-checks
+#| code-fold: true
+#| code-summary: "Measure same-type neighbors and gaps between cell types"
 def same_type_fraction(A: np.ndarray, k: int = 10) -> float:
     """Average fraction of each cell's k nearest neighbors that share its type."""
     D2 = squared_distances(A)
@@ -383,11 +434,13 @@ def center_gaps(A: np.ndarray) -> dict[str, float]:
     return gaps
 
 
-for name, A in [("20 PCs", T), ("PC1-PC2", T[:, :2]), ("t-SNE 30", embeddings[30])]:
-    print(f"{name:9s} same-type {same_type_fraction(A):.2f}; gaps {center_gaps(A)}")
+print(f"{'Representation':14s} {'Same type':>9s} {'Min gap':>8s} {'Max gap':>8s}")
+for name, A in [("First 20 PCs", T), ("PC1 and PC2", T[:, :2]), ("t-SNE 30", embeddings[30])]:
+    gaps = center_gaps(A).values()
+    print(f"{name:14s} {same_type_fraction(A):9.0%} {min(gaps):8.1f} {max(gaps):8.1f}")
 ```
 
-Neighbors in the embedding share a type as often as neighbors in the 20 scores, and far more often than neighbors in the PCA plane, so membership in an island is supported by the input neighborhoods. The center gaps are not. In the input the four types are nearly equidistant, with center distances between 17.6 and 20.5, and types 3 and 4 are the farthest pair. In the embedding, types 3 and 4 are the closest pair, and types 1 and 2 are two and a half times as far apart. The spacing of islands is a by-product of the optimization, as the gradient predicted.
+Neighbors in the t-SNE embedding share a type about as often as neighbors in the 20 scores and far more often than neighbors in the PCA plane. This agreement supports the island memberships. The type centers in 20 dimensions are close to equidistant, whereas the embedded gaps are more uneven. Their spread reflects how attraction and repulsion placed the islands in the plane.
 
 ## Reading an embedding
 

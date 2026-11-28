@@ -12,14 +12,11 @@ Does a noisy gene-expression time course reflect a fluctuating biological state,
 
 ```{.python .execute}
 #| label: setup
-#| code-fold: true
-#| code-summary: "Setup: imports and figure style"
+#| echo: false
 import sys
 
 sys.path.insert(0, "../style")
 import matplotlib.pyplot as plt
-import numpy as np
-import pandas as pd
 
 import coursefigs as cf
 
@@ -28,12 +25,25 @@ cf.use_style()
 
 ## Reporter time courses from single cells
 
-Lesson 21 followed a fluorescent reporter after a signal switched on its production. A time-lapse microscope images growing bacteria every few minutes, and software outlines each cell and records its mean fluorescence, which tracks the reporter's concentration. After background subtraction and calibration, each record holds a cell identifier, an image time $t_k$, and a reading $y_k$. The chunk below simulates four cells and prints the first records for cell c1; the model behind it is the subject of this lesson.
+Lesson 21 followed a fluorescent reporter after a signal switched on its production. A time-lapse microscope images growing bacteria every few minutes, and software outlines each cell and records its mean fluorescence, which tracks the reporter's concentration. After background subtraction and calibration, each record holds a cell identifier, an image time $t_k$, and a reading $y_k$. These are the first readings for one of four simulated cells.
+
+| Cell | Image time $t_k$ | Reading $y_k$ |
+|---|---:|---:|
+| c1 | 0.00 | 0.103 |
+| c1 | 0.25 | 0.841 |
+| c1 | 0.50 | 0.847 |
+| c1 | 0.75 | 1.024 |
+| c1 | 1.00 | 1.075 |
 
 ```{.python .execute}
 #| label: code-noisy-dynamics-records
 #| code-fold: true
-#| code-summary: "Simulate four reporter time courses and list the first records"
+#| code-summary: "Simulate four reporter time courses"
+#| output: false
+import numpy as np
+import pandas as pd
+
+
 def simulate_reporter(
     beta: float, alpha: float, h: float, n_steps: int,
     x0: float, q: float, r: float, c: float = 1.0,
@@ -64,8 +74,7 @@ In @fig-noisy-dynamics-traces, each cell rises toward the steady concentration $
 
 ```{.python .execute}
 #| label: fig-noisy-dynamics-traces
-#| code-fold: true
-#| code-summary: "Plot the four reporter time courses"
+#| echo: false
 #| fig-width: 6
 #| fig-height: 3.6
 #| fig-cap: "Simulated readings for four cells after production switches on, with the noise-free Euler response (dashed). The plot alone does not say whether the cells or the camera produce the scatter."
@@ -138,8 +147,7 @@ At $t_4$ the two records are identical. They differ afterwards because only $w_k
 
 ```{.python .execute}
 #| label: fig-noisy-dynamics-disturbance
-#| code-fold: true
-#| code-summary: "Plot the single-disturbance comparison"
+#| echo: false
 #| fig-width: 6
 #| fig-height: 2.8
 #| fig-cap: "Hidden concentration (line) and readings (points) after a 0.4-unit disturbance at time 1, applied to the cell (A) or to one reading (B). Both records show 2.4 at time 1, but only the process disturbance persists, shrinking by a factor 3/4 per image."
@@ -229,22 +237,33 @@ With measurement error only, $\rho(\ell)=0$ at every positive lag. With process 
 ::: {.algorithm}
 **Algorithm: estimate autocorrelations from one series.**
 
-**Input:** readings $y_0,\ldots,y_n$ from one cell and a largest lag $L$.
+**Input:** equally spaced readings $y_0,\ldots,y_n$ from one cell, with at least two different values, and a largest lag $0\le L\le n$.
 
-**Output:** the estimates $\hat\rho(0),\ldots,\hat\rho(L)$.
+**Output:** sample autocorrelations $\hat\rho(0),\ldots,\hat\rho(L)$, in order of lag.
 
-1. Subtract the series average from every reading.
-2. For each lag $\ell=0,1,\ldots,L$:
-   a. Multiply each deviation by the deviation $\ell$ positions later.
-   b. Sum the products.
-   c. Divide by the sum of squared deviations.
-3. Return the $L+1$ ratios.
+1. $\bar y\leftarrow \frac{1}{n+1}\sum_{k=0}^{n}y_k$. `// find the series mean`{.algorithm-comment}
+2. `For` $k=0,\ldots,n$, set $d_k\leftarrow y_k-\bar y$. `// subtract the mean`{.algorithm-comment}
+3. Set the common denominator $S_0\leftarrow\sum_{k=0}^{n}d_k^2$, the sum of products at lag zero.
+4. `For` each lag $\ell=0,\ldots,L$:
+   a. $S\leftarrow0$. `// reset the lag sum`{.algorithm-comment}
+   b. `For` $k=0,\ldots,n-\ell$, set $S\leftarrow S+d_kd_{k+\ell}$. The upper bound keeps both readings in range.
+   c. $\hat\rho(\ell)\leftarrow S/S_0$. `// normalize by lag zero`{.algorithm-comment}
+5. `Return` $(\hat\rho(0),\ldots,\hat\rho(L))$. `// report one value per lag`{.algorithm-comment}
 :::
 
-The function below applies $\hat\rho(\ell)$ to 2,000 simulated readings in each case, all with reading variance $0.04$; the combined case also produced @fig-noisy-dynamics-traces. Each row prints estimates at lags 1 to 4, then the values from @thm-noise-autocorrelation.
+Estimate $\hat\rho(\ell)$ from about 2,000 simulated readings in each case, with reading variance $0.04$. The combined case uses the same noise variances as @fig-noisy-dynamics-traces. For example, at lag 1 the estimates can be compared with the values from @thm-noise-autocorrelation.
+
+| Source of variation | Estimated $\hat\rho(1)$ | Theoretical $\rho(1)$ |
+|---|---:|---:|
+| Measurement only | -0.009 | 0 |
+| Process only | 0.737 | 0.750 |
+| Both | 0.375 | 0.375 |
 
 ```{.python .execute}
 #| label: code-noisy-dynamics-autocorrelation
+#| code-fold: true
+#| code-summary: "Estimate autocorrelation in three simulated traces"
+#| output: false
 def autocorrelation(y: np.ndarray, max_lag: int) -> np.ndarray:
     """Estimate rho(lag) for lags 0..max_lag from one series."""
     deviations = y - y.mean()
@@ -271,12 +290,11 @@ for label, (q, r) in scenarios.items():
     print(f"{label:17s}", np.round(estimate, 3), np.round(theory, 3))
 ```
 
-With 2,000 readings, each estimate lies within about 0.035 of the formula. Panel C of @fig-noisy-dynamics-three-ways plots the same simulations: the three autocorrelation curves separate cleanly although the traces in panels A and B look equally noisy.
+At lag 1, every estimate in the table is within about 0.013 of the formula. Panel C of @fig-noisy-dynamics-three-ways shows the comparison at longer lags. The autocorrelation curves separate even though the traces in panels A and B look equally noisy.
 
 ```{.python .execute}
 #| label: fig-noisy-dynamics-three-ways
-#| code-fold: true
-#| code-summary: "Plot the simulated traces and their autocorrelations"
+#| echo: false
 #| fig-width: 6
 #| fig-height: 4
 #| fig-cap: "Readings (points) and hidden concentrations (lines) with measurement error only (A) or process noise only (B), at equal reading variance. C: autocorrelations of these simulations and of one with both sources (points), with the formula (lines). Only process noise makes readings correlated, shrinking by 3/4 per image."
@@ -329,21 +347,18 @@ where $S_j=\beta_j/\alpha$ is the steady level both copies share and $I^A_j,I^B_
 $$
 \operatorname{Cov}(A,B)=\operatorname{Var}(S),\qquad \tfrac12E\bigl[(A-B)^2\bigr]=\tfrac12E\bigl[(I^A-I^B)^2\bigr]=\operatorname{Var}(I).
 $$
-The shared term cancels in the difference, so extrinsic variation spreads cells along the diagonal $A=B$ and intrinsic variation spreads them across it (@fig-noisy-dynamics-two-reporter). The chunk samples cells from this snapshot model and prints both summaries beside the generating variances. The published analysis divides the same two quantities by the product of the reporters' mean levels and reports squared coefficients of variation [@elowitz2002] so that noise is comparable across expression levels.
+The shared term cancels in the difference, so extrinsic variation spreads cells along the diagonal $A=B$ and intrinsic variation spreads them across it (@fig-noisy-dynamics-two-reporter). In panel A, the sample covariance is 0.0037 and half the mean squared difference is 0.0355, close to the simulated variances 0.004 and 0.04. In panel B, those estimates are 0.0351 and 0.0044 for variances 0.04 and 0.004. The published analysis divides the same two quantities by the product of the reporters' mean levels and reports squared coefficients of variation [@elowitz2002] so that noise is comparable across expression levels.
 
 ```{.python .execute}
-#| label: fig-noisy-dynamics-two-reporter
+#| label: code-noisy-dynamics-two-reporter
 #| code-fold: true
-#| code-summary: "Sample two identical reporters in 300 cells"
-#| fig-width: 6
-#| fig-height: 3.2
-#| fig-cap: "Two identically regulated reporters in 300 simulated cells, when intrinsic (A) or extrinsic (B) variation dominates. Shared causes stretch the cloud along the diagonal; independent causes widen it across."
-#| fig-alt: "Two scatter plots of reporter A against B with a grey diagonal; A is a round cloud at (2, 2), B a thin ellipse along the diagonal."
+#| code-summary: "Simulate paired reporters and estimate the two noise variances"
+#| output: false
 np.random.seed(6)
-fig, axes = plt.subplots(1, 2, sharex=True, sharey=True)
 settings = [("A  Mostly intrinsic", 0.004, 0.04),
             ("B  Mostly extrinsic", 0.04, 0.004)]
-for ax, (title, var_s, var_i) in zip(axes, settings):
+reporter_pairs = {}
+for title, var_s, var_i in settings:
     shared = 2.0 + np.random.normal(0, np.sqrt(var_s), size=300)  # S_j
     a = shared + np.random.normal(0, np.sqrt(var_i), size=300)  # S_j + I_j^A
     b = shared + np.random.normal(0, np.sqrt(var_i), size=300)  # S_j + I_j^B
@@ -351,6 +366,18 @@ for ax, (title, var_s, var_i) in zip(axes, settings):
     half_msd = 0.5 * np.mean((a - b) ** 2)
     print(f"{title}: Cov(A,B) = {covariance:.4f} (Var S = {var_s}),",
           f"half mean (A-B)^2 = {half_msd:.4f} (Var I = {var_i})")
+    reporter_pairs[title] = (a, b)
+```
+
+```{.python .execute}
+#| label: fig-noisy-dynamics-two-reporter
+#| echo: false
+#| fig-width: 6
+#| fig-height: 3.2
+#| fig-cap: "Two identically regulated reporters in 300 simulated cells, when intrinsic (A) or extrinsic (B) variation dominates. Shared causes stretch the cloud along the diagonal; independent causes widen it across."
+#| fig-alt: "Two scatter plots of reporter A against B with a grey diagonal; A is a round cloud at (2, 2), B a thin ellipse along the diagonal."
+fig, axes = plt.subplots(1, 2, sharex=True, sharey=True)
+for ax, (title, (a, b)) in zip(axes, reporter_pairs.items()):
     ax.plot([1.2, 2.8], [1.2, 2.8], color=cf.RULE, linewidth=0.8)
     ax.plot(a, b, "o", color=cf.SERIES[0], markersize=3, alpha=0.7)
     ax.set_title(title, loc="left")

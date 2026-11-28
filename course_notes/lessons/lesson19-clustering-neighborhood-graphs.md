@@ -12,11 +12,10 @@ Which cells have similar measurements, and when does a group of similar cells su
 
 ```{.python .execute}
 #| label: setup
-#| include: false
+#| echo: false
 import sys
 
 import matplotlib.pyplot as plt
-import networkx as nx
 import numpy as np
 
 sys.path.insert(0, "../style")
@@ -35,7 +34,7 @@ Helper T cells carry the marker CD4, and cytotoxic T cells carry CD8. Nobody has
 
 ```{.python .execute}
 #| label: fig-clustering-cytometry-cloud
-#| code-fold: true
+#| echo: false
 #| fig-width: 4.5
 #| fig-height: 4
 #| fig-cap: "Simulated CD4 and CD8 intensities for 750 unlabeled cells; each point is one cell. The instrument supplies only coordinates, and the grey annotations are what an analyst would infer from the three clouds."
@@ -132,14 +131,21 @@ To see this, write $x_i-m=(x_i-\bar x_C)+(\bar x_C-m)$ and expand the square. Th
 ::: {.algorithm}
 **Algorithm: Lloyd's algorithm for K-means.**
 
-**Input:** cell profiles $x_1,\ldots,x_n\in\mathbb R^p$ and a number of clusters $K$.
+**Input:** cell profiles $x_1,\ldots,x_n\in\mathbb R^p$ and $K$ starting centers $m_1,\ldots,m_K$, for example the profiles of $K$ distinct cells.
 
-**Output:** labels $c_1,\ldots,c_n$ and centers $m_1,\ldots,m_K$.
+**Output:** the final cluster label $c_i$ for each cell $i$ and the final center $m_\ell$ for each cluster $\ell$.
 
-1. Choose $K$ starting centers, for example $K$ distinct cells.
-2. Repeat the following two steps, and stop when an assignment changes no label:
-   a. Assign each cell to its nearest center, keeping its current center if that one ties for nearest.
-   b. Move each center to the mean of its cells. If a cluster empties, its center stays where it was.
+1. `For` each cell $i=1,\ldots,n$, set $c_i\leftarrow$ the index $\ell$ minimizing $\|x_i-m_\ell\|^2$. Break ties by the smallest center index. `// label by nearest center`{.algorithm-comment}
+2. `Repeat`:
+   a. `For` each center $\ell=1,\ldots,K$:
+      i. $C_\ell\leftarrow\{i:c_i=\ell\}$. `// gather cluster members`{.algorithm-comment}
+      ii. `If` $C_\ell\ne\varnothing$, set $m_\ell\leftarrow \frac{1}{|C_\ell|}\sum_{i\in C_\ell}x_i$. An empty cluster keeps its center. `// center = mean`{.algorithm-comment}
+   b. `For` each cell $i=1,\ldots,n$:
+      i. Let $A_i$ be the set of center indices minimizing $\|x_i-m_\ell\|^2$ with the updated centers.
+      ii. `If` $c_i\in A_i$, set $c_i'\leftarrow c_i$ to keep its current label on a tie.
+      iii. `Else`, set $c_i'\leftarrow\min A_i$. `// lowest-index nearest center`{.algorithm-comment}
+   c. `If` $c_i'=c_i$ for every $i$, `return` $(c_1,\ldots,c_n)$ and $(m_1,\ldots,m_K)$. `// stop at stable labels`{.algorithm-comment}
+   d. Set $c_i\leftarrow c_i'$ for every $i$. `// use the new labels`{.algorithm-comment}
 :::
 
 ::: {#thm-lloyd-descent}
@@ -159,7 +165,7 @@ $$
 No partition recurs in a strictly decreasing sequence, and there are at most $K^n$ partitions.
 :::
 
-The guarantee is about descent, not about the best answer: the algorithm stops at the first partition that neither step improves, which need not minimize $W$ (@exr-clustering-local-optimum). Software therefore runs it from several starts, often spread apart by the k-means++ rule, which favors starting centers far from those already chosen, and keeps the smallest $W$. Each iteration computes $nK$ distances in $p$ dimensions, $\mathcal O(nKp)$ operations.
+The Python function also records $W$ after the initial assignment, every center update, and every reassignment that changes a label. The guarantee is about descent, not about the best answer: the algorithm stops at the first partition that neither step improves, which need not minimize $W$ (@exr-clustering-local-optimum). Software therefore runs it from several starts, often spread apart by the k-means++ rule, which favors starting centers far from those already chosen, and keeps the smallest $W$. Each iteration computes $nK$ distances in $p$ dimensions, $\mathcal O(nKp)$ operations.
 
 ::: {#exm-kmeans-six-cells}
 ## Two iterations on the six cells
@@ -176,6 +182,12 @@ Use the rescaled cells A $(0,1)$, B $(1,0)$, C $(2,2)$, D $(5,2)$, E $(6,3)$, F 
 
 ```{.python .execute}
 #| label: code-clustering-kmeans
+#| code-fold: true
+#| code-summary: "Lloyd’s algorithm for K-means"
+#| output: false
+import numpy as np
+
+
 def assign(X: np.ndarray, centers: np.ndarray,
            labels: np.ndarray | None = None) -> np.ndarray:
     """Label each cell with its nearest center, keeping its label on a tie."""
@@ -220,11 +232,11 @@ print("W after each step:", [float(W) for W in history])
 print("labels:", labels, " centers:", centers.tolist())
 ```
 
-The values $54, 17, 12.5, 8$ match the hand calculation, and @fig-clustering-kmeans-steps draws each step.
+@fig-clustering-kmeans-steps shows how the objective drops from $54$ to $8$ as the centers move and C changes groups.
 
 ```{.python .execute}
 #| label: fig-clustering-kmeans-steps
-#| code-fold: true
+#| echo: false
 #| fig-width: 6
 #| fig-height: 3.7
 #| fig-cap: "Lloyd's algorithm on the six rescaled cells from centers at B and C. Crosses are centers, red arrows show the update step moving them, and color and shape give each cell's cluster. W falls at every step, and C changes cluster once the orange center has moved toward D, E, and F."
@@ -257,7 +269,7 @@ The condition is linear in $x$, so the boundary between two clusters is the line
 
 ## Hierarchical clustering revisits UPGMA
 
-K-means needs $K$ in advance. UPGMA in Lesson 13 instead merged the two closest clusters again and again, averaging distances over all cross pairs. Run on cells with any distance, the same algorithm is *average-linkage hierarchical clustering*, and without a molecular clock its merge heights are average distances, not ages. On the six rescaled cells, the pairs A,B and D,E merge at $\sqrt2$, C and F join them at $\sqrt5$, and the final merge comes at about $5.23$; cutting between $\sqrt5$ and $5.23$ returns the K-means clusters. Every dataset yields a tree, so the cut height is our choice, not a discovery [@holmeshuber2019, sec. 5.6].
+K-means needs $K$ in advance. The *average-linkage hierarchical clustering* method from Lesson 13 starts with one cluster per cell. For each pair of clusters $A,B$, average the distances $d_{ij}$ over all pairs with $i\in A$ and $j\in B$. Merge the pair with the smallest average, then repeat until one cluster remains. The resulting tree records the mergers at their average distances. On the six rescaled cells, the pairs A,B and D,E merge at $\sqrt2$, C and F join them at $\sqrt5$, and the final merge comes at about $5.23$; cutting between $\sqrt5$ and $5.23$ returns the K-means clusters. Every dataset yields a tree, so the cut height is our choice, not a discovery [@holmeshuber2019, sec. 5.6].
 
 ## Neighborhood graphs
 
@@ -273,14 +285,16 @@ Cell $i$ can select $i'$ without being selected in return. The union convention 
 ::: {.algorithm}
 **Algorithm: construct a union k-nearest-neighbor graph.**
 
-**Input:** cell profiles $x_1,\ldots,x_n$ and a neighbor count $k$.
+**Input:** cell profiles $x_1,\ldots,x_n$ and a neighbor count $1\le k<n$.
 
-**Output:** the union $k$-nearest-neighbor graph.
+**Output:** the edge set $E$ of the union $k$-nearest-neighbor graph on vertices $1,\ldots,n$.
 
-1. For each cell:
-   a. Compute its distances to all other cells.
-   b. Sort them and select the nearest $k$, breaking ties by row order.
-2. Add an undirected edge for each selected pair, once even if both ends select it.
+1. $E\leftarrow\varnothing$. `// start with no edges`{.algorithm-comment}
+2. `For` each cell $i=1,\ldots,n$:
+   a. `For` each cell $j\ne i$, set $d_{ij}\leftarrow\|x_i-x_j\|$. `// measure profile distance`{.algorithm-comment}
+   b. Sort the other indices $j$ by increasing $d_{ij}$, breaking ties by increasing $j$. Let $N_k(i)$ contain the first $k$ indices.
+   c. `For` each $j\in N_k(i)$, insert the unordered edge $\{i,j\}$ into $E$. A set keeps one copy of each edge.
+3. `Return` $E$. `// report graph edges`{.algorithm-comment}
 :::
 
 ::: {#exm-knn-six-cells}
@@ -292,6 +306,9 @@ On the raw intensities, A's nearest cells are F at distance $7$ and B at $10.05$
 
 ```{.python .execute}
 #| label: code-clustering-knn
+#| code-fold: true
+#| code-summary: "Build the union k-nearest-neighbor graph"
+#| output: false
 def knn_edges(X: np.ndarray, k: int) -> list[tuple[int, int]]:
     """Union k-nearest-neighbor graph: join i and j if either selects the other."""
     edges = set()
@@ -313,7 +330,7 @@ print("rescaled:", [names[i] + names[j] for i, j in rescaled_edges])
 
 ```{.python .execute}
 #| label: fig-clustering-scaled-neighbors
-#| code-fold: true
+#| echo: false
 #| fig-width: 6
 #| fig-height: 2.8
 #| fig-cap: "Union two-nearest-neighbor graphs of the six cells, both drawn at the rescaled coordinates, with neighbors chosen from raw intensities (left) or after dividing marker 2 by ten (right). Red marks the highest-modularity community containing A, which changes with the marker scale."
@@ -355,12 +372,12 @@ Single-cell analyses usually cluster a neighbor graph rather than run K-means di
 *Shape.* A K-means cluster is a convex region around a center, while a graph community grows along chains of neighbors. In @fig-clustering-shape, simulated cells spread along a curve, as cells partway through a gradual change of state might be, bend around a compact population. K-means with $K=2$ must draw a straight boundary through them.
 
 ```{.python .execute}
-#| label: fig-clustering-shape
+#| label: code-clustering-shape
 #| code-fold: true
-#| fig-width: 6
-#| fig-height: 2.9
-#| fig-cap: "Simulated cells along a curve around a compact population. Left: the best of ten K-means runs with K = 2; its straight boundary mixes the populations. Right: the union ten-nearest-neighbor graph, with the highest-modularity community containing the compact cells in red. Local neighbors follow a shape that center-based clusters cannot."
-#| fig-alt: "Two panels of the same 90 points, an arc of 60 above a round cloud of 30. Left: blue and orange groups split by a diagonal through both. Right: grey edges join nearby points, and the round cloud is red."
+#| code-summary: "Cluster a curved population with K-means and a neighbor graph"
+#| output: false
+import networkx as nx
+
 rng = np.random.default_rng(3)
 angles = rng.uniform(np.pi / 2 - 1.2, np.pi / 2 + 1.2, 60)
 curve = 3 * np.column_stack([np.cos(angles), np.sin(angles)])
@@ -383,7 +400,15 @@ print("K-means (curve, compact) per cluster:",
 print("graph (curve, compact) per community:",
       [(int(np.sum(~is_compact[list(c)])), int(np.sum(is_compact[list(c)])))
        for c in communities])
+```
 
+```{.python .execute}
+#| label: fig-clustering-shape
+#| echo: false
+#| fig-width: 6
+#| fig-height: 2.9
+#| fig-cap: "Simulated cells along a curve around a compact population. Left: the best of ten K-means runs with K = 2; its straight boundary mixes the populations. Right: the union ten-nearest-neighbor graph, with the highest-modularity community containing the compact cells in red. Local neighbors follow a shape that center-based clusters cannot."
+#| fig-alt: "Two panels of the same 90 points, an arc of 60 above a round cloud of 30. Left: blue and orange groups split by a diagonal through both. Right: grey edges join nearby points, and the round cloud is red."
 compact_community = max(communities, key=lambda c: np.sum(is_compact[list(c)]))
 fig, axes = plt.subplots(1, 2, sharex=True, sharey=True)
 cf.cluster_step(axes[0], cells, km_labels, km_centers)

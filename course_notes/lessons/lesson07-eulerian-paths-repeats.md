@@ -32,12 +32,11 @@ For example, `ACGTCGACG` and `ACGACGTCG` contain exactly the same 3-mers with th
 
 ```{.python .execute}
 #| label: fig-euler-repeat-graph
+#| echo: false
 #| fig-cap: "One graph, two genomes. Each panel highlights the loop from CG that a complete traversal takes first and, beneath it, the string the traversal spells, with the three letters appended by the highlighted loop in red. Swapping the order of the two loops swaps TCG and ACG in the spelled genome while using the same edges."
 #| fig-alt: "Two copies of the same directed multigraph, each above a nine-letter string. The upper graph highlights CG to GT to TC to CG above ACGTCGACG, with letters 4 to 6 (TCG) on red; the lower highlights CG to GA to AC to CG above ACGACGTCG, with letters 4 to 6 (ACG) on red."
 #| fig-width: 6
 #| fig-height: 6
-#| code-fold: true
-#| code-summary: "Compare two reconstructions from the same short words"
 repeat_edges = [("AC", "CG"), ("AC", "CG"), ("CG", "GT"),
                 ("GT", "TC"), ("TC", "CG"), ("CG", "GA"), ("GA", "AC")]
 positions = {"AC": (0, 0), "CG": (1.6, 0), "GT": (3, .9),
@@ -144,24 +143,35 @@ Degrees also do not test connectivity. Two separate cycles, one on nodes $A,B$ a
 
 ## Constructing a path
 
-Hierholzer's algorithm follows the proof. It postpones adding a node to the answer until no unused outgoing edge remains.
+Hierholzer's algorithm follows the proof. It postpones adding a node to the answer until no unused outgoing edge remains. A *stack* is a list whose last entry is called its top. Pushing adds an entry at that end, and popping removes the top entry.
 
 ::: {.algorithm}
 **Algorithm: construct an Eulerian path.**
 
-**Input:** a directed multigraph with edge set $E$ whose degree differences meet @thm-directed-euler-path.
+**Input:** a directed multigraph with a nonempty list $E$ of edge occurrences.
 
-**Output:** an Eulerian path, as a list of $|E|+1$ nodes.
+**Output:** an Eulerian path of $|E|+1$ nodes, or a report that no such path exists.
 
-1. Start at the node with degree difference 1, or any node with an outgoing edge for a cycle, and push it on a stack.
-2. While the stack is nonempty, let the current node be the node on top of the stack:
-   a. If the current node has an unused edge, remove it and push its endpoint on the stack.
-   b. Otherwise, pop the node into the output.
-3. Reverse the output and verify that it contains $|E|+1$ nodes.
+1. `For` each node $v$, start an empty outgoing list $L(v)$ and initialize $d^+(v)\leftarrow 0$ and $d^-(v)\leftarrow 0$.
+2. `For` each edge occurrence $u\to v$ in $E$:
+   a. Append $v$ to $L(u)$. `// store the edge endpoint`{.algorithm-comment}
+   b. $d^+(u)\leftarrow d^+(u)+1$. `// count an exit`{.algorithm-comment}
+   c. $d^-(v)\leftarrow d^-(v)+1$. `// count an entry`{.algorithm-comment}
+3. `If` the degree differences violate @thm-directed-euler-path, report failure and stop. `// check degree balance`{.algorithm-comment}
+4. `If` one node has $d^+-d^-=1$, let that node be $v_0$. `Otherwise`, let $v_0$ be the source of the first edge in $E$. `// choose start by degree`{.algorithm-comment}
+5. Start a stack containing just $v_0$ and an empty output list $P$. `// track the current walk`{.algorithm-comment}
+6. `While` the stack is nonempty: `// extend or backtrack`{.algorithm-comment}
+   a. $u\leftarrow$ the top node on the stack. `// read the current node`{.algorithm-comment}
+   b. `If` $L(u)$ is nonempty, remove its last entry $v$ and push $v$ onto the stack. `// take one unused edge`{.algorithm-comment}
+   c. `Otherwise`, pop $u$ from the stack and append it to $P$. `// backtrack from dead end`{.algorithm-comment}
+7. `If` $|P|<|E|+1$, report failure and stop. `// check for unused edges`{.algorithm-comment}
+8. Reverse $P$ and `return` it. `// restore traversal order`{.algorithm-comment}
 :::
 
 ```{.python .execute}
 #| label: code-euler-path
+#| code-fold: true
+#| code-summary: "Construct and spell an Eulerian path"
 def eulerian_path(edges: list[tuple[str, str]]) -> list[str]:
     """Return an Eulerian node path, or raise ValueError."""
     if not edges:
@@ -203,10 +213,11 @@ def spell_node_path(path: list[str]) -> str:
 edges = [("TA", "AC"), ("AC", "CG"), ("CG", "GA"),
          ("GA", "AC"), ("AC", "CG")]
 path = eulerian_path(edges)
-path, spell_node_path(path)
+print("Eulerian path:", " → ".join(path))
+print("Reconstructed sequence:", spell_node_path(path))
 ```
 
-Each traversal pushes one endpoint, and each stack entry is popped once. The adjacency lists therefore give $\mathcal O(|V|+|E|)$ time and space. The output is reversed because a node is finalized only after all its outgoing excursions have been completed.
+For the de Bruijn graph, spelling starts with the first node's label and appends the last letter of every later node's label. Each traversal pushes one endpoint, and each stack entry is popped once. The adjacency lists therefore give $\mathcal O(|V|+|E|)$ time and space. The output is reversed because a node is finalized only after all its outgoing excursions have been completed.
 
 ### Stack order and path order
 
@@ -274,6 +285,7 @@ All three words in the second read contain the changed base, so the two paths sh
 
 ```{.python .execute}
 #| label: fig-euler-error-bubble
+#| echo: false
 #| fig-cap: "The reads ACGTC and ACTTC give two paths from AC to TC at k = 3; the ACTTC route is highlighted. A bubble locates conflicting sequence evidence but does not identify its cause."
 #| fig-alt: "Two directed paths from AC at the left to TC at the right. The upper path passes through CG and GT; the lower highlighted path passes through CT and TT."
 #| fig-width: 6

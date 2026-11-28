@@ -12,12 +12,10 @@ After a signal turns on production of a protein, how much of it accumulates in t
 
 ```{.python .execute}
 #| label: setup
-#| include: false
+#| echo: false
 import sys
 
 import matplotlib.pyplot as plt
-import numpy as np
-import pandas as pd
 
 sys.path.insert(0, "../style")
 import coursefigs as cf
@@ -29,7 +27,15 @@ cf.use_style()
 
 The expression matrices of the previous lessons record each sample at one collection time. Many biological questions are about timing instead: when a bacterium meets a new sugar and switches on a gene, does the protein reach a useful level before conditions change again? Answering that requires measuring the same cell repeatedly.
 
-A *fluorescent reporter* makes this possible. Biologists place the coding sequence of a fluorescent protein, such as green fluorescent protein (GFP), under the control of the promoter they want to study, so the cell makes the reporter whenever it would make the gene's own product. A microscope photographs growing cells every few minutes, and image software outlines each cell and records its mean fluorescence intensity over the cell's area. That reading tracks concentration rather than molecule number, so a division does not halve it; this is why the model below describes a concentration. One record is a cell identifier, an observation time $t_k$, and a measured intensity $y_k$ in arbitrary units. The records below are simulated to resemble such an experiment in *E. coli*. A chemical inducer switches on reporter production at time zero; images are taken every ten minutes, following one daughter after each division (@fig-regulation-reporter-setting).
+A *fluorescent reporter* makes this possible. Biologists place the coding sequence of a fluorescent protein, such as green fluorescent protein (GFP), under the control of the promoter they want to study, so the cell makes the reporter whenever it would make the gene's own product. A microscope photographs growing cells every few minutes, and image software outlines each cell and records its mean fluorescence intensity over the cell's area. That reading tracks concentration rather than molecule number, so a division does not halve it; this is why the model below describes a concentration. One record is a cell identifier, an observation time $t_k$, and a measured intensity $y_k$ in arbitrary units. The records below are simulated to resemble such an experiment in *E. coli*. A chemical inducer switches on reporter production at time zero; images are taken every ten minutes, following one daughter after each division (@fig-regulation-reporter-setting). The first records for one simulated cell are below.
+
+| Cell | Time after induction (min) | Reporter fluorescence (a.u.) |
+|---|---:|---:|
+| c1 | 0 | 58 |
+| c1 | 10 | 201 |
+| c1 | 20 | 350 |
+| c1 | 30 | 372 |
+| c1 | 40 | 505 |
 
 ```{.python .execute}
 #| label: fig-regulation-reporter-setting
@@ -47,6 +53,10 @@ plt.show()
 #| label: code-regulation-reporter-records
 #| code-fold: true
 #| code-summary: "Simulate reporter records for three cells"
+#| output: false
+import numpy as np
+import pandas as pd
+
 np.random.seed(21)
 doubling_time = 30.0                      # minutes per cell division
 removal_rate = np.log(2) / doubling_time  # dilution by growth, per minute
@@ -66,8 +76,7 @@ print(records.head(5).to_string(index=False))
 
 ```{.python .execute}
 #| label: fig-regulation-reporter-data
-#| code-fold: true
-#| code-summary: "Plot the reporter time courses"
+#| echo: false
 #| fig-cap: "Simulated reporter fluorescence for three E. coli cells after induction (points), with the curves used to simulate them (lines); open circles mark half of each rise. The cells settle at different levels, but each covers half its rise in one 30-minute doubling time (dotted line)."
 #| fig-alt: "Three sets of points rise from about 60 units and level off near 760, 1060, and 1360 units by 180 minutes; open circles on a dotted vertical line at 30 minutes mark each trace halfway up its rise."
 fig, ax = plt.subplots()
@@ -150,8 +159,7 @@ Whether a cell started elsewhere reaches $x^*$ depends on the sign of $\dot x$. 
 
 ```{.python .execute}
 #| label: fig-regulation-rate-balance
-#| code-fold: true
-#| code-summary: "Draw production and removal against concentration"
+#| echo: false
 #| fig-width: 5
 #| fig-height: 3.4
 #| fig-cap: "Production rate β = 2 and removal rate αx with α = 1 against the concentration x, crossing at the steady state x* = 2 (red). The arrows show x increasing where production exceeds removal and decreasing where removal wins."
@@ -218,8 +226,7 @@ Instead take $\beta=1$ and $\alpha=1/2$. The steady level is again $x^*=2$, but 
 
 ```{.python .execute}
 #| label: fig-regulation-response-times
-#| code-fold: true
-#| code-summary: "Plot the three responses"
+#| echo: false
 #| fig-cap: "Exact responses from x0 = 0 for the worked example's three parameter pairs; points mark half-times. Doubling production doubles the level but keeps the half-time; halving removal keeps the level and doubles the half-time."
 #| fig-alt: "Three rising curves: a solid curve approaching two and a dashed curve approaching four both pass their halfway points at time 0.69; a dash-dot curve approaching two passes its halfway point at time 1.39."
 times = np.linspace(0, 6, 241)
@@ -256,15 +263,15 @@ where $x_k$ approximates $x(kh)$. For the production-removal model, $f(x)=\beta-
 ::: {.algorithm}
 **Algorithm: forward Euler for production and removal.**
 
-**Input:** $\beta$, $\alpha$, $x_0$, a step $h$, and a number of steps $n$.
+**Input:** production rate $\beta$, removal constant $\alpha$, initial concentration $x_0$, time step $h>0$, and number of steps $n$.
 
-**Output:** approximate concentrations $x_0,\ldots,x_n$.
+**Output:** a list of concentrations $x[0],\ldots,x[n]$, with stored entry $x[k]$ approximating the continuous solution $x(kh)$.
 
-1. Set $x_0$.
-2. For $k=0,\ldots,n-1$:
-   a. Compute the net rate $\beta-\alpha x_k$.
-   b. Set $x_{k+1}=x_k+h(\beta-\alpha x_k)$.
-3. Return $x_0,\ldots,x_n$, approximating $x(0),\ldots,x(nh)$.
+1. Initialize the first entry $x[0]\leftarrow x_0$. `// store starting level`{.algorithm-comment}
+2. `For` $k=0,\ldots,n-1$:
+   a. Evaluate the net production rate $r\leftarrow\beta-\alpha x[k]$. `// production minus removal`{.algorithm-comment}
+   b. $x[k+1]\leftarrow x[k]+h\,r$. `// step at the current rate`{.algorithm-comment}
+3. `Return` $(x[0],\ldots,x[n])$ through time $nh$. `// report simulated levels`{.algorithm-comment}
 :::
 
 ::: {#exm-regulation-euler-hand}
@@ -274,6 +281,9 @@ Take $\beta=2$, $\alpha=1$, $x_0=0$, and $h=1/2$. The first step uses the rate a
 
 ```{.python .execute}
 #| label: code-regulation-euler
+#| code-fold: true
+#| code-summary: "Forward Euler and comparison with the exact solution"
+#| output: false
 def euler_trajectory(beta: float, alpha: float, x0: float,
                      h: float, n_steps: int) -> np.ndarray:
     """Forward Euler approximations x_0, ..., x_n for dx/dt = beta - alpha*x."""
@@ -329,8 +339,7 @@ With $\beta=2$ and $\alpha=1$, the step $h=3/2$ gives $\lambda=-1/2$, and @eq-eu
 
 ```{.python .execute}
 #| label: fig-regulation-euler-steps
-#| code-fold: true
-#| code-summary: "Compare Euler step sizes with the exact solution"
+#| echo: false
 #| fig-width: 6
 #| fig-height: 3.2
 #| fig-cap: "Forward Euler for β = 2, α = 1, x0 = 0 (points) against the exact solution (black). (A) Step 1/2 tracks the curve; step 3/2 oscillates around x* = 2. (B) Step 3 gives negative, growing values. The oscillations come from the step size, not the model."

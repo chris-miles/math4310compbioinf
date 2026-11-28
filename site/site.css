@@ -77,10 +77,14 @@ h3{margin:24px 0 10px}
 /* Lesson blocks. Each family has one hue, used for a soft tint and a rule; the text label names the type. */
 .def{--accent:#0f766e;--accent-ink:#0b5c55;--accent-tint:#f0f7f6;--accent-line:#cde3df}
 /* Inside a definition, italics mark the term being defined. */
-.def.numbered-block em{font-style:normal;font-weight:600;color:var(--accent-ink)}
+.def.numbered-block em,.def.numbered-block:not(:has(em))>p:first-child .block-title{
+  color:var(--accent-ink);text-decoration:underline;
+  text-decoration-color:#5f9c94;text-decoration-thickness:2px;text-underline-offset:.19em;
+}
+.def.numbered-block em{font-style:normal;font-weight:650}
 :is(.thm,.lem,.cor,.prp,.proof){--accent:#be0000;--accent-ink:#a00000;--accent-tint:#fcf3f2;--accent-line:#efd3cf}
 .exm{--accent:#3b7d3a;--accent-ink:#2b612a;--accent-tint:#f4f8f2;--accent-line:#d3e4cf}
-.algorithm{--accent:#4a5863;--accent-ink:#36424b;--accent-tint:#f5f7f8;--accent-line:#d5dce1}
+.algorithm{--accent:#795ba7;--accent-ink:#513478;--accent-tint:#f6f1fb;--accent-line:#d8cbe9}
 :is(.callout-note,.callout-tip,.biology,.exr){--accent:#8a8a85;--accent-ink:#4b4b48;--accent-tint:#f6f6f4;--accent-line:#dcdcd7}
 .key-idea{--accent:#c49300;--accent-ink:#6b5000;--accent-tint:#fdf8e5;--accent-line:#eee0aa}
 :is(.callout-warning,.callout-important){--accent:#cf5a1d;--accent-ink:#943a0c;--accent-tint:#fdf3ec;--accent-line:#f1d3c1}
@@ -91,7 +95,8 @@ h3{margin:24px 0 10px}
 .block-label+.block-title{margin-left:.35em}
 :is(.numbered-block:not(.exr),.algorithm,.callout-note,.callout-tip,.callout-warning,.callout-important)>p:first-child:has(>strong:only-child>.block-label:first-child){margin-bottom:8px}
 /* Definitions and theorems: tinted cards, outlined so a reader can find the statement again. */
-:is(.def,.thm,.lem,.cor,.prp).numbered-block{background:var(--accent-tint);border:1px solid var(--accent-line);border-left:4px solid var(--accent);border-radius:3px;padding:14px 20px 16px}
+:is(.def,.thm,.lem,.cor,.prp).numbered-block{background:var(--accent-tint);padding:14px 20px 16px}
+:is(.def,.thm,.lem,.cor,.prp).numbered-block,.algorithm{border:1px solid var(--accent-line);border-left:4px solid var(--accent);border-radius:3px}
 /* A problem statement hangs its Input and Output labels. */
 .problem-io>p{padding-left:5.4em;margin-bottom:6px}.problem-io>p>strong:first-child{float:left;width:7.3em;margin-left:-7.3em;font-size:.74em;line-height:2.1;text-transform:uppercase;letter-spacing:.08em;color:var(--accent-ink)}
 /* Worked examples: a coloured rule along the whole calculation, no box. */
@@ -117,15 +122,40 @@ h3{margin:24px 0 10px}
 .callout-body{padding:16px 20px}
 /* Callouts: tinted asides with a coloured rule and no outline, so they read as interruptions rather than statements. */
 :is(.callout-note,.callout-tip,.callout-warning,.callout-important,.biology):not(.callout-collapsible){margin:24px 0;padding:14px 20px 16px;background:var(--accent-tint);border-left:4px solid var(--accent);border-radius:0 3px 3px 0}
-/* Algorithms: pseudocode between rules, like a typeset algorithm float. */
-.algorithm{margin:24px 0;padding:12px 20px 14px;background:var(--accent-tint);border-top:2px solid var(--accent);border-bottom:2px solid var(--accent)}
+.key-idea:not(.callout-collapsible){border:1px solid var(--accent-line);border-left:4px solid var(--accent);border-radius:3px}
+/* The titled procedure can share an edge with its Python disclosure. */
+.algorithm{margin:24px 0;padding:12px 20px 14px;background:var(--accent-tint)}
+.algorithm>p:first-child .block-title{color:var(--accent-ink)}
+.label-icon{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;margin-right:.4em}
 .algorithm>p:first-child{padding-bottom:8px;border-bottom:1px solid var(--accent-line)}.algorithm ol{margin:0;padding-left:1.6em}.algorithm li{margin:3px 0}
+.algorithm li code{font-weight:400;font-size:.9em;color:var(--accent-ink);background:transparent;padding:0}
+/* Keep short glosses together. Give them the right margin on wide cards. */
+.algorithm{container-type:inline-size}
+.algorithm .annotated-step{display:block;container-type:inline-size}
+/* On its own line, a long gloss can use the list gutter at small widths. */
+.algorithm li .algorithm-comment{display:inline-block;width:max-content;max-width:calc(100vw - 3rem);translate:min(0px,calc(100cqi - 100%)) 0;color:#715d81;font-size:.82em;line-height:1.45}
+@container(min-width:42rem){
+  .algorithm .annotated-step{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:baseline;column-gap:.8em}
+}
 /* Input and Output lines sit under the heading, with a little space before the steps. */
 .algorithm>.problem-io+:not(.problem-io){margin-top:12px}
 /* Equation numbers at the right margin. */
 .equation.numbered-block{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:16px;margin:14px 0}.equation>p{margin:0;grid-row:1}.equation>p:first-child{grid-column:2;color:var(--muted);font-size:15px;font-variant-numeric:tabular-nums}.equation>p:last-child{grid-column:1}
 /* Code: folded code uses the shared disclosure; printed output attaches to the code that produced it. */
-.code-fold{margin:20px 0;border:1px solid var(--line);border-radius:3px}.code-fold>summary{padding:8px 14px 8px 36px}.code-fold .block-label{font:500 12px/1.4 'Cascadia Code',Consolas,monospace;text-transform:none;letter-spacing:0;color:var(--muted)}.code-fold .block-title{font:600 15px/1.4 'Source Sans 3','Segoe UI',sans-serif;letter-spacing:0}
+.code-fold{--accent-ink:#205578;margin:20px 0;border:1px solid #cbd9e1;border-left:3px solid #6491ab;border-radius:3px}
+.code-fold>summary{padding:8px 14px 8px 36px;background:white;color:var(--accent-ink);border-radius:inherit}
+.code-fold>summary:hover{background:#edf5fa}
+.code-fold .label-icon{color:#22678e}
+.code-fold .block-label{font:600 13px/1.4 'Cascadia Code',Consolas,monospace;text-transform:none;letter-spacing:0;color:var(--accent-ink)}.code-fold .block-title{color:#173d56;font:600 15px/1.4 'Source Sans 3','Segoe UI',sans-serif;letter-spacing:0}
+/* Keep an implementation directly beneath its algorithm at the same reading width. */
+.algorithm:has(+.code-fold){margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0}
+.algorithm+.code-fold{margin-top:0;border:1px solid #d8cbe9;border-top:0;border-left:4px solid #795ba7;border-radius:0 0 3px 3px}
+@media(max-width:760px){.code-fold>summary{box-sizing:border-box;min-height:44px;padding-top:11px;padding-bottom:11px}}
+.algorithm+.code-fold>summary:hover{background:#f8f6fa}
+.algorithm+.code-fold .block-label,.algorithm+.code-fold .block-title{color:#45404b}
+.algorithm+.code-fold .block-title{font-weight:500}
+.code-fold[open]>summary{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.code-fold>summary:focus-visible{outline:2px solid var(--accent-ink,#36424b);outline-offset:2px}
 .code-fold div.sourceCode{margin:0}.code-fold pre{margin:0;border:0;border-top:1px solid var(--line);border-radius:0 0 3px 3px}
 pre.output{background:#fff;border:1px solid #e3e3e3;border-left:3px solid #b5b5b0;border-radius:3px;margin:20px 0}
 pre.output::before{content:"Output";display:block;margin-bottom:6px;font:700 11px/1.4 'Source Sans 3','Segoe UI',sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}

@@ -12,9 +12,8 @@ Does a treatment change one gene's expression by more than independent cultures 
 
 ```{.python .execute}
 #| label: setup
-#| include: false
+#| echo: false
 import sys
-from itertools import combinations
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -42,6 +41,8 @@ Lesson 16 used PCA to summarize all genes at once. Here the drug is thought to a
 
 ```{.python .execute}
 #| label: code-conditions-data
+#| code-fold: true
+#| code-summary: "Enter the six culture measurements"
 culture_names = ["c1", "c2", "c3", "t1", "t2", "t3"]
 culture_values = [2, 3, 4, 5, 6, 7]
 treated_cultures = {3, 4, 5}  # list positions of t1, t2, t3
@@ -51,8 +52,7 @@ Panel A of @fig-conditions-one-gene plots these six numbers, one point per cultu
 
 ```{.python .execute}
 #| label: fig-conditions-one-gene
-#| code-fold: true
-#| code-summary: "Plot the six cultures"
+#| echo: false
 #| fig-width: 6
 #| fig-height: 3.2
 #| fig-cap: "One gene's expression in six cultures; blue circles are labeled control, orange triangles treated, and grey bars mark the labeled means. (A) The experiment's labels: the treated mean is 3 units higher, while the controls alone span 2 units. (B, C) Two relabelings of the same six values used later in the permutation test; moving one culture across the line shrinks the difference."
@@ -93,8 +93,7 @@ An *experimental unit* is the smallest entity to which a condition is independen
 
 ```{.python .execute}
 #| label: fig-conditions-culture-replication
-#| code-fold: true
-#| code-summary: "Draw the two replication designs"
+#| echo: false
 #| fig-width: 6
 #| fig-height: 3.4
 #| fig-cap: "Three control cultures assayed once each, compared with one culture assayed three times; boxes give illustrative expression values. Three recorded values carry different biological evidence when they come from different numbers of independent cultures."
@@ -162,19 +161,32 @@ In words, $p$ is the fraction of allowed relabelings whose absolute difference i
 ::: {.algorithm}
 **Algorithm: exact permutation test for one gene.**
 
-**Input:** measurements $x_1,\ldots,x_n$ and the observed set of treated cultures.
+**Input:** one measurement $x_i$ for each culture $i=1,\ldots,n$, and the indices $a_{\mathrm{obs}}$ of the $n_T$ treated cultures, with $0<n_T<n$.
 
-**Output:** the exact permutation p-value $p$.
+**Output:** the exact permutation p-value $p$ and the list of relabeled differences for plotting.
 
-1. Compute $S_{\mathrm{obs}}=|\bar x_T-\bar x_C|$ and start a counter at zero.
-2. For each of the $\binom{n}{n_T}$ subsets $a$ of size $n_T$:
-   a. Compute $\widehat\Delta(a)$ as the mean over $a$ minus the mean over the remaining cultures.
-   b. Add one to the counter when $|\widehat\Delta(a)|\ge S_{\mathrm{obs}}$.
-3. Return the counter divided by $\binom{n}{n_T}$.
+1. Let $\mathcal A$ contain all subsets of $n_T$ culture indices. For each $a\in\mathcal A$, define the signed difference
+   $$
+   \widehat\Delta(a)=\frac{1}{n_T}\sum_{i\in a} x_i
+   -\frac{1}{n-n_T}\sum_{i\notin a}x_i.
+   $$
+2. $S_{\mathrm{obs}}\leftarrow|\widehat\Delta(a_{\mathrm{obs}})|$. `// observed absolute difference`{.algorithm-comment}
+3. Initialize the count $r\leftarrow0$ and the list $D\leftarrow[]$. `// start tally and list`{.algorithm-comment}
+4. `For` each $a\in\mathcal A$:
+   a. $d\leftarrow\widehat\Delta(a)$. `// relabeled mean difference`{.algorithm-comment}
+   b. Append $d$ to $D$. `// save for null histogram`{.algorithm-comment}
+   c. `If` $|d|\ge S_{\mathrm{obs}}$, set $r\leftarrow r+1$. This includes ties. `// count both tails`{.algorithm-comment}
+5. `Return` $r/\binom{n}{n_T}$ and $D$. `// fraction at least as extreme`{.algorithm-comment}
 :::
 
 ```{.python .execute}
 #| label: code-conditions-permutation
+#| code-fold: true
+#| code-summary: "Exact permutation test"
+#| output: false
+from itertools import combinations
+
+
 def mean_difference(values: list[float], treated: set[int]) -> float:
     """Treated mean minus control mean under one labeling of the cultures."""
     treated_values = [values[i] for i in range(len(values)) if i in treated]
@@ -217,12 +229,11 @@ p=\frac{2}{20}=0.1 .
 $$
 :::
 
-The code reports the same 20 relabelings and $p=0.1$. In @fig-conditions-permutation-null, most relabelings mix high and low values and give differences near zero; only the observed labeling and its reversal reach the tails.
+In @fig-conditions-permutation-null, most relabelings mix high and low values and give differences near zero; only the observed labeling and its reversal reach the tails.
 
 ```{.python .execute}
 #| label: fig-conditions-permutation-null
-#| code-fold: true
-#| code-summary: "Plot the twenty relabeled differences"
+#| echo: false
 #| fig-width: 6
 #| fig-height: 2.8
 #| fig-cap: "The twenty values of the relabeled difference for the six-culture experiment, one dot per relabeling. Red dots have absolute difference at least the observed 3; they are the observed labeling and its reversal, giving p = 2/20."
@@ -293,21 +304,31 @@ Exact enumeration costs $\mathcal O(n)$ work for each of the $\binom{n}{n_T}$ re
 The six-culture experiment cannot show how replicate spread enters the test, because it already sits at the floor $p_{\min}=0.1$. Consider instead two experiments with five cultures per condition, so that $p_{\min}=2/252$. Both have $\bar x_C=4$, $\bar x_T=5$, and $\widehat\Delta=1$, but the within-condition standard deviation is about 0.3 in the first and about 1.1 in the second.
 
 ```{.python .execute}
-#| label: fig-conditions-spread
+#| label: code-conditions-compare-spread
 #| code-fold: true
-#| code-summary: "Compare two spreads with the same difference in means"
-#| fig-width: 6
-#| fig-height: 4.6
-#| fig-cap: "Two experiments with five cultures per condition and the same difference in means, 1 (top), and the 252 relabeled differences for each (bottom); red lines mark the observed difference and its negative. Larger culture-to-culture spread widens the relabeling distribution, so the same difference becomes far less unusual."
-#| fig-alt: "Top left: tightly clustered control values near 4 and treated values near 5 with no overlap. Top right: widely spread overlapping values. Bottom left: a narrow histogram with red lines at plus and minus 1 in its extreme tails, p = 0.008. Bottom right: a wide histogram with the red lines inside its bulk, p = 0.206."
+#| code-summary: "Compare permutation tests at two levels of variability"
 experiments = {
     "Low spread": ([3.6, 3.8, 4.0, 4.2, 4.4], [4.6, 4.9, 5.0, 5.1, 5.4]),
     "High spread": ([2.6, 3.4, 3.9, 4.6, 5.5], [3.3, 4.4, 5.3, 5.8, 6.2]),
 }
+
+permutation_results = {}
+for title, (control, treated) in experiments.items():
+    values = control + treated
+    treated_indices = set(range(len(control), len(values)))
+    permutation_results[title] = permutation_p_value(values, treated_indices)
+```
+
+```{.python .execute}
+#| label: fig-conditions-spread
+#| echo: false
+#| fig-width: 6
+#| fig-height: 4.6
+#| fig-cap: "Two experiments with five cultures per condition and the same difference in means, 1 (top), and the 252 relabeled differences for each (bottom); red lines mark the observed difference and its negative. Larger culture-to-culture spread widens the relabeling distribution, so the same difference becomes far less unusual."
+#| fig-alt: "Top left: tightly clustered control values near 4 and treated values near 5 with no overlap. Top right: widely spread overlapping values. Bottom left: a narrow histogram with red lines at plus and minus 1 in its extreme tails, p = 0.008. Bottom right: a wide histogram with the red lines inside its bulk, p = 0.206."
 fig, axes = plt.subplots(2, 2)
 for column, (title, (control, treated)) in enumerate(experiments.items()):
-    values = control + treated
-    p, differences = permutation_p_value(values, set(range(5, 10)))
+    p, differences = permutation_results[title]
     top, bottom = axes[0, column], axes[1, column]
     top.plot([0] * 5, control, "o", color="C0", alpha=0.8)
     top.plot([1] * 5, treated, "^", color="C1", alpha=0.8)
@@ -336,6 +357,9 @@ Which relabelings are allowed is where the test can go wrong. Suppose each of th
 
 ```{.python .execute}
 #| label: code-conditions-pseudoreplication
+#| code-fold: true
+#| code-summary: "Relabel technical assays as if they were independent"
+#| output: false
 assay_offsets = [-0.1, 0.0, 0.1]  # repeatability of the assay on one culture
 assay_values = []
 for value in culture_values:

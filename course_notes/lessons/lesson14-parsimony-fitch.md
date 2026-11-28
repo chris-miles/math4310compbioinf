@@ -12,8 +12,7 @@ Which evolutionary tree explains the observed bases with the fewest changes?
 
 ```{.python .execute}
 #| label: setup
-#| code-fold: true
-#| code-summary: "Setup: imports and figure style"
+#| echo: false
 import sys
 
 sys.path.insert(0, "../style")
@@ -186,25 +185,32 @@ The sets describe minima for isolated subtrees. To see why this matters, change 
 
 ## A runnable scorer and reconstruction
 
+Represent the tree by a dictionary mapping each internal node to its two children. Nodes absent from that dictionary are leaves. A separate dictionary supplies one observed base per leaf.
+
 ::: {.algorithm}
 **Algorithm: Fitch scoring and one reconstruction.**
 
-**Input:** a rooted binary tree $T$ with root $r$, and the observed base at each leaf for one site.
+**Input:** a rooted binary tree $T$ with root $r$, and the observed base $x_v$ at each leaf $v$ for one site.
 
-**Output:** the site score $c_r$ and one optimal assignment of states to the internal nodes.
+**Output:** the site score $c_r$, the Fitch sets $S_v$, and one optimal base assignment $z_v$ for the nodes.
 
-1. In postorder, compute a set $S_v$ and score $c_v$ at each node $v$:
-   a. At a leaf, initialize the set to its observed base.
-   b. At an internal node, use a nonempty child intersection; otherwise use the union and add one change. Sum child scores.
-2. Choose a state from the root set.
-3. In preorder, reuse the parent state when it belongs to the child set; otherwise choose a child-set state.
-4. Return the root score and assigned states.
+1. `For` each node $v$ in postorder (children before parent): `// build sets and costs`{.algorithm-comment}
+   a. `If` $v$ is a leaf, $S_v\leftarrow\{x_v\}$ and $c_v\leftarrow 0$. `// observed base, no changes`{.algorithm-comment}
+   b. `Otherwise`, let $u,w$ be the children of $v$.
+      i. $S_v\leftarrow S_u\cap S_w$ and $c_v\leftarrow c_u+c_w$. `// keep shared bases`{.algorithm-comment}
+      ii. `If` $S_v=\varnothing$, $S_v\leftarrow S_u\cup S_w$ and $c_v\leftarrow c_v+1$. `// pool bases, add one change`{.algorithm-comment}
+2. $z_r\leftarrow$ the alphabetically first base in $S_r$. `// assign the root base`{.algorithm-comment}
+3. `For` each nonroot node $v$ in preorder (parent before children), with parent $p$: `// assign node bases`{.algorithm-comment}
+   a. `If` $z_p\in S_v$, $z_v\leftarrow z_p$. `// reuse the parent base`{.algorithm-comment}
+   b. `Otherwise`, $z_v\leftarrow$ the alphabetically first base in $S_v$. `// change on this branch`{.algorithm-comment}
+4. `Return` $c_r$, the sets $S_v$, and the assigned bases $z_v$. `// site score from root`{.algorithm-comment}
 :::
-
-Represent the binary tree by a dictionary mapping each internal node to its two children; nodes absent from that dictionary are leaves. A separate dictionary supplies one observed base per leaf. The function returns a score, the Fitch sets, and one assignment. Sorting a set before choosing a state makes ties reproducible; alphabetical order has no biological meaning.
 
 ```{.python .execute}
 #| label: code-fitch-site
+#| code-fold: true
+#| code-summary: "fitch_site"
+#| output: false
 def fitch_site(
     children: dict[str, tuple[str, str]],
     root: str,
@@ -261,14 +267,16 @@ for site in range(2):
 print(site_scores, sum(site_scores))
 ```
 
-The output $[1,1]$, total 2, agrees with @exm-fitch-hand-sites. @fig-fitch-two-sites draws the sets and one reconstruction returned by the same computation.
+The scorer finds one change at each site, for a total of two as in @exm-fitch-hand-sites. @fig-fitch-two-sites shows the sets and an ancestral assignment that attains that score.
 
 ```{.python .execute}
 #| label: fig-fitch-two-sites
+#| echo: false
 #| fig-cap: "Computed Fitch sets for the two alignment sites, with the change placed by one reconstruction in red. Disjoint child sets require a change; a shared state lets the parent join the child subtrees without adding one. Branch extents are drawing coordinates, not evolutionary lengths."
 #| fig-alt: "Two four-leaf trees pairing a with b and c with d. Site 1 combines A and G into root set A,G, with the branch from r to v in red. Site 2 intersects C with C,T to give root set C, with the branch from v to d in red."
 #| fig-width: 6
 #| fig-height: 5.5
+# Draw the result of fitch_site for each site of the two-column alignment.
 def fitch_label(node: str, sets: dict[str, set[str]]) -> str:
     """Write a node name with its computed Fitch set."""
     return node + ": {" + ",".join(sorted(sets[node])) + "}"
@@ -311,6 +319,10 @@ For ac \| bd, both child pairs contain A and G at site 1. Each pair costs one; t
 
 ```{.python .execute}
 #| label: code-fitch-three-trees
+#| code-fold: true
+#| code-summary: "Score all three four-tip splits"
+#| output: false
+# Score each candidate with fitch_site on the same two-column alignment.
 splits = [("a", "b", "c", "d"), ("a", "c", "b", "d"), ("a", "d", "b", "c")]
 for a, b, c, d in splits:
     candidate = {"r": ("u", "v"), "u": (a, b), "v": (c, d)}
@@ -334,8 +346,7 @@ Each new leaf multiplies the count by a larger factor. There are $15!!=2{,}027{,
 
 ```{.python .execute}
 #| label: fig-fitch-tree-count
-#| code-fold: true
-#| code-summary: "Plot tree counts against the work to score one tree"
+#| echo: false
 #| fig-cap: "The number of unrooted binary trees on N named taxa (red) and the number of nodes Fitch visits to score one rooted tree at one site (blue), on a logarithmic axis. Scoring a tree grows linearly in N, while the number of candidate trees grows faster than any exponential."
 #| fig-alt: "Two curves against the number of taxa from 3 to 20 on a log vertical axis: a red curve rising ever more steeply to about two times ten to the twentieth, and a blue line rising slowly to 39."
 taxa = list(range(3, 21))

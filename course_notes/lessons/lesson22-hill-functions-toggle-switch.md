@@ -12,7 +12,7 @@ How can genetically identical cells in the same conditions hold two different ex
 
 ```{.python .execute}
 #| label: setup
-#| include: false
+#| echo: false
 import sys
 
 import matplotlib.pyplot as plt
@@ -36,8 +36,7 @@ Cells grown for 6 hours with IPTG became green. After the IPTG was washed out, t
 
 ```{.python .execute}
 #| label: fig-switch-flow-histograms
-#| code-fold: true
-#| code-summary: "Simulate flow-cytometry histograms"
+#| echo: false
 #| fig-width: 5
 #| fig-height: 4
 #| fig-cap: "Simulated single-cell GFP histograms for a toggle-switch culture never induced (top), induced with IPTG for 6 hours and then grown without it (middle), and held near the switching threshold (bottom). Cells occupy one or two distinct states, not a spread of intermediate levels."
@@ -91,8 +90,7 @@ At $r=0$ the gene produces at its full rate $\beta$, and at $r=K$ it produces at
 
 ```{.python .execute}
 #| label: fig-switch-hill-curves
-#| code-fold: true
-#| code-summary: "Plot Hill repression curves"
+#| echo: false
 #| fig-width: 5
 #| fig-height: 3.2
 #| fig-cap: "Fraction of maximal production, 1/(1 + (r/K)^n), for Hill coefficients 1, 2, and 4. All curves pass through one half at r = K; dotted lines mark r = K/2 and r = 2K. Larger n turns a gradual dial into a near on/off switch."
@@ -151,10 +149,16 @@ This is Lesson 21's decay equation with $-\alpha$ replaced by $f'(x^*)$. The dev
 
 Here $f'(x)=6x/(1+x^2)^2-1$. At $0$ the slope is $-1$; at $0.382$ it is $+0.745$; at $2.618$ it is $-0.745$. The off state and the on state are stable, and the middle crossing is unstable. The unstable state is the threshold: below it removal wins, above it production wins (@fig-switch-self-activation, panel A).
 
-That threshold explains memory. Add a transient input that raises production by $s$ for a while, $\dot x=s+P(x)-x$. A strong enough input lifts the production curve until the low crossings vanish, and $x$ climbs. When the input ends, the original equation returns, and what matters is only which side of $0.382$ the concentration has reached. We simulate a pulse with Lesson 21's Euler step, $x_{k+1}=x_k+h\bigl(s_k+P(x_k)-x_k\bigr)$, where $s_k$ is the input level during the pulse and zero otherwise.
+That threshold explains memory. Add a transient input that raises production by $s$ for a while, $\dot x=s+P(x)-x$. A strong enough input lifts the production curve until the low crossings vanish, and $x$ climbs. When the input ends, the original equation returns, and what matters is only which side of $0.382$ the concentration has reached. To simulate a pulse of duration $d$, start at $x_0=0$ and use Lesson 21's Euler method. At step $k$, set $s_k=1$ if $1\le kh<1+d$, and $s_k=0$ otherwise. Add $h$ times the net rate at the start of the step, giving $x_{k+1}=x_k+h\bigl(s_k+P(x_k)-x_k\bigr)$. With $h=0.01$, store the concentrations through $t=8$ and read off the entry at $t=1+d$ to check whether the pulse crossed the threshold.
 
 ```{.python .execute}
 #| label: code-switch-pulse
+#| code-fold: true
+#| code-summary: "Simulate the switch with forward Euler"
+#| output: false
+import numpy as np
+
+
 def production(x: np.ndarray, a: float = 3.0) -> np.ndarray:
     """Self-activating production a x^2 / (1 + x^2) in scaled units."""
     return a * x ** 2 / (1 + x ** 2)
@@ -179,12 +183,16 @@ print(f"short: {short_pulse[125]:.3f} -> {short_pulse[-1]:.3f}")
 print(f"long:  {long_pulse[150]:.3f} -> {long_pulse[-1]:.3f}")
 ```
 
-The short pulse leaves the concentration at $0.234$, below the threshold, and the cell drifts back to the off state. The pulse twice as long reaches $0.480$, just past $0.382$, and the cell continues to the on state at $2.618$ after the input has stopped. Two inputs that differ only slightly produce permanently different cells.
+| Pulse length | Concentration at pulse end | Concentration at $t=8$ |
+|---:|---:|---:|
+| 0.25 | 0.234 | 0.001 |
+| 0.50 | 0.480 | 2.512 |
+
+The short pulse ends below the threshold of $0.382$, so the cell drifts back to the off state. The longer pulse takes the cell past the threshold, and the concentration keeps rising toward the on state at $2.618$ after the input has stopped.
 
 ```{.python .execute}
 #| label: fig-switch-self-activation
-#| code-fold: true
-#| code-summary: "Draw the rate balance and the pulse responses"
+#| echo: false
 #| fig-width: 6
 #| fig-height: 3
 #| fig-cap: "The self-activating gene with a = 3. (A) Production 3x^2/(1 + x^2) and removal x; filled and open circles are stable and unstable steady states, and arrows below give the direction of change. (B) Responses to input pulses of level 1 lasting 0.25 or 0.5 (shaded) time units. Only the pulse that carries concentration past the unstable state at 0.382 (dotted) leaves a lasting change."
@@ -272,14 +280,12 @@ J\begin{pmatrix}1\\1\end{pmatrix}=\bigl(-1+H'(s)\bigr)\begin{pmatrix}1\\1\end{pm
 $$
 The growing direction, with eigenvalue $-1-H'(s)=0.191$, is $(1,-1)$: a small difference between the two proteins grows. The decaying direction is the diagonal. In fact the whole diagonal is a trajectory, because by symmetry a point with $u=v$ has $\dot u=\dot v$ and so stays on it. Two trajectories cannot cross, since the model assigns a single direction of motion to each point, so no cell can move from one side of the diagonal to the other. A cell that starts with more protein 1 therefore ends in the high-$u$ state, and one that starts with more protein 2 ends in the high-$v$ state (@fig-switch-toggle-phase-plane, panel A).
 
+For each starting pair $(u_0,v_0)$ in the figure, Euler evaluates both net rates at the current pair $(u_k,v_k)$. It adds $h[H(v_k)-u_k]$ to $u_k$ and $h[H(u_k)-v_k]$ to $v_k$ together, recording both coordinates for 3,000 steps with $h=0.01$.
+
 ```{.python .execute}
-#| label: fig-switch-toggle-phase-plane
+#| label: code-switch-toggle-trajectory
 #| code-fold: true
-#| code-summary: "Simulate the toggle and draw its phase planes"
-#| fig-width: 6
-#| fig-height: 3.3
-#| fig-cap: "Phase planes of the symmetric toggle with a = 3, for n = 2 (A) and n = 1 (B), with nullclines, stable (filled) and unstable (open) steady states, and trajectories from four shared starts. With n = 2 each start reaches the stable state on its side of the diagonal; the nullclines nearly touch because a = 3 is just above the threshold a = 2. With n = 1 every start reaches the single steady state."
-#| fig-alt: "Two plots of v against u. Left: two labeled curves meet at filled points near (2.62, 0.38) and (0.38, 2.62) and an open point near (1.21, 1.21); trajectories split between the filled points. Right: the curves meet once, near (1.30, 1.30), where all trajectories end."
+#| code-summary: "Simulate toggle trajectories with forward Euler"
 def simulate_toggle(start: tuple[float, float], a: float, n: float,
                     h: float = 0.01, n_steps: int = 3000) -> np.ndarray:
     """Euler trajectory of the symmetric toggle from one starting pair."""
@@ -293,6 +299,16 @@ def simulate_toggle(start: tuple[float, float], a: float, n: float,
 
 
 starts = [(2.0, 0.4), (0.4, 2.0), (0.2, 0.5), (2.9, 2.4)]
+toggle_paths = {n: [simulate_toggle(start, 3, n) for start in starts] for n in (2, 1)}
+```
+
+```{.python .execute}
+#| label: fig-switch-toggle-phase-plane
+#| echo: false
+#| fig-width: 6
+#| fig-height: 3.3
+#| fig-cap: "Phase planes of the symmetric toggle with a = 3, for n = 2 (A) and n = 1 (B), with nullclines, stable (filled) and unstable (open) steady states, and trajectories from four shared starts. With n = 2 each start reaches the stable state on its side of the diagonal; the nullclines nearly touch because a = 3 is just above the threshold a = 2. With n = 1 every start reaches the single steady state."
+#| fig-alt: "Two plots of v against u. Left: two labeled curves meet at filled points near (2.62, 0.38) and (0.38, 2.62) and an open point near (1.21, 1.21); trajectories split between the filled points. Right: the curves meet once, near (1.30, 1.30), where all trajectories end."
 high, low = (3 + np.sqrt(5)) / 2, (3 - np.sqrt(5)) / 2
 s = 1.2134116627622127  # root of s + s^3 = 3 when n = 2
 s_one = (-1 + np.sqrt(13)) / 2  # root of s + s^2 = 3 when n = 1
@@ -305,7 +321,7 @@ for ax, (n, fixed_points), letter in zip(axes, panels, "AB"):
         lambda u, v, n=n: 3 / (1 + v ** n) - u,
         lambda u, v, n=n: 3 / (1 + u ** n) - v,
         xlim=(0, 3), ylim=(0, 3), fixed_points=fixed_points,
-        trajectories=[simulate_toggle(start, 3, n) for start in starts],
+        trajectories=toggle_paths[n],
         labels=("$u$ (scaled)", "$v$ (scaled)"),
     )
     ax.set_aspect("equal")

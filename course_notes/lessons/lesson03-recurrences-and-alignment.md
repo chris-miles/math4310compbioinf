@@ -51,8 +51,7 @@ At $(2,1)$ we have consumed AC from $x$ and A from $y$. The path ends at $(4,3)$
 
 ```{.python .execute}
 #| label: fig-global-prefix-path
-#| code-fold: true
-#| code-summary: "Draw the alignment and its grid path"
+#| echo: false
 #| fig-cap: "The proposed alignment ACGT/A-GT (left) and its path through consumed-prefix coordinates (right). The vertical step records the C opposite a gap, allowing the remaining G and T bases to correspond."
 #| fig-alt: "Two sequence rows ACGT and A-GT beside a five-by-four grid. Red grid cells follow (0,0), (1,1), (2,1), (3,2), and (4,3)."
 #| fig-width: 6
@@ -99,8 +98,7 @@ Adding the same number to every candidate cannot change their order. Along the d
 
 ```{.python .execute}
 #| label: fig-global-path-bundle
-#| code-fold: true
-#| code-summary: "Draw the five paths into one cell"
+#| echo: false
 #| fig-cap: "The five alignment paths of AC with A, all ending at cell (2,1), with their scores under match +1, mismatch −1, gap −2. Every path continues along the same dashed G/G, T/T columns, which add +2 to each, so the red path that is best at (2,1) stays best and the grey paths can be discarded."
 #| fig-alt: "A five-by-four grid of dots. Grey and red line segments run from the top-left dot to the dot in row C, column A; a dashed black diagonal continues to the bottom-right dot. A legend lists AC/A- with score −1, AC/-A with −3, and three other paths with −6."
 #| fig-width: 5
@@ -143,14 +141,19 @@ Every continuation from a cell adds the same score to all paths that reach it, s
 ::: {.algorithm}
 **Algorithm: fill the global-alignment table.**
 
-**Input:** strings $x$ and $y$, a substitution score $s$, and a linear gap score $g<0$.
+**Input:** strings $x$ and $y$ of lengths $n$ and $m$, a substitution score $s$, and a linear gap score $g<0$.
 
-**Output:** the optimal global score $F(n,m)$.
+**Output:** the table $F$ whose bottom-right cell $F(n,m)$ is the optimal global score.
 
-1. Create an $(n+1)\times(m+1)$ table.
-2. Set the boundary values.
-3. Fill interior cells in row or column order using @eq-global-recurrence.
-4. Return $F(n,m)$.
+1. Create a table $F$ with rows $0,\ldots,n$ and columns $0,\ldots,m$. `// index by prefix lengths`{.algorithm-comment}
+2. `For` $i=0,\ldots,n$, $F(i,0)\leftarrow ig$. `// gap for each x letter`{.algorithm-comment}
+3. `For` $j=0,\ldots,m$, $F(0,j)\leftarrow jg$. `// gap for each y letter`{.algorithm-comment}
+4. `For` $i=1,\ldots,n$, and `for` $j=1,\ldots,m$ within each row: `// fill the interior`{.algorithm-comment}
+   a. Diagonal candidate $d\leftarrow F(i-1,j-1)+s(x_i,y_j)$. `// pair the final letters`{.algorithm-comment}
+   b. Upward candidate $u\leftarrow F(i-1,j)+g$. `// add a gap in y`{.algorithm-comment}
+   c. Leftward candidate $\ell\leftarrow F(i,j-1)+g$. `// add a gap in x`{.algorithm-comment}
+   d. $F(i,j)\leftarrow\max\{d,u,\ell\}$. `// keep the best score`{.algorithm-comment}
+5. `Return` $F$. `// keep all prefix scores`{.algorithm-comment}
 :::
 
 ::: {#thm-global-correctness}
@@ -193,6 +196,9 @@ In Python, `table[i][j]` stores $F(i,j)$, so its indices are prefix lengths. The
 
 ```{.python .execute}
 #| label: code-global-score
+#| code-fold: true
+#| code-summary: "Fill the global-alignment score table"
+#| output: false
 def global_score(x: str, y: str, match: int = 1,
                  mismatch: int = -1, gap: int = -2) -> list[list[int]]:
     """Return the global-alignment score table."""
@@ -216,6 +222,7 @@ scores
 
 ```{.python .execute}
 #| label: fig-global-table
+#| echo: false
 #| fig-cap: "Global-alignment table for ACGT and AGT with match +1, mismatch -1, and gap -2. Three arrows show the candidates for the shaded AC/AG cell. The red optimal full path bypasses that cell, pairing C with a gap."
 #| fig-alt: "A five-by-four score table with three arrows entering cell (2,2), shaded gray, and red path cells (0,0), (1,1), (2,1), (3,2), (4,3)."
 #| fig-width: 4.5
@@ -244,14 +251,21 @@ A *backpointer* from $(i,j)$ records a predecessor whose candidate attains the m
 ::: {.algorithm}
 **Algorithm: recover one optimal global alignment.**
 
-**Input:** the filled table $F$ and its backpointers.
+**Input:** strings $x$ and $y$ of lengths $n$ and $m$, substitution scores $s$, and a linear gap score $g<0$.
 
-**Output:** an optimal global alignment of $x$ and $y$.
+**Output:** the optimal score and one global alignment that attains it.
 
-1. Start at $(n,m)$.
-2. Follow one backpointer to a predecessor.
-3. Write the alignment column represented by that move.
-4. Stop at $(0,0)$ and reverse the collected columns.
+1. Fill $F$ by the preceding algorithm. `While` filling it, record predecessor coordinates in a table $B$:
+   a. `For` $i=1,\ldots,n$, $B(i,0)\leftarrow (i-1,0)$. `// move up along the edge`{.algorithm-comment}
+   b. `For` $j=1,\ldots,m$, $B(0,j)\leftarrow (0,j-1)$. `// move left along the edge`{.algorithm-comment}
+   c. `For` each interior cell, $B(i,j)\leftarrow$ a predecessor attaining $F(i,j)$. In ties, prefer diagonal, then up, then left.
+2. $(i,j)\leftarrow(n,m)$. Create an empty list $C$ of alignment columns. `// start at full lengths`{.algorithm-comment}
+3. `While` $(i,j)\ne(0,0)$: `// trace back to the origin`{.algorithm-comment}
+   a. `If` $B(i,j)=(i-1,j-1)$, append $x_i/y_j$ to $C$. `// pair the final letters`{.algorithm-comment}
+   b. `Otherwise`, `if` $B(i,j)=(i-1,j)$, append $x_i/-$ to $C$. `// add a gap in y`{.algorithm-comment}
+   c. `Otherwise`, append $-/y_j$ to $C$. `// add a gap in x`{.algorithm-comment}
+   d. $(i,j)\leftarrow B(i,j)$. `// step to the predecessor`{.algorithm-comment}
+4. Reverse $C$. `Return` $F(n,m)$ and the alignment in $C$. `// restore forward order`{.algorithm-comment}
 :::
 
 For $x=\texttt{ACGT}$ and $y=\texttt{AGT}$, with match $+1$, mismatch $-1$, and gap $-2$, the unique path (the red cells in @fig-global-table) yields
@@ -278,7 +292,54 @@ At $(2,1)$, C meets A. The candidates are $F(1,0)-1=-3$, $F(1,1)-2=-1$, and $F(2
 
 Every move decreases $i$, $j$, or both, so the process reaches $(0,0)$ after at most $n+m$ moves.
 
-For AA against A, either AA/A- or AA/-A scores $1-2=-1$. Both placements are optimal: the scores do not identify which A corresponds to the shorter record. A *tie policy* chooses a maximizing predecessor when candidates agree, for example preferring diagonal, then vertical, then horizontal moves. It prints one optimal alignment without establishing uniqueness.
+For AA against A, either AA/A- or AA/-A scores $1-2=-1$, so the score leaves both placements possible. A *tie policy* chooses a maximizing predecessor when candidates agree. The Python implementation prefers diagonal, then up, then left. At $(2,1)$ that order chooses the diagonal, pairs the second A with A, and returns AA/-A.
+
+```{.python .execute}
+#| label: code-global-traceback
+#| code-fold: true
+#| code-summary: "Recover an optimal global alignment"
+#| output: false
+def global_alignment(x: str, y: str, match: int = 1,
+                     mismatch: int = -1, gap: int = -2) -> tuple[int, str, str]:
+    """Return a global-alignment score and one optimal alignment."""
+    n, m = len(x), len(y)
+    table = [[0] * (m + 1) for _ in range(n + 1)]
+    pointer = [[""] * (m + 1) for _ in range(n + 1)]
+    for i in range(1, n + 1):
+        table[i][0], pointer[i][0] = i * gap, "up"
+    for j in range(1, m + 1):
+        table[0][j], pointer[0][j] = j * gap, "left"
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            pair = match if x[i - 1] == y[j - 1] else mismatch
+            candidates = {
+                "diag": table[i - 1][j - 1] + pair,
+                "up": table[i - 1][j] + gap,
+                "left": table[i][j - 1] + gap,
+            }
+            pointer[i][j] = max(candidates, key=candidates.get)
+            table[i][j] = candidates[pointer[i][j]]
+    top, bottom = [], []
+    i, j = n, m
+    while i > 0 or j > 0:
+        move = pointer[i][j]
+        if move == "diag":
+            top.append(x[i - 1])
+            bottom.append(y[j - 1])
+            i -= 1
+            j -= 1
+        elif move == "up":
+            top.append(x[i - 1])
+            bottom.append("-")
+            i -= 1
+        else:
+            top.append("-")
+            bottom.append(y[j - 1])
+            j -= 1
+    return table[n][m], "".join(reversed(top)), "".join(reversed(bottom))
+
+global_alignment("ACGT", "AGT")
+```
 
 ### Cost of the table
 
@@ -338,55 +399,7 @@ Fill $A(i,j)$ through $A(3,3)$. Group the 13 paths to $(2,2)$ by final move.
 
 ::::
 
-:::: {.callout-note collapse="true" title="Going deeper: implementation and alignment ambiguity"}
-
-### Reconstruction in Python
-
-```{.python .execute}
-#| label: code-global-traceback
-def global_alignment(x: str, y: str, match: int = 1,
-                     mismatch: int = -1, gap: int = -2) -> tuple[int, str, str]:
-    """Return a global-alignment score and one optimal alignment."""
-    n, m = len(x), len(y)
-    table = [[0] * (m + 1) for _ in range(n + 1)]
-    pointer = [[""] * (m + 1) for _ in range(n + 1)]
-    for i in range(1, n + 1):
-        table[i][0], pointer[i][0] = i * gap, "up"
-    for j in range(1, m + 1):
-        table[0][j], pointer[0][j] = j * gap, "left"
-    for i in range(1, n + 1):
-        for j in range(1, m + 1):
-            pair = match if x[i - 1] == y[j - 1] else mismatch
-            candidates = {
-                "diag": table[i - 1][j - 1] + pair,
-                "up": table[i - 1][j] + gap,
-                "left": table[i][j - 1] + gap,
-            }
-            pointer[i][j] = max(candidates, key=candidates.get)
-            table[i][j] = candidates[pointer[i][j]]
-    top, bottom = [], []
-    i, j = n, m
-    while i > 0 or j > 0:
-        move = pointer[i][j]
-        if move == "diag":
-            top.append(x[i - 1])
-            bottom.append(y[j - 1])
-            i -= 1
-            j -= 1
-        elif move == "up":
-            top.append(x[i - 1])
-            bottom.append("-")
-            i -= 1
-        else:
-            top.append("-")
-            bottom.append(y[j - 1])
-            j -= 1
-    return table[n][m], "".join(reversed(top)), "".join(reversed(bottom))
-
-global_alignment("ACGT", "AGT")
-```
-
-The dictionary insertion order supplies the tie policy: diagonal, then up, then left. That choice affects which optimum is printed, not its score.
+:::: {.callout-note collapse="true" title="Going deeper: checking and interpreting alignments"}
 
 ### Checking the reported score
 
@@ -399,14 +412,19 @@ A traceback implementation can return the correct table value beside the wrong a
 
 **Output:** whether the alignment is valid and attains the reported optimum.
 
-1. Scan the displayed columns and reject a gap-gap column.
-2. Add the specified score for each letter pair or gap.
-3. Compare the total with the reported optimum.
-4. Check that removing gaps recovers both inputs.
+1. `If` the two displayed rows have unequal lengths, `return` failure. `// check column structure`{.algorithm-comment}
+2. $T\leftarrow 0$. `// start the score total`{.algorithm-comment}
+3. `For` each column $(a,b)$:
+   a. `If` both entries are gaps, `return` failure. `// reject gap–gap columns`{.algorithm-comment}
+   b. `If` one entry is a gap, $T\leftarrow T+g$. `Otherwise`, $T\leftarrow T+s(a,b)$. `// score the column`{.algorithm-comment}
+4. `If` $T$ differs from the reported optimum, `return` failure.
+5. Remove gaps from both rows. `Return` success if the rows now equal $x$ and $y$, respectively, and failure otherwise. `// recover both inputs`{.algorithm-comment}
 :::
 
 ```{.python .execute}
 #| label: code-score-printed-alignment
+#| code-fold: true
+#| code-summary: "Check the alignment against the reported score"
 def score_alignment(top: str, bottom: str, match: int = 1,
                     mismatch: int = -1, gap: int = -2) -> int:
     """Score an already constructed alignment."""
@@ -486,6 +504,7 @@ $$
 
 ```{.python .execute}
 #| label: fig-traceback-optimal-counts
+#| echo: false
 #| fig-cap: "Optimal-path counts for AA against A. The two arrowed predecessors attain the final score, so their counts add instead of selecting one pointer."
 #| fig-alt: "A three-by-two table of path counts. The final cell contains 2, with arrows entering from the cell above and the cell diagonally above-left; all other counts are 1."
 #| fig-width: 3.5
@@ -503,7 +522,7 @@ plt.show()
 These two alignments disagree about which A in the longer string corresponds to the A in the shorter one, and the supplied scores cannot distinguish them. Reporting a single traceback can hide this ambiguity. A large count means many correspondences attain the same optimum; additional biological evidence or a different scoring model would be needed to distinguish them.
 
 ::: {#exr-traceback-bug}
-Change the traceback condition from "or" to "and". Predict the output for AA against A, then explain why its printed alignment cannot have the reported score.
+In the Python traceback, change `while i > 0 or j > 0` to `while i > 0 and j > 0`. Predict the output for AA against A, then explain why its printed alignment cannot have the reported score.
 :::
 
 ::: {#exr-correctness-template}

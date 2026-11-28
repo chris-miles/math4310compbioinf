@@ -12,11 +12,7 @@ Which map of island-like regions best explains the observed DNA?
 
 ```{.python .execute}
 #| label: setup
-#| code-fold: true
-#| code-summary: "Setup: imports and figure style"
-import itertools
-import math
-import random
+#| echo: false
 import sys
 
 sys.path.insert(0, "../style")
@@ -93,19 +89,25 @@ v_k(i)=e_k(x_i)\max_{\ell\in Q}
 $$
 For each previous state, multiply its best prefix probability by the transition into $k$. The current symbol is emitted from the destination state $k$, so $e_k(x_i)$ is common to every predecessor candidate and can sit outside the maximum. This step keeps the best history ending at $k$; it does not choose one best state for the whole column.
 
-A backpointer records which $\ell$ attained the maximum. The final maximum gives the best score, and following pointers backward reconstructs the path.
+A backpointer $\mathrm{ptr}_k(i)$ records which previous state $\ell$ attained the maximum for state $k$ at position $i$. The final maximum gives the best score, and following pointers backward reconstructs the path.
 
 ::: {.algorithm}
 **Algorithm: Viterbi decoding.**
 
-**Input:** an HMM with states $Q$ and parameters $p$, $A$, $E$, and observations $x=x_1\ldots x_n$.
+**Input:** an HMM with an ordered state set $Q$ and parameters $p$, $A$, $E$, and a nonempty sequence of observations $x=x_1\ldots x_n$.
 
-**Output:** a Viterbi path $\pi^*$.
+**Output:** a path $\pi^*$ of maximum joint probability and its probability $P(x,\pi^*)$.
 
-1. Initialize $v_k(1)=p_ke_k(x_1)$ for every state $k$.
-2. For $i=2,\ldots,n$ and every state $k$, compute the recurrence and store the maximizing previous state.
-3. Choose the state with largest $v_k(n)$.
-4. Follow backpointers from position $n$ to position 1, then reverse the states.
+1. `For` each $k\in Q$, $v_k(1)\leftarrow p_ke_k(x_1)$. `// initial × first emission`{.algorithm-comment}
+2. `For` $i=2,\ldots,n$ and each destination state $k\in Q$: `// fill left to right`{.algorithm-comment}
+   a. $\mathrm{ptr}_k(i)\leftarrow$ a previous state $\ell$ that maximizes $v_\ell(i-1)a_{\ell k}$. Break ties by the supplied state order.
+   b. $\ell^*\leftarrow\mathrm{ptr}_k(i)$. `// read the saved state`{.algorithm-comment}
+   c. $v_k(i)\leftarrow v_{\ell^*}(i-1)a_{\ell^* k}e_k(x_i)$. `// extend the best prefix`{.algorithm-comment}
+3. $\pi_n^*\leftarrow$ a state $k$ with largest $v_k(n)$, using the same tie rule. `// pick best final state`{.algorithm-comment}
+4. $w\leftarrow v_{\pi_n^*}(n)$. `// read best path weight`{.algorithm-comment}
+5. `If` $w=0$, stop and report that the model cannot emit $x$.
+6. `For` $i=n,n-1,\ldots,2$, $\pi_{i-1}^*\leftarrow\mathrm{ptr}_{\pi_i^*}(i)$. `// follow backpointers`{.algorithm-comment}
+7. `Return` $(\pi_1^*,\ldots,\pi_n^*)$ and $w$. `// path in sequence order`{.algorithm-comment}
 :::
 
 ## A four-position trellis
@@ -144,17 +146,14 @@ $$
 $$
 v_I(4)=0.8\max\{0.05376(0.2),0.02304(0.6)\}=0.0110592.
 $$
-The best route into B stays in B; the best route into I stays in I, giving the competing path IIII. The final maximum is in B. Its backpointers give
-$$
-B_4\leftarrow B_3\leftarrow I_2\leftarrow I_1,
-$$
-so $\pi^*=\texttt{IIBB}$. Direct multiplication gives $P(\texttt{SSWS},\texttt{IIBB})=0.0129024$.
+The best route into B stays in B; the best route into I stays in I, giving the competing path IIII. The final maximum is in B. Following backpointers visits the state and position pairs $(B,4)$, $(B,3)$, $(I,2)$, and $(I,1)$, so $\pi^*=\texttt{IIBB}$. Direct multiplication gives $P(\texttt{SSWS},\texttt{IIBB})=0.0129024$.
 :::
 
 The last S is assigned to background even though $e_I(S)>e_B(S)$. Comparing the complete histories favors IIBB over IIII.
 
 ```{.python .execute}
 #| label: fig-viterbi-trellis
+#| echo: false
 #| fig-cap: "The Viterbi trellis for SSWS. Each circle holds the best path probability ending at that state and position; the red circles form the decoded path IIBB."
 #| fig-alt: "A two-row, four-column trellis labeled B and I with observations S S W S above; a red path passes through I, I, B, B."
 #| fig-width: 6
@@ -193,6 +192,7 @@ At position 2, the best path ending in I is BI, with probability $0.35(0.2)(0.8)
 
 ```{.python .execute}
 #| label: fig-viterbi-column-loser
+#| echo: false
 #| fig-cap: "Viterbi scores for WSS. The optimal path BII passes through the smaller entry in column 2, so a best prefix must be retained for each ending state."
 #| fig-alt: "A two-row three-column trellis for W S S. Red nodes follow B, I, I; the middle I score 0.056 is smaller than the B score 0.084."
 #| fig-width: 6
@@ -238,6 +238,11 @@ Products become sums, and the maximizing path is unchanged because the logarithm
 
 ```{.python .execute}
 #| label: code-viterbi-decoding
+#| code-fold: true
+#| code-summary: "viterbi"
+#| output: false
+import math
+
 def viterbi(
     observations: str,
     states: list[str],
@@ -348,13 +353,22 @@ $$
 
 **Output:** whether the largest joint probability over all paths matches the Viterbi output.
 
-1. Enumerate all length-$n$ state sequences.
-2. For each, multiply its initial, transition, and emission factors directly.
-3. Sort the resulting joint probabilities and compare their maximum with the dynamic-programming output.
+1. Let $\hat\pi$ be the path reported by Viterbi. `If` Viterbi returns a natural-log score $\hat W$, set $\hat w\leftarrow e^{\hat W}$. `Otherwise`, take $\hat w$ to be the reported joint probability. `// use probability scale`{.algorithm-comment}
+2. `For` each $\pi\in Q^n$: `// enumerate all paths`{.algorithm-comment}
+   a. $w_\pi\leftarrow p_{\pi_1}e_{\pi_1}(x_1)$. `// initial × first emission`{.algorithm-comment}
+   b. `For` $i=2,\ldots,n$, $w_\pi\leftarrow w_\pi\cdot a_{\pi_{i-1}\pi_i}\cdot e_{\pi_i}(x_i)$. `// transition × emission`{.algorithm-comment}
+3. Sort the paths by decreasing $w_\pi$. Let $w_{\max}$ be the first score. `// largest path weight`{.algorithm-comment}
+4. `Return` whether $w_{\hat\pi}=w_{\max}$ and $\hat w=w_{\max}$, comparing computed probabilities within floating-point tolerance. `// tied best paths pass`{.algorithm-comment}
 :::
 
 ```{.python .execute}
 #| label: code-viterbi-enumeration
+#| code-fold: true
+#| code-summary: "Check Viterbi against exhaustive enumeration"
+#| output: false
+import itertools
+
+# Use the model parameters and Viterbi result from the viterbi example.
 observations = "SSWS"
 ranked_paths = []
 for labels in itertools.product(states, repeat=len(observations)):
@@ -392,13 +406,12 @@ $$
 Each S adds $\log_2(0.8/0.3)\approx1.42$ bits and each W adds $\log_2(0.2/0.7)\approx-1.81$ bits, so a window is called island when more than about 56% of its symbols are S; windows are truncated at the sequence ends.
 
 ```{.python .execute}
-#| label: fig-viterbi-simulated
+#| label: code-viterbi-simulated
 #| code-fold: true
-#| code-summary: "Simulate, decode, and call windows"
-#| fig-width: 6
-#| fig-height: 2.8
-#| fig-cap: "One simulated sequence of 300 positions from the sticky variant, decoded three ways. Ticks mark observed S symbols; grey bars and shading show the true island runs. Viterbi (red) recovers the six longer islands with nearly correct boundaries, while short windows (w = 5) flicker and call false islands and long windows (w = 31) miss or blur the shorter islands."
-#| fig-alt: "Five rows over positions 1 to 300: tick marks for S symbols, then grey bars for true islands, red bars for the Viterbi path, and blue bars for window calls of width 5 and 31. Light grey shading behind all rows marks the true islands."
+#| code-summary: "Simulate a sequence and compare Viterbi with window calls"
+import random
+
+# Decode the simulated observations with viterbi from the earlier example.
 def simulate_hmm(
     n: int,
     initial: dict[str, float],
@@ -451,6 +464,15 @@ rows = {
     "Windows, w = 5": window_calls(x_sim, 5, emission),
     "Windows, w = 31": window_calls(x_sim, 31, emission),
 }
+```
+
+```{.python .execute}
+#| label: fig-viterbi-simulated
+#| echo: false
+#| fig-width: 6
+#| fig-height: 2.8
+#| fig-cap: "One simulated sequence of 300 positions from the sticky variant, decoded three ways. Ticks mark observed S symbols; grey bars and shading show the true island runs. Viterbi (red) recovers the six longer islands with nearly correct boundaries, while short windows (w = 5) flicker and call false islands and long windows (w = 31) miss or blur the shorter islands."
+#| fig-alt: "Five rows over positions 1 to 300: tick marks for S symbols, then grey bars for true islands, red bars for the Viterbi path, and blue bars for window calls of width 5 and 31. Light grey shading behind all rows marks the true islands."
 colors = [cf.RULE, cf.EMPHASIS, cf.SECOND, cf.SECOND]
 
 fig, ax = plt.subplots()

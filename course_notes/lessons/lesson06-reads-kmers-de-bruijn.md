@@ -13,11 +13,9 @@ How can overlapping DNA fragments reveal a genome sequence?
 ```{.python .execute}
 #| label: setup
 #| code-fold: true
-from pathlib import Path
 import sys
 sys.path.insert(0, "../style")
 import matplotlib.pyplot as plt
-import numpy as np
 import coursefigs as cf
 cf.use_style()
 ```
@@ -30,8 +28,7 @@ Compeau and Pevzner compare assembly to recovering a day's news from the confett
 
 ```{.python .execute}
 #| label: fig-reads-torn-copies
-#| code-fold: true
-#| code-summary: "Draw copies of a genome broken at different places"
+#| echo: false
 #| fig-cap: "Three copies of one genome, each broken at different places. The red piece from copy 2 spans a break in copy 1 (dotted line), so it overlaps the pieces on both sides of that break; an assembler uses overlaps like this to put the pieces back in order."
 #| fig-alt: "Three rows labeled copy 1 to copy 3, each a black horizontal line split into three pieces at different positions. A dotted vertical line marks the first break in copy 1, and the red middle piece of copy 2 extends across it."
 #| fig-width: 5
@@ -41,10 +38,16 @@ cf.torn_copies(ax, cuts=[(4.0, 7.5), (2.2, 5.6), (3.0, 8.4)], bridge=(1, 1))
 plt.show()
 ```
 
-To see what such data look like, we simulate them from a genome we already know. The bacteriophage phiX174, a virus that infects bacteria, has a circular genome of 5,386 bases; it was the first DNA genome ever sequenced, in 1977 [@compeau2015], and its sequence is in the course [data folder](../data/phix174-NC_001422.1.fasta). The chunk below draws 162 synthetic reads of length 100 from it, with independent, uniformly random starts and no sequencing errors. To run it, download the repository and work from the lesson folder.
+To see what such data look like, we simulate them from a genome we already know. The bacteriophage phiX174, a virus that infects bacteria, has a circular genome of 5,386 bases. It was the first DNA genome ever sequenced, in 1977 [@compeau2015], and its sequence is in the course [data folder](../data/phix174-NC_001422.1.fasta). Start with depth zero at each position. To draw each of 162 synthetic reads, choose a start uniformly from the 5,386 positions, independently of previous starts. Copy 100 bases from that position, wrapping around the circle when needed, and add one to the depth at every position copied. To run the Python listing, download the repository and work from the lesson folder.
 
 ```{.python .execute}
 #| label: code-reads-simulate-phix
+#| code-fold: true
+#| code-summary: "Simulate short reads from phiX174"
+from pathlib import Path
+
+import numpy as np
+
 fasta_path = Path("../../data/phix174-NC_001422.1.fasta")
 lines = fasta_path.read_text().splitlines()
 phix = "".join(line for line in lines if not line.startswith(">"))
@@ -59,15 +62,15 @@ sim_reads = [circular[start:start + L] for start in starts]
 depth = np.zeros(n, dtype=int)       # depth[i] = number of reads covering position i
 for start in starts:
     depth[(start + np.arange(L)) % n] += 1
-sim_reads[0]
+print("One simulated read (100 bases)")
+print(sim_reads[0])
 ```
 
-That output is one complete record: a hundred letters and no coordinate. An assembler receives 162 such strings in no particular order. @fig-reads-phix-coverage uses the hidden starts to show what the strings leave out: where each read came from and how many reads cover each base.
+The example record contains a hundred letters and no coordinate. An assembler receives 162 such strings in no particular order. @fig-reads-phix-coverage uses the hidden starts to show what the strings leave out: where each read came from and how many reads cover each base.
 
 ```{.python .execute}
 #| label: fig-reads-phix-coverage
-#| code-fold: true
-#| code-summary: "Draw the synthetic reads at their hidden positions"
+#| echo: false
 #| fig-cap: "Synthetic, error-free reads from the phiX174 genome. Top: the 162 reads at their true positions, which the assembler never sees. Bottom: the number of reads covering each base, with the average C ≈ 3 dashed. Even under uniform sampling the depth fluctuates, and no read covers the red stretches, so no method using only these reads can recover those bases."
 #| fig-alt: "Upper panel: short grey horizontal segments stacked in ten rows across positions 0 to 5,386. Lower panel: a blue step curve of read depth between 0 and 9 with a dashed horizontal line at 3. Several narrow red bands, aligned across both panels, mark positions where depth is zero."
 #| fig-width: 6
@@ -94,8 +97,7 @@ To trace the reasoning by hand we need a much smaller genome. The reads `TACG` a
 
 ```{.python .execute}
 #| label: fig-reads-records-to-overlaps
-#| code-fold: true
-#| code-summary: "Compare unordered read records with proposed overlapping placements"
+#| echo: false
 #| fig-cap: "The same four read records listed independently (left) and placed beneath candidate sequence TACGACG (right). Their overlaps supply the proposed order, and several reads observe the same genomic bases."
 #| fig-alt: "Left panel lists r1 CGAC, r2 TACG, r3 GACG, and r4 ACGA without genomic offsets. Right panel staggers those same reads beneath TACGACG at starts two, zero, three, and one respectively."
 #| fig-width: 6
@@ -129,6 +131,9 @@ The approximation uses $\ln(1-L/n)\approx-L/n$, which is accurate when reads are
 
 ```{.python .execute}
 #| label: code-reads-coverage-check
+#| code-fold: true
+#| code-summary: "Compare observed and expected coverage gaps"
+#| output: false
 C = m * L / n
 fraction_uncovered = np.mean(depth == 0)
 round(C, 2), round(float(fraction_uncovered), 3), round(float(np.exp(-C)), 3)
@@ -193,17 +198,23 @@ The total of 8 is a useful check on a counting program: a different total means 
 ::: {.algorithm}
 **Algorithm: count words in reads.**
 
-**Input:** reads $r_1,\ldots,r_m$ and a word length $k$.
+**Input:** reads $r_1,\ldots,r_m$ and a word length $k\geq1$.
 
 **Output:** the number of observations of each $k$-mer in the reads.
 
-1. Start an empty count dictionary.
-2. Within each read, visit each starting position that leaves at least $k$ symbols.
-3. Add one to the count of that length-$k$ word. Do not join separate reads.
+1. Create a count table $c$ with all counts zero.
+2. `For` $j=1,\ldots,m$, write the current read as $r_j=u_1\ldots u_\ell$: `// words stay within reads`{.algorithm-comment}
+   a. `For` $i=1,\ldots,\ell-k+1$ (no starts if $\ell<k$): `// visit valid word starts`{.algorithm-comment}
+      i. $w\leftarrow u_i\ldots u_{i+k-1}$. `// extract one k-mer`{.algorithm-comment}
+      ii. $c(w)\leftarrow c(w)+1$. `// count this occurrence`{.algorithm-comment}
+3. `Return` $c$. `// counts from all reads`{.algorithm-comment}
 :::
 
 ```{.python .execute}
 #| label: code-reads-kmer-counts
+#| code-fold: true
+#| code-summary: "Count k-mers within reads"
+#| output: false
 def kmer_counts(strings: list[str], k: int) -> dict[str, int]:
     """Count every length-k substring in a collection."""
     if k < 1:
@@ -239,8 +250,7 @@ The de Bruijn construction on the right moves each word onto an edge, running fr
 
 ```{.python .execute}
 #| label: fig-reads-de-bruijn-graph
-#| code-fold: true
-#| code-summary: "Draw the overlap graph and the de Bruijn graph for the same words"
+#| echo: false
 #| fig-cap: "The five 3-mer occurrences of `TACGACG` drawn two ways. Left: the overlap graph, one node per occurrence, with the Hamiltonian path that spells `TACGACG` in red. Right: the de Bruijn graph, one edge per occurrence from its 2-mer prefix to its 2-mer suffix, with two parallel edges for ACG. Moving words from nodes to edges turns “visit every word once” into “use every edge once.”"
 #| fig-alt: "Left: five nodes TAC, ACG1, ACG2, CGA, GAC with seven arrows; a red path runs TAC, ACG1, CGA, GAC, ACG2. Right: four nodes TA, AC, CG, GA with edges labeled TAC, ACG times 2 (two parallel arcs from AC to CG), CGA, and GAC."
 #| fig-width: 6
@@ -277,17 +287,23 @@ It is a directed multigraph, so parallel edges remain separate.
 ::: {.algorithm}
 **Algorithm: construct the de Bruijn edges.**
 
-**Input:** a multiset $K$ of $k$-mers.
+**Input:** a multiset $K$ of words of common length $k\geq2$.
 
 **Output:** the edge list of $D(K)$.
 
-1. For each $k$-mer occurrence, remove its last symbol to obtain the source node.
-2. Remove its first symbol to obtain the target node.
-3. Append that directed edge to a list, retaining repeated occurrences.
+1. Create an empty edge list $E$.
+2. `For` each occurrence of $w=w_1\ldots w_k$ in $K$: `// one edge per copy`{.algorithm-comment}
+   a. Source $u\leftarrow w_1\ldots w_{k-1}$. `// drop the last letter`{.algorithm-comment}
+   b. Target $v\leftarrow w_2\ldots w_k$. `// drop the first letter`{.algorithm-comment}
+   c. Append the edge $u\to v$ to $E$. `// link prefix to suffix`{.algorithm-comment}
+3. `Return` $E$, including one edge for every occurrence of a repeated word.
 :::
 
 ```{.python .execute}
 #| label: code-reads-de-bruijn
+#| code-fold: true
+#| code-summary: "Build the de Bruijn edge list"
+#| output: false
 def de_bruijn_edges(kmers: list[str]) -> list[tuple[str, str]]:
     """Return one prefix-to-suffix edge per k-mer occurrence."""
     if not kmers:
@@ -371,11 +387,15 @@ To compare the random-genome calculation with a real sequence, count the distinc
 
 ```{.python .execute}
 #| label: code-reads-reference-kmers
+#| code-fold: true
+#| code-summary: "Count repeated words in phiX174"
 repeated = {}
 for k in [3, 6, 9, 12, 13]:
     k_counts = kmer_counts([phix], k)
     repeated[k] = sum(1 for count in k_counts.values() if count > 1)
-repeated
+print("k   Distinct repeated words")
+for k, count in repeated.items():
+    print(f"{k:2}  {count}")
 ```
 
 All 64 possible 3-mers occur more than once, but the number of repeated words falls quickly once $k$ passes $\log_4 5386\approx6.2$, and no 13-mer occurs twice. The count treats the circular genome's FASTA sequence as linear, so it omits words that cross the end/start boundary. Larger genomes also contain biological repeats far longer than any practical $k$ [@compeau2015].

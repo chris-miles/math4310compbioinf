@@ -12,12 +12,10 @@ How can a flexible model learn, from examples, patterns in cells and sequences t
 
 ```{.python .execute}
 #| label: setup
-#| code-fold: true
-#| code-summary: "Setup: imports and figure style"
+#| echo: false
 import sys
 
 import matplotlib.pyplot as plt
-import numpy as np
 
 sys.path.insert(0, "../style")
 import coursefigs as cf
@@ -27,16 +25,23 @@ cf.use_style()
 
 ## Sorted cells and a rule to learn
 
-T cells mature in the thymus, and flow cytometry can follow them there. Fluorescent stains for two surface proteins, CD4 and CD8, give one intensity per marker for each cell, as for the blood cells of Lesson 19. The most immature thymus cells carry neither marker, cells of intermediate maturity carry both, and the most mature carry exactly one [@tan2011]. @fig-network-thymus-cells shows such a sample with simulated values, one record per cell. Suppose a further stain, applied to these 400 cells only, has told us which are mature. We want a rule that reads the two intensities of a new cell and reports whether it is mature.
+T cells mature in the thymus, and flow cytometry can follow them there. Fluorescent stains for two surface proteins, CD4 and CD8, give one intensity per marker for each cell, as for the blood cells of Lesson 19. The most immature thymus cells carry neither marker, cells of intermediate maturity carry both, and the most mature carry exactly one [@tan2011]. @fig-network-thymus-cells shows such a sample with simulated values, one record per cell. Suppose a further stain, applied to these 400 cells only, has told us which are mature. We want a rule that reads the two intensities of a new cell and reports whether it is mature. Here is one simulated record from each of the four groups.
+
+| CD4 intensity | CD8 intensity | Mature (1 = yes) |
+|---:|---:|---:|
+| 1.41 | 0.85 | 0 |
+| 3.74 | 3.73 | 0 |
+| 4.31 | 0.92 | 1 |
+| 0.42 | 3.94 | 1 |
 
 ```{.python .execute}
-#| label: fig-network-thymus-cells
+#| label: code-network-thymus-cells
 #| code-fold: true
-#| code-summary: "Simulate thymus cells and draw them"
-#| fig-width: 4.6
-#| fig-height: 4
-#| fig-cap: "Simulated CD4 and CD8 intensities for 400 thymus cells. The simulation labels a cell mature when it carries exactly one marker, and draws 100 cells of each kind, although in a mouse thymus most cells carry both [@tan2011]. No straight line separates the mature cells from the rest."
-#| fig-alt: "A scatter plot of CD8 against CD4 intensity with four round clouds at the corners of a square. The lower-left cloud, labeled neither, and the upper-right cloud, labeled both, share one color and marker. The lower-right cloud, labeled CD4 only, and the upper-left cloud, labeled CD8 only, share another."
+#| code-summary: "Simulate CD4 and CD8 readings with maturity labels"
+#| output: false
+import numpy as np
+
+
 def thymus_cells(n_each: int, spread: float,
                  seed: int) -> tuple[np.ndarray, np.ndarray]:
     """Simulated (CD4, CD8) intensities; label 1 marks cells with exactly one marker."""
@@ -53,7 +58,15 @@ cells, mature = thymus_cells(100, 0.45, seed=24)
 print("CD4, CD8, mature:")
 for i in [0, 100, 200, 300]:
     print(f"{cells[i, 0]:5.2f} {cells[i, 1]:5.2f}   {int(mature[i])}")
+```
 
+```{.python .execute}
+#| label: fig-network-thymus-cells
+#| echo: false
+#| fig-width: 4.6
+#| fig-height: 4
+#| fig-cap: "Simulated CD4 and CD8 intensities for 400 thymus cells. The simulation labels a cell mature when it carries exactly one marker, and draws 100 cells of each kind, although in a mouse thymus most cells carry both [@tan2011]. No straight line separates the mature cells from the rest."
+#| fig-alt: "A scatter plot of CD8 against CD4 intensity with four round clouds at the corners of a square. The lower-left cloud, labeled neither, and the upper-right cloud, labeled both, share one color and marker. The lower-right cloud, labeled CD4 only, and the upper-left cloud, labeled CD8 only, share another."
 fig, ax = plt.subplots()
 cf.class_scatter(ax, cells, mature, names=["immature", "mature"])
 for (x, y), text in [((0.8, -0.75), "neither"), ((4.0, 5.3), "both"),
@@ -92,15 +105,17 @@ Choose every change against its own slope, $\Delta\theta_j=-\eta\,\partial\mathc
 ::: {.algorithm}
 **Algorithm: gradient descent.**
 
-**Input:** a loss $\mathcal L(\theta)$, starting parameters $\theta_0$, a step size $\eta>0$, and a number of steps.
+**Input:** a function that evaluates the gradient of $\mathcal L$, starting parameters $\theta_{\mathrm{init}}$, a step size $\eta>0$, a number of steps $N$, and optionally a function of $\theta$ to record, such as the loss.
 
-**Output:** the final parameters and the loss recorded at each step.
+**Output:** the parameters $\theta$ after $N$ steps and the values recorded before each update if recording was enabled.
 
-1. Start from the parameters $\theta_0$.
-2. Repeat for the chosen number of steps, recording the loss along the way:
-   $$
-   \theta_{k+1}=\theta_k-\eta\,\nabla\mathcal L(\theta_k).
-   $$
+1. $\theta\leftarrow\theta_{\mathrm{init}}$. `// set starting parameters`{.algorithm-comment}
+2. Initialize the list of recorded values $H\leftarrow[]$. `// start the history`{.algorithm-comment}
+3. `For` step $k=0,\ldots,N-1$:
+   a. `If` a recording function is supplied, evaluate it at $\theta$ and append its value to $H$. `// save value now`{.algorithm-comment}
+   b. $g\leftarrow\nabla\mathcal L(\theta)$. `// slope for each parameter`{.algorithm-comment}
+   c. $\theta\leftarrow\theta-\eta g$. `// step against the gradient`{.algorithm-comment}
+4. `Return` the updated parameters $\theta$ and the list $H$. `// report fit and history`{.algorithm-comment}
 :::
 
 ```{.python .execute}
@@ -178,6 +193,9 @@ With $\eta=1$ the step gives $w=0.375$ and $b=0$. The outputs become $0.500$, $0
 
 ```{.python .execute}
 #| label: code-network-logistic
+#| code-fold: true
+#| code-summary: "Fit logistic regression to four CpG windows"
+#| output: false
 def sigmoid(u: np.ndarray) -> np.ndarray:
     """Logistic function 1 / (1 + exp(-u))."""
     return 1 / (1 + np.exp(-u))
@@ -220,16 +238,12 @@ for n_steps in [1, 500]:
 four_fit = theta
 ```
 
-The first line matches the hand calculation. After 500 steps the fit settles at $w=0.842$ and $b=-1.414$, so each additional CG pair multiplies the odds of an island by $e^{0.842}\approx2.3$ (@fig-network-descent, panel A).
+After 500 steps the fit settles at $w=0.842$ and $b=-1.414$ with loss $0.552$, so each additional CG pair multiplies the odds of an island by $e^{0.842}\approx2.3$ (@fig-network-descent, panel A).
 
 ```{.python .execute}
-#| label: fig-network-descent
+#| label: code-network-descent-paths
 #| code-fold: true
-#| code-summary: "Draw the loss surface, the descent path, and three step sizes"
-#| fig-width: 6
-#| fig-height: 3.1
-#| fig-cap: "Gradient descent on the four windows of the worked example. (A) Contours of the loss, with the path from w = b = 0 (square) to the minimum (red) at step size 1. (B) Loss against step for three step sizes. At 0.1 progress is slow, at 1 the fit converges, and at 3 the loss oscillates across the 40 steps shown."
-#| fig-alt: "Left: nested oval contours tilted downward to the right, with a dotted path curving from a square at the origin to a red point near w = 0.84, b = -1.41. Right: three curves of loss against step from 0 to 40; one declines slowly from 0.69 to 0.60, one drops smoothly to 0.55, and one jumps to 1.2 and then alternates between about 0.60 and 0.68."
+#| code-summary: "Compare gradient descent at three step sizes"
 def four_surface(w: np.ndarray, b: np.ndarray) -> np.ndarray:
     """Log loss of the four windows on a grid of (w, b) values."""
     total = np.zeros_like(w, dtype=float)
@@ -250,16 +264,30 @@ def descent_path(eta: float, n_steps: int) -> np.ndarray:
     return np.array(visited)
 
 
+
+trajectory = descent_path(1.0, 80)
+loss_by_step_size = {}
+for eta in (0.1, 1.0, 3.0):
+    visited = descent_path(eta, 41)
+    loss_by_step_size[eta] = four_surface(visited[:, 0], visited[:, 1])
+```
+
+```{.python .execute}
+#| label: fig-network-descent
+#| echo: false
+#| fig-width: 6
+#| fig-height: 3.1
+#| fig-cap: "Gradient descent on the four windows of the worked example. (A) Contours of the loss, with the path from w = b = 0 (square) to the minimum (red) at step size 1. (B) Loss against step for three step sizes. At 0.1 progress is slow, at 1 the fit converges, and at 3 the loss oscillates across the 40 steps shown."
+#| fig-alt: "Left: nested oval contours tilted downward to the right, with a dotted path curving from a square at the origin to a red point near w = 0.84, b = -1.41. Right: three curves of loss against step from 0 to 40; one declines slowly from 0.69 to 0.60, one drops smoothly to 0.55, and one jumps to 1.2 and then alternates between about 0.60 and 0.68."
 fig, axes = plt.subplots(1, 2)
 cf.loss_landscape(
     axes[0], four_surface, (-0.4, 1.6), (-2.6, 0.8),
-    paths=[descent_path(1.0, 80)], path_colors=[cf.SERIES[1]],
+    paths=[trajectory], path_colors=[cf.SERIES[1]],
     minimum=(four_fit["w"][0], four_fit["b"]),
     labels=("Weight $w$", "Constant $b$"),
 )
 for (eta, style), color in zip([(0.1, "o-"), (1.0, "s-"), (3.0, "^-")], cf.SERIES):
-    visited = descent_path(eta, 41)
-    axes[1].plot(four_surface(visited[:, 0], visited[:, 1]), style, color=color,
+    axes[1].plot(loss_by_step_size[eta], style, color=color,
                  linewidth=1.0, markevery=2, label=f"$\\eta={eta:g}$")
 axes[1].set(xlabel="Step", ylabel="Loss")
 axes[1].legend()
@@ -276,7 +304,7 @@ With millions of examples, computing every error at every step is costly. *Stoch
 $$
 \frac{\partial\mathcal L}{\partial w_j}\approx\frac1{|B|}\sum_{i\in B}\bigl(f_\theta(x_i)-c_i\bigr)\,x_{ij}.
 $$
-For a batch drawn uniformly at random, this estimate equals the full gradient on average, although a single step can raise the full loss. The large models at the end of this lesson are fitted this way.
+At each step, draw a fresh batch of example indices, average their gradient contributions at the current parameters, and use that estimate in the update. A uniformly drawn batch gives the full gradient on average, although a single step can raise the full loss. The large models at the end of this lesson are fitted this way.
 
 ### Sixteen weights and Lesson 9's table
 
@@ -288,6 +316,7 @@ Every window has 19 pairs, so adding a number to all 16 weights and subtracting 
 #| label: code-network-windows
 #| code-fold: true
 #| code-summary: "Simulate windows from Lesson 9's chains and fit 16 weights"
+#| output: false
 island_chain = np.array([[0.2, 0.3, 0.3, 0.2], [0.1, 0.3, 0.5, 0.1],
                          [0.2, 0.3, 0.3, 0.2], [0.2, 0.3, 0.3, 0.2]])
 background_chain = np.array([[0.3, 0.2, 0.2, 0.3], [0.3, 0.3, 0.1, 0.3],
@@ -348,8 +377,7 @@ print(f"largest difference between the two tables: "
 
 ```{.python .execute}
 #| label: fig-network-weight-table
-#| code-fold: true
-#| code-summary: "Draw the fitted weights beside Lesson 9's table"
+#| echo: false
 #| fig-width: 6
 #| fig-height: 2.9
 #| fig-cap: "Weights fitted to 2,000 simulated windows (A) and the pair scores derived from the two chains in Lesson 9 (B), each measured from its CC entry, in nats; rows give the first base of a pair and columns the second. The fit saw only labeled windows and recovers the derived contrasts up to sampling error."
@@ -384,6 +412,7 @@ On the thymus cells of @fig-network-thymus-cells, logistic regression fails. Gra
 #| label: code-network-line
 #| code-fold: true
 #| code-summary: "Fit logistic regression to the thymus cells"
+#| output: false
 cell_mean, cell_sd = cells.mean(axis=0), cells.std(axis=0)
 scaled = (cells - cell_mean) / cell_sd  # center and scale each marker
 
@@ -464,19 +493,30 @@ In both layers the derivative for a weight is the input it multiplies times the 
 ::: {.algorithm}
 **Algorithm: backpropagation for one hidden layer.**
 
-**Input:** examples $(x_i,c_i)$ and the weights and constants $W^{(1)}$, $b^{(1)}$, $w^{(2)}$, $b^{(2)}$.
+**Input:** feature rows $x_i\in\mathbb R^p$ and labels $c_i\in\{0,1\}$ for cells $i=1,\ldots,n$. The network has $m$ hidden units and current weights and constants $W^{(1)},b^{(1)},w^{(2)},b^{(2)}$.
 
-**Output:** the partial derivatives of the loss with respect to all of them.
+**Output:** the gradient of the mean log loss with respect to these weights and constants.
 
-1. Forward sweep: for every cell compute $u_i$, $h_i$, and the output $f_\theta(x_i)$.
-2. Backward sweep: compute the output error $\delta^{(2)}_i=f_\theta(x_i)-c_i$, then the hidden errors $\delta^{(1)}_i=\bigl(\delta^{(2)}_i\,w^{(2)\top}\bigr)\odot\phi'(u_i)$, where $\odot$ multiplies entry by entry.
-3. Average over cells: $h_i^\top\delta^{(2)}_i$ for $w^{(2)}$, $\delta^{(2)}_i$ for $b^{(2)}$, $x_i^\top\delta^{(1)}_i$ for $W^{(1)}$, and $\delta^{(1)}_i$ for $b^{(1)}$.
+1. Initialize sums $G_1,g_1,G_2,g_2$ to zero with the shapes of $W^{(1)},b^{(1)},w^{(2)},b^{(2)}$, respectively.
+2. `For` each cell $i=1,\ldots,n$:
+   a. $u_i\leftarrow x_i W^{(1)}+b^{(1)}$. `// compute hidden inputs`{.algorithm-comment}
+   b. $h_i\leftarrow\phi(u_i)$, applying the ReLU $\phi(t)=\max(0,t)$ to each entry. `// zero negative inputs`{.algorithm-comment}
+   c. $f_i\leftarrow\sigma(h_iw^{(2)}+b^{(2)})$, where $\sigma$ is the sigmoid. `// probability of class 1`{.algorithm-comment}
+   d. $\delta_i^{(2)}\leftarrow f_i-c_i$. `// output error = f − c`{.algorithm-comment}
+   e. `For` each hidden unit $k=1,\ldots,m$:
+      i. `If` $u_{ik}>0$, set $\delta_{ik}^{(1)}\leftarrow\delta_i^{(2)}w_k^{(2)}$. `// send output error back`{.algorithm-comment}
+      ii. `Else`, set $\delta_{ik}^{(1)}\leftarrow0$. This uses a ReLU slope of zero at $u_{ik}=0$. `// block the error`{.algorithm-comment}
+   f. $G_2\leftarrow G_2+h_i^\top\delta_i^{(2)}$ and $g_2\leftarrow g_2+\delta_i^{(2)}$. `// sum output-layer gradients`{.algorithm-comment}
+   g. $G_1\leftarrow G_1+x_i^\top\delta_i^{(1)}$ and $g_1\leftarrow g_1+\delta_i^{(1)}$. Here $\delta_i^{(1)}$ is the row of hidden errors $\delta_{ik}^{(1)}$. The product $x_i^\top\delta_i^{(1)}$ is a $p\times m$ matrix with entries $x_{ij}\delta_{ik}^{(1)}$, matching $W^{(1)}$.
+3. `Return` $(G_1/n,g_1/n,G_2/n,g_2/n)$, the averages over the $n$ cells.
 :::
 
 The output error is computed once and reused by every first-layer weight, so one forward and one backward sweep give all the derivatives at roughly the cost of evaluating the loss twice. Nudging each weight in turn would take one more evaluation for each of the 33 parameters of the network fitted below. With more hidden layers the backward step repeats once per layer (see the collapsed block), and libraries such as PyTorch generate the calculation automatically.
 
 ```{.python .execute}
 #| label: code-network-train
+#| code-fold: true
+#| code-summary: "Backpropagation for one hidden layer"
 def relu(u: np.ndarray) -> np.ndarray:
     """phi(u) = max(0, u), entry by entry."""
     return np.maximum(u, 0)
@@ -501,6 +541,7 @@ def network_gradient(theta: dict, X: np.ndarray, c: np.ndarray) -> dict:
 #| label: code-network-fit
 #| code-fold: true
 #| code-summary: "Check the hand network, fit eight hidden units, and test one derivative"
+#| output: false
 def random_network(n_hidden: int, seed: int) -> dict:
     """Starting weights drawn from a standard normal; constants start at zero."""
     rng = np.random.default_rng(seed)
@@ -541,12 +582,19 @@ check["W1"][0, 1] -= 2e-6
 loss_down = cell_loss(check)
 print(f"backpropagation {backpropagated:.8f}, "
       f"difference quotient {(loss_up - loss_down) / 2e-6:.8f}")
+
+# One cell with both markers, labeled immature: forward values, then errors.
+x_one, c_one = np.array([[1.0, 1.0]]), 0.0
+h_one, f_one = network_output(hand, x_one)
+delta2_one = f_one[0] - c_one
+delta1_one = delta2_one * hand["w2"] * (h_one[0] > 0)
+
+hidden, _ = network_output(hand, on_off)
 ```
 
 ```{.python .execute}
 #| label: fig-network-hidden
-#| code-fold: true
-#| code-summary: "Draw the hand network with one cell's values, the hidden coordinates, and the fitted rule"
+#| echo: false
 #| fig-width: 6
 #| fig-height: 5.2
 #| fig-cap: "A hidden layer at work on the thymus cells. (A) The hand network of @exm-network-by-hand for a cell with both markers labeled immature: weights on the arrows, forward values above the units, errors below. (B) The simulated cells in that network's hidden coordinates, with the line 4h1 - 8h2 = 2 (red). (C) The region called mature (shaded) by a fitted network with eight hidden units. The hidden layer brings the two single-marker groups together, where a straight boundary separates them from the rest."
@@ -557,11 +605,6 @@ panel_a = fig.add_subplot(grid[0, :])
 panel_b = fig.add_subplot(grid[1, 0])
 panel_c = fig.add_subplot(grid[1, 1])
 
-# One cell with both markers, labeled immature: forward values, then errors.
-x_one, c_one = np.array([[1.0, 1.0]]), 0.0
-h_one, f_one = network_output(hand, x_one)
-delta2_one = f_one[0] - c_one
-delta1_one = delta2_one * hand["w2"] * (h_one[0] > 0)
 cf.network_diagram(
     panel_a, [["CD4", "CD8"], ["$h_1$", "$h_2$"], ["$f_\\theta$"]],
     weights=[hand["W1"], hand["w2"][:, None]],
@@ -572,9 +615,6 @@ cf.network_diagram(
             f"$\\delta^{{(1)}}_2={delta1_one[1]:.2f}$"],
            [f"$\\delta^{{(2)}}={delta2_one:.2f}$"]],
 )
-
-hidden, _ = network_output(hand, on_off)
-
 
 def hand_score(h: np.ndarray) -> np.ndarray:
     return sigmoid(h @ hand["w2"] + hand["b2"])
@@ -596,7 +636,7 @@ for ax, letter in zip([panel_a, panel_b, panel_c], "ABC"):
 plt.show()
 ```
 
-With each intensity rescaled so that an absent marker is near 0 and a present one near 1, the hand network sorts 395 of the 400 simulated cells correctly (panel B). Gradient descent from random starting weights, with eight hidden units, finds a network that sorts all 400 (panel C).
+With each intensity rescaled so that an absent marker is near 0 and a present one near 1, the hand network sorts 395 of the 400 simulated cells correctly (panel B). Gradient descent from random starting weights, with eight hidden units, finds a network that sorts all 400 with loss $0.0006$ (panel C). As a check on backpropagation, shifting one weight slightly in both directions gives a central difference quotient of $0.06822012$, the same value as the corresponding derivative to eight decimal places.
 
 :::: {.callout-note collapse="true" title="Going deeper: backpropagation through more layers"}
 With a second hidden layer between the first and the output, a unit of the first layer reaches the loss through every unit of the second. The chain rule then adds one product of slopes per route. If the second layer has errors $\delta^{(2)}_1,\ldots,\delta^{(2)}_m$ and the weight from first-layer unit $k$ to second-layer unit $l$ is $W^{(2)}_{kl}$, the error at unit $k$ is
@@ -611,13 +651,10 @@ The sum is the row of errors multiplied by the transpose of the weight matrix, w
 A network with enough units can fit almost any labels, which is why the problem statement keeps examples aside. Suppose only 40 cells had been sorted, on an instrument so noisy that the clouds overlap, and we fit the same eight-unit network while following its loss on 2,000 further cells.
 
 ```{.python .execute}
-#| label: fig-network-held-out
+#| label: code-network-held-out
 #| code-fold: true
-#| code-summary: "Fit 40 cells and follow the loss on 2,000 held-out cells"
-#| fig-width: 5
-#| fig-height: 3.2
-#| fig-cap: "Loss of an eight-unit network on its 40 training cells and on 2,000 cells held out of the fit, against the number of gradient steps (logarithmic axis). The training loss keeps falling while the held-out loss reaches its minimum (red) and then rises."
-#| fig-alt: "Two curves against step on a logarithmic axis from 1 to 5,000. Both start near 0.6. The training curve falls steadily toward zero. The held-out curve falls to about 0.33 near step 100, marked by a red point, then climbs to about 0.8."
+#| code-summary: "Fit the network and track training and held-out loss"
+#| output: false
 few_cells, few_labels = thymus_cells(10, 1.0, seed=1)
 held_cells, held_labels = thymus_cells(500, 1.0, seed=2)
 few_mean, few_sd = few_cells.mean(axis=0), few_cells.std(axis=0)
@@ -643,6 +680,15 @@ print(f"training loss: {curves[0, 0]:.3f} at the start, "
       f"{curves[-1, 0]:.4f} at the end")
 print(f"held-out loss: lowest {curves[best, 1]:.3f} at step {best}, "
       f"{curves[-1, 1]:.3f} at the end")
+```
+
+```{.python .execute}
+#| label: fig-network-held-out
+#| echo: false
+#| fig-width: 5
+#| fig-height: 3.2
+#| fig-cap: "Loss of an eight-unit network on its 40 training cells and on 2,000 cells held out of the fit, against the number of gradient steps (logarithmic axis). The training loss keeps falling while the held-out loss reaches its minimum (red) and then rises."
+#| fig-alt: "Two curves against step on a logarithmic axis from 1 to 5,000. Both start near 0.6. The training curve falls steadily toward zero. The held-out curve falls to about 0.33 near step 100, marked by a red point, then climbs to about 0.8."
 steps = np.arange(1, len(curves))  # curves[k] is the loss after k steps
 fig, ax = plt.subplots()
 ax.semilogx(steps, curves[1:, 0], label="40 training cells")
@@ -653,7 +699,7 @@ ax.legend()
 plt.show()
 ```
 
-The training loss falls toward zero as the network memorizes its 40 labels, including those of cells that landed in the wrong cloud by chance [@holmeshuber2019, sec. 12.4]. The loss on the held-out cells stops improving after 114 steps and then more than doubles (@fig-network-held-out). It ends at 0.780, worse than the 0.693 of always answering $1/2$, because log loss charges heavily for a confident wrong answer.
+The training loss falls from $0.779$ to $0.0016$ as the network memorizes its 40 labels, including those of cells that landed in the wrong cloud by chance [@holmeshuber2019, sec. 12.4]. The loss on the held-out cells reaches $0.326$ at step 114, then more than doubles (@fig-network-held-out). It ends at $0.780$, worse than the 0.693 of always answering $1/2$, because log loss charges heavily for a confident wrong answer.
 
 Cells used to choose when to stop form a *validation set*, and their lowest loss is no longer the loss on examples that played no part in the fit. A report of how well the rule works needs a third group, a *test set*, untouched until every choice has been made.
 
@@ -670,13 +716,10 @@ Suppose two genes are measured in 200 cells of a maturing tissue. Gene 1 rises a
 Lesson 15's answer is the score on the first principal component. Here PC1 lies almost exactly along gene 1, so its score replaces each cell by a point on a straight line (panel B), which loses gene 2 and leaves 23.0% of the squared spread unexplained.
 
 ```{.python .execute}
-#| label: fig-network-curve-cells
+#| label: code-network-curve-cells
 #| code-fold: true
-#| code-summary: "Simulate cells along a curved process and reconstruct them from PC1"
-#| fig-width: 6
-#| fig-height: 3
-#| fig-cap: "Simulated cells along a curved process, both genes centered and put on one scale. (A) The cells colored by hidden progress, which only the simulation knows. (B) Each cell (black) joined to its reconstruction from one principal component (red). Every reconstruction lies on a straight line, so gene 2 is lost."
-#| fig-alt: "Two panels showing the same horseshoe-shaped arc of points opening downward. Left: the points are colored along the arc from dark at the lower left to light at the lower right. Right: black points, each joined by a grey segment to a red point on a nearly horizontal line through the middle."
+#| code-summary: "Simulate a curved expression profile and compute its first PC"
+#| output: false
 def curved_cells(n: int, seed: int) -> tuple[np.ndarray, np.ndarray]:
     """Two-gene cells along an arc, and their hidden progress tau in [0, 1]."""
     rng = np.random.default_rng(seed)
@@ -704,7 +747,15 @@ Z_curve = center_and_scale(curve_cells)
 pc1_direction, pc1_scores, pc1_left = pc1_fit(Z_curve)
 print(f"PC1 direction {np.round(pc1_direction, 2)}, "
       f"squared spread left: {pc1_left:.1%}")
+```
 
+```{.python .execute}
+#| label: fig-network-curve-cells
+#| echo: false
+#| fig-width: 6
+#| fig-height: 3
+#| fig-cap: "Simulated cells along a curved process, both genes centered and put on one scale. (A) The cells colored by hidden progress, which only the simulation knows. (B) Each cell (black) joined to its reconstruction from one principal component (red). Every reconstruction lies on a straight line, so gene 2 is lost."
+#| fig-alt: "Two panels showing the same horseshoe-shaped arc of points opening downward. Left: the points are colored along the arc from dark at the lower left to light at the lower right. Right: black points, each joined by a grey segment to a red point on a nearly horizontal line through the middle."
 fig, axes = plt.subplots(1, 2, sharey=True)
 points = axes[0].scatter(Z_curve[:, 0], Z_curve[:, 1], c=tau, s=8)
 axes[0].set(xlabel="Scaled gene 1", ylabel="Scaled gene 2")
@@ -755,10 +806,12 @@ The best linear reconstruction therefore has the same squared error as PCA. On L
 
 To follow a curve, the encoder and the decoder each get a hidden layer, so that two inputs feed eight hidden units, one code, eight more hidden units, and two outputs. The hidden layers use $\phi=\tanh$, a smooth S-shaped function with values between $-1$ and $1$, which gives a smooth reconstructed curve where $\max(0,u)$ would give corners. The code and the output have no nonlinearity.
 
-The target is now the cell's own row. Squared reconstruction error gives the output slope $2(\hat z_i-z_i)$ for one cell, and backpropagation carries it through the decoder and then the encoder, one backward step per layer.
+For each cell $i$, the forward pass applies the encoder to $z_i$ to get $t_i$, then applies the decoder to $t_i$ to get $\hat z_i$. Start the backward pass with the squared-error slope $2(\hat z_i-z_i)$. Work backward through the decoder and the encoder, multiplying at each layer by the transpose of its weight matrix and then by the activation slopes of the preceding layer. Those slopes are $1-h^2$ at a hidden unit with value $h=\tanh(u)$ and $1$ at the code. Average the weight and constant derivatives over cells and use them for the next gradient-descent update.
 
 ```{.python .execute}
 #| label: code-network-autoencoder
+#| code-fold: true
+#| code-summary: "Encode and reconstruct a cell"
 def encode(theta: dict, Z: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Hidden values and one-number codes for every row of Z."""
     h1 = np.tanh(Z @ theta["W1"] + theta["b1"])
@@ -775,6 +828,7 @@ def decode(theta: dict, codes: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 #| label: code-network-autoencoder-fit
 #| code-fold: true
 #| code-summary: "Backpropagation for the autoencoder, the linear check, and two fits"
+#| output: false
 def autoencoder_gradient(theta: dict, Z: np.ndarray) -> dict:
     """Backpropagation through decoder and encoder for the mean squared error."""
     h1, codes = encode(theta, Z)
@@ -855,8 +909,7 @@ print(f"PC1 score: rank correlation with tau "
 
 ```{.python .execute}
 #| label: fig-network-autoencoder
-#| code-fold: true
-#| code-summary: "Draw the autoencoder's reconstruction and its codes"
+#| echo: false
 #| fig-width: 6
 #| fig-height: 3
 #| fig-cap: "The autoencoder on the cells of @fig-network-curve-cells. (A) Each cell (black) joined to its reconstruction from a one-number code (red); the reconstructions follow the curve. (B) The codes of two fits from different random starts against hidden progress. Both order the cells, in opposite directions and with uneven spacing."
@@ -892,6 +945,7 @@ A small reconstruction error does not certify the order either. A maturing thymu
 #| label: code-network-sharp-turn
 #| code-fold: true
 #| code-summary: "Fit cells along the thymus path, which has a sharp turn"
+#| output: false
 def turning_cells(n: int, seed: int) -> tuple[np.ndarray, np.ndarray]:
     """Cells along neither -> both -> CD4 only; tau is the share of path length."""
     rng = np.random.default_rng(seed)
@@ -932,8 +986,7 @@ The models now used on sequences and cells are instances of @def-loss-minimizati
 
 ```{.python .execute}
 #| label: fig-network-model-cartoons
-#| code-fold: true
-#| code-summary: "Draw the five model families"
+#| echo: false
 #| fig-width: 4.8
 #| fig-height: 5
 #| fig-cap: "Five model families as input, fitted function, and output against target. On the right of each strip the output is drawn in black over the target in grey, and red marks what the loss measures: the probability of the true residue, distances between atoms, and gaps between predicted and measured values. The recipe of examples, function, and loss is the same in all five."

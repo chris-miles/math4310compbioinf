@@ -12,11 +12,10 @@ Does a separation in a PCA plot reflect biology or how the samples were measured
 
 ```{.python .execute}
 #| label: setup
-#| include: false
+#| echo: false
 import sys
 
 import matplotlib.pyplot as plt
-import numpy as np
 
 sys.path.insert(0, "../style")
 import coursefigs as cf
@@ -71,22 +70,35 @@ $$
 For large $R_{ij}$, doubling it adds approximately one to $X_{ij}$ and halving it subtracts one, so multiplicative differences become approximately additive and a rise and a fall by the same factor become symmetric about zero change. A twofold change in an abundant gene and a twofold change in a less abundant gene then make comparable contributions. The offset of one count per million makes zeros finite; near zero, it also strongly affects the difference being measured.
 
 ::: {.algorithm}
-**Algorithm: prepare a count matrix for this illustrative PCA.**
+**Algorithm: compare PCA of raw counts and log-CPM.**
 
-**Input:** a count matrix $C$ with one row per sample, and the sample metadata.
+**Input:** a matrix $C$ of raw assigned-read counts, where $C_{ij}$ is the count for sample $i$ and gene $j$. The $n\ge 2$ rows have positive totals and distinct sample IDs $s_i$, with one metadata record per ID. The $p$ columns are genes. Let $J\subseteq\{1,\ldots,p\}$ be the nonempty set of gene columns to retain in their original order. Here $J=\{1,2,3\}$.
 
-**Output:** PCA scores, loadings, and component variances for each representation.
+**Output:** sample scores $T$, gene loadings $V$, and component variances for both representations, with the metadata aligned to the score rows.
 
-1. Match sample rows to metadata; verify the count units and orientation.
-2. Compute positive sample totals on the full count table and divide each row by its total, multiplying by $10^6$.
-3. Apply $\log_2(1+R)$, then retain a stated set of genes.
-4. Subtract each retained gene's mean across samples. Optionally divide by its standard deviation if unit-variance weighting is the intended objective.
-5. For each representation, fit PCA using the Lesson 15 algorithm: center the columns, compute the SVD, and return scores $T=ZV$, loadings $V$, and component variances $d_k^2/(n-1)$.
-6. Record which matrix was supplied to each fit.
+1. `For` each sample row $i=1,\ldots,n$:
+   a. $m_i\leftarrow$ the metadata record with sample ID $s_i$. Pair $m_i$ with score row $i$ in both fits. `// match IDs`{.algorithm-comment}
+   b. $L_i\leftarrow\sum_{j=1}^{p}C_{ij}$, using **all** genes before filtering. `// library size before filtering`{.algorithm-comment}
+2. `For` each $i=1,\ldots,n$ and each retained gene $j\in J$:
+   a. $Y^{\mathrm{raw}}_{ij}\leftarrow C_{ij}$ and $R_{ij}\leftarrow 10^6 C_{ij}/L_i$. `// convert counts to CPM`{.algorithm-comment}
+   b. $X_{ij}\leftarrow\log_2(1+R_{ij})$. `// add one, then take log`{.algorithm-comment}
+3. `For` each matrix $Y$ in $(Y^{\mathrm{raw}},X)$: `// fit each representation`{.algorithm-comment}
+   a. `For` each $j\in J$, set $\bar Y_j\leftarrow\frac1n\sum_{i=1}^{n}Y_{ij}$. `// average across samples`{.algorithm-comment}
+   b. `For` each $i=1,\ldots,n$ and $j\in J$, set $Z_{ij}\leftarrow Y_{ij}-\bar Y_j$. `// center each gene`{.algorithm-comment}
+   c. From the reduced SVD of $Z$, take the singular values $d_k$ and loading matrix $V$. `// get loadings`{.algorithm-comment}
+   d. `For` each loading column $v_k$, find its first entry of largest magnitude. `If` that entry is negative, $v_k\leftarrow -v_k$. `// set loading signs`{.algorithm-comment}
+   e. $T\leftarrow ZV$ and $\lambda_k\leftarrow d_k^2/(n-1)$ for each singular value $d_k$. `// scores and variances`{.algorithm-comment}
+   f. Store $T$, $V$, and the $\lambda_k$ as the fit for $Y$.
+4. `Return` both fits and the aligned metadata rows $(m_1,\ldots,m_n)$.
 :::
 
 ```{.python .execute}
 #| label: code-pca-count-preparation
+#| code-fold: true
+#| code-summary: "Compare PCA of counts and log-CPM"
+#| output: false
+import numpy as np
+
 def pca_summary(X: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Return scores, loadings, and component variances for centered columns."""
     Z = X - X.mean(axis=0)
@@ -101,6 +113,14 @@ def pca_summary(X: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return scores, loadings, variances
 
 
+sample_ids = ["s1", "s2", "s3", "s4"]
+metadata_by_id = {
+    "s1": {"condition": "control", "sequencing_run": 1},
+    "s2": {"condition": "control", "sequencing_run": 2},
+    "s3": {"condition": "treated", "sequencing_run": 1},
+    "s4": {"condition": "treated", "sequencing_run": 2},
+}
+aligned_metadata = [metadata_by_id[sample_id] for sample_id in sample_ids]
 counts = np.array([
     [10, 20, 70],
     [20, 40, 140],
@@ -108,18 +128,20 @@ counts = np.array([
     [40, 40, 120],
 ], dtype=float)
 totals = counts.sum(axis=1)
-relative_counts = 1_000_000 * counts / totals[:, None]
+# Select columns only after computing the full sample totals.
+gene_indices = [0, 1, 2]
+retained_counts = counts[:, gene_indices]
+relative_counts = 1_000_000 * retained_counts / totals[:, None]
 X = np.log2(1 + relative_counts)
-Z = X - X.mean(axis=0)
 print("log-CPM values:\n", np.round(X, 3))
-raw_scores, _, raw_variances = pca_summary(counts)
+raw_scores, _, raw_variances = pca_summary(retained_counts)
 normalized_scores, _, normalized_variances = pca_summary(X)
 print("raw explained fractions:", np.round(raw_variances / raw_variances.sum(), 3))
 print("log-CPM fractions:",
       np.round(normalized_variances / normalized_variances.sum(), 3))
 ```
 
-Raw PC1 explains 93.3% of the spread and separates the two sequencing depths. After normalization, the two control rows coincide, as do the two treated rows; log-CPM PCA has one nonzero component, accounting for 100% of its spread. That remaining contrast is a difference in composition between the conditions. The exact coincidences arise from the table's noiseless ratios; real replicates vary. These PCA percentages describe different input matrices, so a larger percentage does not validate a representation.
+Raw PC1 explains 93.3% of the spread and separates the two sequencing depths. The log-CPM rows for s1 and s2 both round to $(16.610,17.610,19.417)$, and the rows for s3 and s4 both round to $(17.610,17.610,19.195)$. Log-CPM PCA has one nonzero component, accounting for 100% of its spread. That remaining contrast is a difference in composition between the conditions. The exact coincidences arise from the table's noiseless ratios; real replicates vary. These PCA percentages describe different input matrices, so a larger percentage does not validate a representation.
 
 ```{.python .execute}
 #| label: fig-pca-depth-comparison
@@ -129,18 +151,19 @@ Raw PC1 explains 93.3% of the spread and separates the two sequencing depths. Af
 #| fig-cap: "The same count table summarized by PCA before and after depth normalization and a logarithm. Blue circles denote controls and orange triangles treated samples. Raw PC1 separates sequencing depths; the normalized representation retains the condition-associated composition difference."
 #| fig-alt: "Left panel shows four samples in two columns: s1 and s3 at low raw PC1, s2 and s4 at high raw PC1. Right panel shows coincident controls at negative PC1 and coincident treated samples at positive PC1, with PC2 zero."
 fig, axes = plt.subplots(1, 2)
-for i in range(4):
-    treated = i >= 2
+for i, (sample_id, record) in enumerate(zip(sample_ids, aligned_metadata)):
+    treated = record["condition"] == "treated"
     axes[0].scatter(raw_scores[i, 0], raw_scores[i, 1],
                     color="C1" if treated else "C0",
                     marker="^" if treated else "o", s=30)
-    axes[0].annotate(f"s{i + 1}: depth {int(totals[i])}",
+    axes[0].annotate(f"{sample_id}: depth {int(totals[i])}",
                      raw_scores[i, :2], xytext=(0, 7 if treated else -15),
                      textcoords="offset points", ha="center", fontsize=9)
 for i, label in [(0, "control: s1, s2"), (2, "treated: s3, s4")]:
+    treated = aligned_metadata[i]["condition"] == "treated"
     axes[1].scatter(normalized_scores[i, 0], 0,
-                    color="C1" if i == 2 else "C0",
-                    marker="^" if i == 2 else "o", s=30)
+                    color="C1" if treated else "C0",
+                    marker="^" if treated else "o", s=30)
     axes[1].annotate(label, (normalized_scores[i, 0], 0),
                      xytext=(0, 9), textcoords="offset points",
                      ha="center", fontsize=9)
@@ -204,6 +227,11 @@ Its eigenvalues are $1.8,1,0.2$, so PC1 again combines genes 1 and 2 but now exp
 
 ```{.python .execute}
 #| label: code-pca-scaling-check
+#| code-fold: true
+#| code-summary: "Check explained fractions under three scalings"
+#| output: false
+import numpy as np
+
 example_X = np.array([[4, 7, 5], [5, 6, 3], [7, 10, 3], [8, 9, 5]], dtype=float)
 example_Z = example_X - example_X.mean(axis=0)
 rescaled_Z = example_Z * np.array([1, 1, 10])
@@ -216,7 +244,7 @@ for representation in (example_Z, rescaled_Z, W):
     print(np.round(squared_singular / squared_singular.sum(), 3))
 ```
 
-The fractions are $(0.75,0.167,0.083)$, $(0.952,0.043,0.005)$, and $(0.6,0.333,0.067)$, agreeing with the hand calculation. @fig-pca-scaling-swing draws the change in the plane of genes 1 and 3, where the two genes are uncorrelated. In the original units gene 1 has the larger variance ($10/3$ against $4/3$) and the best-fitting line lies along it; after gene 3 is multiplied by ten, its variance $400/3$ dominates and the line swings a full right angle. A gene's large contribution can therefore reflect the chosen units. Whether to preserve its original variance or give it equal weight is a scientific choice about which differences to summarize.
+The explained fractions are $(0.750,0.167,0.083)$ in the original units, $(0.952,0.043,0.005)$ after multiplying gene 3 by ten, and $(0.600,0.333,0.067)$ after standardization. @fig-pca-scaling-swing draws the change in the plane of genes 1 and 3, where the two genes are uncorrelated. In the original units gene 1 has the larger variance ($10/3$ against $4/3$) and the best-fitting line lies along it; after gene 3 is multiplied by ten, its variance $400/3$ dominates and the line swings a full right angle. A gene's large contribution can therefore reflect the chosen units. Whether to preserve its original variance or give it equal weight is a scientific choice about which differences to summarize.
 
 ```{.python .execute}
 #| label: fig-pca-scaling-swing
@@ -263,10 +291,13 @@ Z^\top Z=4a^\top a+4c^\top c
 $$
 The batch direction $(1,1,0)/\sqrt2$ has variance $72/3=24$. The condition direction $(0,0,1)$ has variance $4/3$. Consequently PC1 explains $72/76=18/19\approx94.7\%$ and separates batches, while PC2 explains $1/19\approx5.3\%$ and separates conditions. A rule retaining 90% of variance with one component would discard the planted biological contrast.
 
-Use the same PCA function to check the calculation. Its sign convention affects the displayed orientation, while preserving reconstructions and separations.
+Calling `pca_summary` from the count example gives PC1 scores of $-3\sqrt{2}$ for s1 and s2 and $3\sqrt{2}$ for s3 and s4. PC2 scores are $-1$ for controls and $+1$ for treated samples. The function's sign convention determines which side of each plot these groups occupy.
 
 ```{.python .execute}
 #| label: code-pca-batch
+#| code-fold: true
+#| code-summary: "Compute scores for the planted batch and condition effects"
+#| output: false
 batch_X = np.array([[7, 7, 9], [7, 7, 11], [13, 13, 9], [13, 13, 11]], dtype=float)
 batch = np.array([-1, -1, 1, 1])
 condition = np.array([-1, 1, -1, 1])
@@ -291,17 +322,24 @@ It removes the known additive batch shift while preserving the condition contras
 ::: {.algorithm}
 **Algorithm: center known batches in the balanced example.**
 
-**Input:** sample rows $x_i$ and their known batch labels.
+**Input:** an $n\times p$ matrix $X$ with expression value $X_{ij}$ for sample $i$ and gene $j$, and the known batch label $b_i$ for row $i$.
 
 **Output:** the adjusted rows $x_i^{\mathrm{adj}}$ and their PCA.
 
-1. Compute the overall gene means.
-2. For each batch, subtract its gene means from its sample rows and add the overall means.
-3. Fit PCA to the adjusted matrix and check which planted contrast remains.
+1. `For` each gene $j$, $\bar X_j\leftarrow\frac1n\sum_{i=1}^{n}X_{ij}$. `// mean over all samples`{.algorithm-comment}
+2. `For` each distinct batch label $b$:
+   a. $I_b\leftarrow\{i:b_i=b\}$. `// find rows in this batch`{.algorithm-comment}
+   b. `For` each gene $j$, set $\bar X_j^{(b)}\leftarrow\frac1{|I_b|}\sum_{i\in I_b}X_{ij}$. `// mean within this batch`{.algorithm-comment}
+   c. `For` each $i\in I_b$ and gene $j$, set $X_{ij}^{\mathrm{adj}}\leftarrow X_{ij}-\bar X_j^{(b)}+\bar X_j$. `// remove the batch offset`{.algorithm-comment}
+3. Apply step 3 of “Compare PCA of raw counts and log-CPM” with the sole matrix $Y=X^{\mathrm{adj}}$ and $J=\{1,\ldots,p\}$. `// fit PCA after adjustment`{.algorithm-comment}
+4. `Return` $X^{\mathrm{adj}}$ and its PCA scores, loadings, and component variances.
 :::
 
 ```{.python .execute}
 #| label: code-pca-batch-adjustment
+#| code-fold: true
+#| code-summary: "Subtract batch means and refit PCA"
+#| output: false
 adjusted_X = batch_X.copy()
 grand_mean = batch_X.mean(axis=0)
 for group in np.unique(batch):
@@ -315,8 +353,11 @@ assert np.allclose(variance_after, [4 / 3, 0, 0])
 adjusted_X
 ```
 
+The first two adjusted gene values are $10$ in every sample. Gene 3 is $9$ in the controls and $11$ in the treated samples, so the refitted PC1 scores are $-1$ and $+1$, respectively.
+
 ```{.python .execute}
 #| label: fig-pca-batch-comparison
+#| echo: false
 #| fig-width: 6
 #| fig-height: 2.5
 #| fig-cap: "PCA before and after batch-mean adjustment of the balanced additive example, using equal data-unit scales. Blue denotes control and orange treated; circles denote batch -1 and squares batch +1 before adjustment. PCA is refitted afterward. The larger technical contrast disappears while the smaller condition contrast remains."

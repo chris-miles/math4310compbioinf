@@ -12,12 +12,10 @@ How do samples differ in their patterns of RNA abundance?
 
 ```{.python .execute}
 #| label: setup
-#| code-fold: true
-#| code-summary: "Setup: NumPy and figure style"
+#| echo: false
 import sys
 
 sys.path.insert(0, "../style")
-import numpy as np
 import matplotlib.pyplot as plt
 import coursefigs as cf
 cf.use_style()
@@ -32,13 +30,11 @@ Lessons 13 and 14 used inherited DNA differences to infer ancestry. Within one o
 The same coordination appeared in one of the first genome-wide expression experiments, in which yeast cultures were sampled at seven times as they ran out of glucose and switched to consuming the ethanol they had made; only a few hundred of the roughly 6,400 genes changed appreciably, and those moved together in a few shared patterns [@derisi1997; @compeau2015]. Genes that move together are often controlled by the same regulators, so a shared pattern can point to a coordinated cellular program and suggest roles for uncharacterized genes. A real experiment measures about 20,000 genes, far too many columns to scan, so we want a few coordinates per sample that retain most of the measured variation, together with gene weights saying which genes produce it.
 
 ```{.python .execute}
-#| label: fig-expression-heatmap
+#| label: code-expression-synthetic-t-cells
 #| code-fold: true
-#| code-summary: "Synthetic T-cell matrix: planted group means plus noise"
-#| fig-width: 6
-#| fig-height: 3.4
-#| fig-cap: "A synthetic expression matrix for nine sorted T-cell samples (rows) and twelve named genes (columns), on a log2 scale. Values are invented to mimic the known pattern, not measurements. Naive-cell genes (CCR7 to IL7R) and effector genes (GZMB to CX3CR1) change in opposite directions, memory samples are intermediate for most genes, and ACTB and GAPDH, housekeeping genes drawn flat here, do not change. Coordinated blocks of genes distinguish the samples."
-#| fig-alt: "A heat map with nine rows labeled naive 1 to 3, memory 1 to 3, effector 1 to 3, and twelve gene columns. The first five columns are bright for naive rows and dark for effector rows, with memory rows in between except a bright IL7R column; the next five columns are the reverse; the last two columns are uniformly bright."
+#| code-summary: "Generate the synthetic T-cell expression matrix"
+import numpy as np
+
 gene_names = ["CCR7", "SELL", "TCF7", "LEF1", "IL7R", "GZMB", "PRF1",
               "IFNG", "KLRG1", "CX3CR1", "ACTB", "GAPDH"]
 group_means = {
@@ -53,6 +49,15 @@ for group, means in group_means.items():
     for replicate in range(1, 4):
         sample_names.append(f"{group} {replicate}")
         expression_rows.append(np.array(means) + rng.normal(0, 0.5, len(means)))
+```
+
+```{.python .execute}
+#| label: fig-expression-heatmap
+#| echo: false
+#| fig-width: 6
+#| fig-height: 3.4
+#| fig-cap: "A synthetic expression matrix for nine sorted T-cell samples (rows) and twelve named genes (columns), on a log2 scale. Values are invented to mimic the known pattern, not measurements. Naive-cell genes (CCR7 to IL7R) and effector genes (GZMB to CX3CR1) change in opposite directions, memory samples are intermediate for most genes, and ACTB and GAPDH, housekeeping genes drawn flat here, do not change. Coordinated blocks of genes distinguish the samples."
+#| fig-alt: "A heat map with nine rows labeled naive 1 to 3, memory 1 to 3, effector 1 to 3, and twelve gene columns. The first five columns are bright for naive rows and dark for effector rows, with memory rows in between except a bright IL7R column; the next five columns are the reverse; the last two columns are uniformly bright."
 fig, ax = plt.subplots()
 image = ax.imshow(np.array(expression_rows), cmap="viridis", vmin=0, vmax=14)
 ax.set_xticks(range(len(gene_names)), gene_names, rotation=60, ha="right")
@@ -167,19 +172,29 @@ $$
 a weighted average with weights summing to one, so the variance peaks at $\theta=45^\circ$. @fig-pca-rotating-direction follows the sums of squares as $v$ rotates.
 
 ```{.python .execute}
-#| label: fig-pca-rotating-direction
-#| echo: false
-#| fig-width: 4.6
-#| fig-height: 3
-#| fig-cap: "Retained and residual sums of squares for the two centered genes of @fig-pca-score-projection as the unit direction v = (cos θ, sin θ) rotates. The curves always add to 20, so the retained part peaks at 18 on the eigenvector direction θ = 45° exactly where the residual is smallest."
-#| fig-alt: "Two curves against angle from 0 to 180 degrees. The retained curve rises from 10 to a red-marked maximum of 18 at 45 degrees and falls to 2 at 135 degrees; the residual curve mirrors it. A dashed line at 20 marks their constant sum."
-angles = np.linspace(0, 180, 361)  # two_genes is drawn in the projection figure
+#| label: code-pca-rotating-direction
+#| code-fold: true
+#| code-summary: "Compute retained spread as the direction rotates"
+import numpy as np
+
+# Centered values for genes 1 and 2 of the four-sample example.
+two_genes = np.array([[-2, -1], [-1, -2], [1, 2], [2, 1]], dtype=float)
+angles = np.linspace(0, 180, 361)
 retained = []
 for angle in np.radians(angles):
     direction = np.array([np.cos(angle), np.sin(angle)])
     retained.append(np.sum((two_genes @ direction) ** 2))
 retained = np.array(retained)
 total = np.sum(two_genes ** 2)
+```
+
+```{.python .execute}
+#| label: fig-pca-rotating-direction
+#| echo: false
+#| fig-width: 4.6
+#| fig-height: 3
+#| fig-cap: "Retained and residual sums of squares for the two centered genes of @fig-pca-score-projection as the unit direction v = (cos θ, sin θ) rotates. The curves always add to 20, so the retained part peaks at 18 on the eigenvector direction θ = 45° exactly where the residual is smallest."
+#| fig-alt: "Two curves against angle from 0 to 180 degrees. The retained curve rises from 10 to a red-marked maximum of 18 at 45 degrees and falls to 2 at 135 degrees; the residual curve mirrors it. A dashed line at 20 marks their constant sum."
 fig, ax = plt.subplots()
 ax.plot(angles, retained, label="retained $\\|Zv\\|^2$")
 ax.plot(angles, total - retained, label="residual")
@@ -303,19 +318,31 @@ This piece describes two low-score samples and two high-score samples sharing th
 ::: {.algorithm}
 **Algorithm: PCA of supplied transformed data.**
 
-**Input:** a transformed expression matrix $X\in\mathbb R^{n\times p}$, one row per sample, and a number of components $r$.
+**Input:** a transformed expression matrix $X\in\mathbb R^{n\times p}$ with $n\ge 2$ samples as rows and $p$ genes as columns, and a number of components $0\le r\le q=\min(n,p)$ to retain.
 
-**Output:** loadings $V$, scores $T=ZV$, component variances, and the rank-$r$ reconstruction $Z_r$.
+**Output:** loadings $V$, scores $T$, component variances, explained fractions when total variance is positive, and the reconstruction $Z_r$ from the first $r$ components.
 
-1. Subtract the column means to form $Z$.
-2. Compute its SVD and order components by descending singular value.
-3. Read loadings from $V$ and scores from $ZV$.
-4. Report $d_j^2/(n-1)$ and the retained fraction of total squared singular values.
-5. For $r$ components, reconstruct $Z_r=T_rV_r^\top$; add back the column means if reconstructing $X$.
+1. `For` each gene $j=1,\ldots,p$:
+   a. $\bar x_j\leftarrow\frac1n\sum_{i=1}^{n}X_{ij}$. `// average across samples`{.algorithm-comment}
+   b. `For` $i=1,\ldots,n$, $Z_{ij}\leftarrow X_{ij}-\bar x_j$. `// center each gene`{.algorithm-comment}
+2. $(U,D,V)\leftarrow$ the reduced SVD of $Z$, so $Z=UDV^\top$ and $d_1\ge\cdots\ge d_q\ge0$. `// factor centered Z`{.algorithm-comment}
+3. `For` each component $k=1,\ldots,q$:
+   a. Let $v_k$ and $u_k$ be column $k$ of $V$ and $U$. Find the first entry of $v_k$ with largest magnitude.
+   b. `If` that entry is negative, $v_k\leftarrow -v_k$ and $u_k\leftarrow -u_k$. `// flip both vector signs`{.algorithm-comment}
+   c. $\lambda_k\leftarrow d_k^2/(n-1)$. `// component variance`{.algorithm-comment}
+4. $T\leftarrow ZV$. Entry $T_{ik}$ is the score of sample $i$ on component $k$. `// project onto loadings`{.algorithm-comment}
+5. $W\leftarrow\sum_{\ell=1}^q d_\ell^2$. `If` $W>0$, report $d_k^2/W$ as the explained fraction for each component $k$.
+6. $T_r,V_r\leftarrow$ the first $r$ columns of $T,V$, respectively. Set $Z_r\leftarrow T_rV_r^\top$. `// approximate centered data`{.algorithm-comment}
+7. `Return` $V$, $T$, the $\lambda_k$, any explained fractions, and $Z_r$. To reconstruct values on the original scale of $X$, add $\bar x_j$ to each entry of column $j$ of $Z_r$.
 :::
 
 ```{.python .execute}
 #| label: code-pca-hand-example
+#| code-fold: true
+#| code-summary: "Compute and check the four-sample PCA"
+#| output: false
+import numpy as np
+
 X = np.array([[4, 7, 5], [5, 6, 3], [7, 10, 3], [8, 9, 5]], dtype=float)
 means = X.mean(axis=0)
 Z = X - means
@@ -338,7 +365,7 @@ print("explained:", np.round(explained, 3))
 print("rank-one squared error:", np.sum((Z - Z_one)**2))
 ```
 
-The output gives variances $(6,1.333,0.667)$, first loadings $(0.707,0.707,0)$, first scores $(-2.121,-2.121,2.121,2.121)$, and explained fractions $(0.75,0.167,0.083)$. Each reconstructed row has squared residual $3/2$, so the total error is 6, agreeing with the hand calculation.
+For the four-sample matrix, the component variances are $(6,1.333,0.667)$, with explained fractions $(0.750,0.167,0.083)$. PC1 has loadings $(0.707,0.707,0)$ and scores $(-2.121,-2.121,2.121,2.121)$. Each reconstructed row has squared residual $3/2$, so the total error is 6, agreeing with the hand calculation.
 
 ## Best low-rank reconstruction
 
@@ -378,6 +405,10 @@ Return to the T-cell question of @fig-expression-heatmap. The same steps, applie
 
 ```{.python .execute}
 #| label: code-pca-t-cells
+#| code-fold: true
+#| code-summary: "Compute PC1 for the synthetic T-cell matrix"
+#| output: false
+# Use expression_rows from "Generate the synthetic T-cell expression matrix".
 expression = np.array(expression_rows)
 centered = expression - expression.mean(axis=0)
 _, t_cell_singular, t_cell_vt = np.linalg.svd(centered, full_matrices=False)
@@ -389,7 +420,7 @@ print("PC1 loadings:", np.round(t_cell_loadings, 2))
 print("PC1 scores:", np.round(centered @ t_cell_loadings, 1))
 ```
 
-One component retains about 97% of the squared spread. Its loadings, listed in the heat map's gene order, are negative for the five naive-cell genes, positive for the five effector genes, and near zero for ACTB and GAPDH. The scores place the naive samples near $-10$, the memory samples near $-2$, and the effector samples near $+12$: a single coordinate orders the samples and the loadings name the genes that produce it.
+One component retains about 97% of the squared spread. Its loadings are negative for the five naive-cell genes, positive for the five effector genes, and near zero for ACTB and GAPDH. The scores range from $-10.8$ to $-9.7$ for naive samples, $-2.4$ to $-1.6$ for memory samples, and $12.0$ to $13.2$ for effector samples. A single coordinate orders the groups, and its loadings show which genes contribute to that ordering.
 
 The optimality guarantees concern the matrix supplied to PCA: without centering, the squared spread includes the common mean profile, and rescaling genes changes which differences count most. Lesson 16 examines these choices along with sequencing depth and sample metadata.
 
