@@ -66,7 +66,7 @@ Mention but do not deeply teach:
 - Single-cell RNA-seq pipelines.
 - Maximum-likelihood phylogenetics.
 - Profile HMMs.
-- Pangenome graphs and long reads (earlier notes kept, unpublished, in `course_notes/archive/long-reads-pangenome-graphs.md`).
+- Pangenome graphs and long reads (an earlier Lesson 24 on these topics is in the Git history).
 - Deep-learning architectures and named foundation models (convolution, attention, specific tools).
 
 These are useful synthesis or optional enrichment topics. They should not displace the foundational methods.
