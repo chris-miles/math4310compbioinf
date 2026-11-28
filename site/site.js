@@ -38,8 +38,8 @@ addEventListener('afterprint', () => {
   foldedForPrint.forEach(fold => { fold.open = false; });
   foldedForPrint = [];
 });
-// Citation previews. Hovering a citation, focusing it from the keyboard, or tapping it shows the full
-// reference in a card placed right after the link, so Tab reaches the card's links and then moves on.
+// Citation previews. Hovering a citation numeral, focusing it from the keyboard, or tapping it shows the full
+// reference (and any cited section or pages) in a card placed right after the numeral, so Tab reaches the card's links and then moves on.
 // A mouse click, Enter, or a second tap follows the link to the list; Escape or a tap elsewhere closes the card.
 if (document.getElementById('refs')) {
   const preview = document.createElement('span');
@@ -47,7 +47,7 @@ if (document.getElementById('refs')) {
   let owner = null, timer = 0, pointer = 'mouse', quiet = null;
   const citationAt = node => {
     const link = node instanceof Element && node.closest('a[href^="#ref-"]');
-    return link && link.parentElement.matches('.citation') && !preview.contains(link) ? link : null;
+    return link && link.parentElement.matches('.cite-sup') && !preview.contains(link) ? link : null;
   };
   const place = () => {
     if (!owner) return;
@@ -71,7 +71,13 @@ if (document.getElementById('refs')) {
     text.querySelectorAll('.ref-backlinks, [id]').forEach(node => node.classList.contains('ref-backlinks') ? node.remove() : node.removeAttribute('id'));
     const jump = document.createElement('a');
     jump.className = 'cite-preview-jump'; jump.href = link.hash; jump.textContent = 'Show in references';
-    preview.replaceChildren(...text.childNodes, jump);
+    const extra = [];
+    if (link.dataset.locator) {
+      const where = document.createElement('span');
+      where.className = 'cite-preview-locator'; where.textContent = 'Cited here: ' + link.dataset.locator;
+      extra.push(where);
+    }
+    preview.replaceChildren(...text.childNodes, ...extra, jump);
     link.after(preview);
     preview.hidden = false; owner = link;
     link.setAttribute('aria-describedby', preview.id);

@@ -216,7 +216,7 @@ Gardner's circuit has no self-activating gene, but two negatives make a positive
 $$
 H(z)=\frac{a}{1+z^n},
 $$
-the model of @gardner2000, in its symmetric form, is
+the published model of the circuit [@gardner2000], in its symmetric form, is
 $$
 \dot u=H(v)-u,\qquad \dot v=H(u)-v .
 $$ {#eq-toggle}

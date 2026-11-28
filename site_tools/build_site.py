@@ -234,10 +234,7 @@ def prepare(path: Path, route: str, number: str = "") -> dict:
                 else:
                     blocks.insert(0, block_heading(label, title))
                 if kind == "def":
-                    # Hang the Input and Output labels of a problem statement.
-                    for i, block in enumerate(blocks):
-                        if block["t"] == "Para" and block["c"] and block["c"][0]["t"] == "Strong" and plain(block["c"][0]) in ("Input:", "Output:"):
-                            blocks[i] = {"t": "Div", "c": [["", ["problem-io"], []], [block]]}
+                    hang_io(blocks)
             options = dict(pairs)
             if "proof" in classes:
                 summary = "Proof"
@@ -268,7 +265,21 @@ def prepare(path: Path, route: str, number: str = "") -> dict:
                     name = lead[0]["c"][1:]
                     while name and name[0]["t"] in ("Space", "SoftBreak"):
                         name = name[1:]
-                    blocks[0] = block_heading("Algorithm", name + lead[1:])
+                    rest = lead[1:]
+                    while rest and rest[0]["t"] in ("Space", "SoftBreak"):
+                        rest = rest[1:]
+                    # Only the name is the title: capitalized, without its full stop.
+                    # Names such as "t-SNE" and "k-means" keep their lowercase first letter.
+                    word = name[0]["c"] if name and name[0]["t"] == "Str" else ""
+                    if word[:1].islower() and word[1:2] != "-":
+                        name[0] = {"t": "Str", "c": word[0].upper() + word[1:]}
+                    if name and name[-1]["t"] == "Str" and name[-1]["c"].endswith("."):
+                        name[-1] = {"t": "Str", "c": name[-1]["c"][:-1]}
+                    blocks[0] = block_heading("Algorithm", name)
+                    # Text that follows the name on the same line is body, not title.
+                    if rest:
+                        blocks.insert(1, {"t": "Para", "c": rest})
+                hang_io(blocks)
         if node.get("t") == "Header":
             ident = node["c"][1][0]
             if ident.startswith("sec-"):
@@ -280,6 +291,13 @@ def prepare(path: Path, route: str, number: str = "") -> dict:
         title = plain(doc["blocks"].pop(0)["c"][2])
     return {"path": path, "route": route, "meta": meta, "doc": doc,
             "title": title or path.stem, "number": number, "body": body}
+
+
+def hang_io(blocks) -> None:
+    """Hang the Input and Output labels of a problem statement or algorithm."""
+    for i, block in enumerate(blocks):
+        if block["t"] == "Para" and block["c"] and block["c"][0]["t"] == "Strong" and plain(block["c"][0]) in ("Input:", "Output:"):
+            blocks[i] = {"t": "Div", "c": [["", ["problem-io"], []], [block]]}
 
 
 def plain(value) -> str:
@@ -305,34 +323,86 @@ def link_label(url: str) -> str:
     return {"doi.org": "doi", "dx.doi.org": "doi", "arxiv.org": "arXiv"}.get(host, host)
 
 
-def cite(doc: dict) -> dict:
-    """Format citations with site/citations.csl, then link them both ways and fold the reference list.
+def attach_citations(value):
+    """Attach each parenthetical citation numeral to the word before it, after a following period or comma.
 
-    Each citation links to its entry and gets an id (cite-KEY-N); each entry links back to
-    its citations and shows a short "doi" or host-name link. Entries credited only through
-    front-matter nocite are listed after those cited in the text. site.js adds previews.
+    Sources write "claim [@key]." The numeral should read "claim.³": drop the space before the
+    citation and move a period or comma that directly follows it in front of it. Semicolons and
+    colons stay after the numeral. Narrative citations ("Compeau and Pevzner³") are left alone.
+    """
+    if isinstance(value, dict):
+        return {key: attach_citations(item) for key, item in value.items()}
+    if not isinstance(value, list):
+        return value
+    items = [attach_citations(item) for item in value]
+    i = 0
+    while i < len(items):
+        item = items[i]
+        if isinstance(item, dict) and item.get("t") == "Cite" and item["c"][0][0]["citationMode"]["t"] != "AuthorInText":
+            if i and isinstance(items[i - 1], dict) and items[i - 1].get("t") in ("Space", "SoftBreak"):
+                del items[i - 1]
+                i -= 1
+            after = items[i + 1] if i + 1 < len(items) else None
+            if isinstance(after, dict) and after.get("t") == "Str" and after["c"] in (".", ","):
+                items[i], items[i + 1] = after, item
+                i += 1
+        i += 1
+    return items
+
+
+def cite(doc: dict) -> dict:
+    """Format citations as superscript numerals, link them both ways, and fold the numbered reference list.
+
+    site/citations.csl renders each source author-date; that text becomes the numeral's accessible
+    name and the list entry. Sources are numbered per page in order of first citation, and a repeated
+    source reuses its number. A narrative citation (@key in running text) keeps the author name before
+    its numeral. A locator ("sec. 7.2") follows the numeral in parentheses. Each numeral gets an id
+    (cite-KEY-N); each entry links back to its citations and shows a short "doi" or host-name link.
+    Entries credited only through front-matter nocite follow, unnumbered. site.js adds previews.
     """
     doc["meta"]["link-citations"] = {"t": "MetaBool", "c": True}
     doc = json.loads(pandoc(json.dumps(doc), "-f", "json", "-t", "json", "--citeproc",
                             "--bibliography", str(ROOT / "course_notes/references.bib"),
                             "--csl", str(ROOT / "site/citations.csl")))
     uses = defaultdict(list)
+    numbers = {}
     section = ""
 
-    def anchor(node):
+    def numeral(node):
         nonlocal section
         if node.get("t") == "Header" and node["c"][0] == 2:
             section = plain(node["c"][2])
-        if node.get("t") == "Cite":
-            def mark(link):
-                if link.get("t") == "Link" and link["c"][2][0].startswith("#ref-"):
-                    key = link["c"][2][0][len("#ref-"):]
-                    link["c"][0][0] = f"cite-{key}-{len(uses[key]) + 1}"
-                    uses[key].append((link["c"][0][0], section))
-                return link
-            node["c"][1] = walk(node["c"][1], mark)
+        if node.get("t") != "Cite":
+            return node
+        citations, content = node["c"]
+        links = [x for x in content if x.get("t") == "Link" and x["c"][2][0].startswith("#ref-")]
+        if len(links) != len(citations):
+            raise ValueError(f"Unexpected citation output: {plain(content)}")
+        author = []
+        if citations[0]["citationMode"]["t"] == "AuthorInText":
+            # Citeproc writes "Compeau and Pevzner (2015)"; keep the names and drop the year in parentheses.
+            author = content[:content.index(links[0])]
+            if author and author[-1].get("t") == "Str" and author[-1]["c"].endswith("("):
+                author[-1] = {"t": "Str", "c": author[-1]["c"][:-1]}
+            while author and (author[-1].get("t") in ("Space", "SoftBreak") or author[-1] == {"t": "Str", "c": ""}):
+                author.pop()
+        marks = []
+        for citation, link in zip(citations, links):
+            key = link["c"][2][0][len("#ref-"):]
+            number = numbers.setdefault(key, len(numbers) + 1)
+            ident = f"cite-{key}-{len(uses[key]) + 1}"
+            uses[key].append((ident, section))
+            locator = plain(citation["citationSuffix"]).strip().removeprefix(",").strip()
+            name = (plain(author) + " " if author else "") + plain(link["c"][1])
+            attrs = [["aria-label", f"Reference {number}: {name}"]] + ([["locator", locator]] if locator else [])
+            text = inlines(str(number)) + ([span("cite-locator", inlines(f"({locator})"))] if locator else [])
+            marks.append((number, {"t": "Link", "c": [[ident, [], attrs], text, ["#ref-" + key, ""]]}))
+        # Grouped numerals ascend ("4,5"), whatever order the source lists them in.
+        sup = [x for _, link in sorted(marks, key=lambda m: m[0]) for x in ({"t": "Str", "c": ","}, link)][1:]
+        node["c"][1] = author + [span("cite-sup", sup)]
         return node
-    doc = walk(doc, anchor)
+    # The body only: front-matter nocite also holds Cite nodes, which citeproc leaves unrendered.
+    doc["blocks"] = attach_citations(walk(doc["blocks"], numeral))
 
     def entry(block):
         key = block["c"][0][0][len("ref-"):]
@@ -366,16 +436,22 @@ def cite(doc: dict) -> dict:
             continue
         entries = [entry(b) for b in block["c"][1] if b["t"] == "Div" and "csl-entry" in b["c"][0][1]]
         heading = plain([b for b in block["c"][1] if not (b["t"] == "Div" and "csl-entry" in b["c"][0][1])]).strip()
-        cited = [e for e in entries if uses[e["c"][0][0][len("ref-"):]]]
-        drawn_on = [e for e in entries if e not in cited]
-        groups = [("Cited in the text", cited), ("Also drawn on", drawn_on)] if cited and drawn_on else [("", entries)]
+        number = {e["c"][0][0]: numbers.get(e["c"][0][0][len("ref-"):]) for e in entries}
+        # Cited sources in numeral order, each led by its number; nocite-only sources follow unnumbered.
+        cited = sorted((e for e in entries if number[e["c"][0][0]]), key=lambda e: number[e["c"][0][0]])
+        for e in cited:
+            e["c"][1][0]["c"][:0] = [span("ref-num", inlines(f'{number[e["c"][0][0]]}.'))]
+        drawn_on = [e for e in entries if not number[e["c"][0][0]]]
+        groups = [(title, group) for title, group in [("Cited in the text", cited), ("Also drawn on", drawn_on)] if group]
+        if len(groups) == 1:
+            groups = [("", groups[0][1])]
         summary = heading_html(heading or "References") + f' <span class="refs-count">{len(entries)} source{"s" if len(entries) != 1 else ""}</span>'
         # A native disclosure like the proofs: closed by default, opened by links to an entry and by print.
         body = [raw(f'<details class="refs-fold"><summary>{summary}</summary><div class="refs-body">')]
         for title, group in groups:
             if title:
                 body.append(raw(f'<p class="refs-group">{title}</p>'))
-            body.append({"t": "Div", "c": [["", ["csl-bib-body"], []], group]})
+            body.append({"t": "Div", "c": [["", ["csl-bib-body"] + (["numbered"] if group is cited else []), []], group]})
         body.append(raw("</div></details>"))
         # No "references" class: Pandoc would give the wrapper a list role that belongs to the groups.
         doc["blocks"][i] = {"t": "Div", "c": [["refs", [], []], body if entries else []]}

@@ -76,6 +76,8 @@ h3{margin:24px 0 10px}
 
 /* Lesson blocks. Each family has one hue, used for a soft tint and a rule; the text label names the type. */
 .def{--accent:#0f766e;--accent-ink:#0b5c55;--accent-tint:#f0f7f6;--accent-line:#cde3df}
+/* Inside a definition, italics mark the term being defined. */
+.def.numbered-block em{font-style:normal;font-weight:600;color:var(--accent-ink)}
 :is(.thm,.lem,.cor,.prp,.proof){--accent:#be0000;--accent-ink:#a00000;--accent-tint:#fcf3f2;--accent-line:#efd3cf}
 .exm{--accent:#3b7d3a;--accent-ink:#2b612a;--accent-tint:#f4f8f2;--accent-line:#d3e4cf}
 .algorithm{--accent:#4a5863;--accent-ink:#36424b;--accent-tint:#f5f7f8;--accent-line:#d5dce1}
@@ -135,15 +137,20 @@ pre.output::before{content:"Output";display:block;margin-bottom:6px;font:700 11p
 @media print{:is(.def,.thm,.lem,.cor,.prp).numbered-block,.algorithm,:is(.callout-note,.callout-tip,.callout-warning,.callout-important):not(.callout-collapsible),.exr.numbered-block,.equation{break-inside:avoid}.exm.numbered-block{break-inside:auto}:is(.proof-fold,.callout-fold)>summary{break-after:avoid;padding-left:20px;text-indent:0}:is(.proof-fold,.callout-fold)>summary::before{display:none}.numbered-block,.algorithm,.proof,.callout-collapsible,:is(.callout-note,.callout-tip,.callout-warning,.callout-important){print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 /* Print proofs and optional blocks in full even without script, where ::details-content is supported. */
 @media print{:is(.proof-fold,.callout-fold,.refs-fold)::details-content{content-visibility:visible;display:block}}
-/* Citations and references. A citation is a quiet dotted link to its entry; site.js previews the entry in a card on hover, keyboard focus, or tap. */
-.citation>a{color:inherit;text-decoration:underline dotted #8f8f8a;text-decoration-thickness:1px;text-underline-offset:.22em}
-.citation>a:hover,.citation>a:focus-visible{color:var(--red);text-decoration-style:solid;text-decoration-color:currentColor}
-:is(.citation>a,#refs .csl-entry):target{background:#fdf6dc;box-shadow:0 0 0 3px #fdf6dc;border-radius:2px}
+/* Citations and references. A citation is a small grey superscript numeral linked to its numbered entry; site.js previews the entry in a card on hover, keyboard focus, or tap. */
+/* Raised by position, not vertical-align, with no line height, so lines with a numeral keep their spacing. An invisible pad gives the numeral a finger-sized target. */
+.cite-sup{position:relative;top:-.5em;font-size:.7em;line-height:0;white-space:nowrap;margin-left:.04em;font-variant-numeric:lining-nums}
+.cite-sup>a{position:relative;color:#5a5a5a;font-weight:600;text-decoration:none;border-radius:2px;padding:0 .06em}
+.cite-sup>a::after{content:"";position:absolute;inset:-.85em -.4em}
+.cite-sup>a:hover{color:var(--red);text-decoration:underline}.cite-sup>a:focus-visible{color:var(--red);outline:2px solid var(--red);outline-offset:1px}
+.cite-locator{font-weight:400}
+:is(.cite-sup>a,#refs .csl-entry):target{background:#fdf6dc;box-shadow:0 0 0 3px #fdf6dc;border-radius:2px}
 .cite-preview{position:fixed;z-index:60;display:block;box-sizing:border-box;max-width:calc(100vw - 24px);padding:10px 14px 11px;background:#fff;border:1px solid #d4d4cf;border-radius:4px;box-shadow:0 6px 22px rgba(0,0,0,.13);font:400 14px/1.45 'Source Sans 3','Segoe UI',sans-serif;color:var(--ink);text-align:left;text-indent:0;text-transform:none;letter-spacing:0;white-space:normal;overflow-wrap:anywhere}
 .cite-preview[hidden]{display:none}
 .cite-preview .ref-link{color:var(--red)}
 .cite-preview-jump{display:block;margin-top:6px;font-size:13px;color:var(--muted)}
 .cite-preview-jump:hover{color:var(--red)}
+.cite-preview .ref-num{margin-right:.35em;font-weight:600}.cite-preview-locator{display:block;margin-top:4px;font-size:13px;color:var(--muted)}
 @media (prefers-reduced-motion: no-preference){.cite-preview{animation:cite-preview-in .12s ease-out}}
 @keyframes cite-preview-in{from{opacity:0;transform:translateY(-3px)}}
 /* The reference list folds like a proof: a muted label and a count, opened by a citation link or by print. */
@@ -152,7 +159,10 @@ pre.output::before{content:"Output";display:block;margin-bottom:6px;font:700 11p
 .refs-body{padding:2px 0 0 22px}
 .refs-group{margin:.7rem 0 .1rem;font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:#555}
 .ref-url{display:none}
+/* Cited sources hang their number in a gutter; nocite-only sources align with the cited text and keep a hanging indent. */
+#refs .numbered .csl-entry{padding-left:1.9em;text-indent:0}#refs .numbered .ref-num{display:inline-block;width:1.9em;margin-left:-1.9em;padding-right:.45em;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;color:#4b4b48}
+#refs .csl-bib-body:not(.numbered) .csl-entry{padding-left:2.6em;text-indent:-.7em}
 #refs .ref-link{white-space:nowrap}
 .ref-backlinks{white-space:nowrap;margin-left:.3em}.ref-backlinks a{color:var(--muted);text-decoration:none;padding:0 .2em}.ref-backlinks a:hover,.ref-backlinks a:focus-visible{color:var(--red);text-decoration:underline}
 @media(max-width:420px){.refs-body{padding-left:0}}
-@media print{.cite-preview,.ref-backlinks,.ref-short{display:none!important}.ref-url{display:inline}#refs .ref-link{white-space:normal}.citation>a{text-decoration:none}.refs-fold>summary{padding-left:0;text-indent:0}.refs-fold>summary::before{display:none}.refs-body{padding-left:0}:is(.citation>a,#refs .csl-entry):target{background:none;box-shadow:none}}
+@media print{.cite-preview,.ref-backlinks,.ref-short{display:none!important}.ref-url{display:inline}#refs .ref-link{white-space:normal}.cite-sup>a{color:inherit}.refs-fold>summary{padding-left:0;text-indent:0}.refs-fold>summary::before{display:none}.refs-body{padding-left:0}:is(.cite-sup>a,#refs .csl-entry):target{background:none;box-shadow:none}}
