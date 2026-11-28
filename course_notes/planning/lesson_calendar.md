@@ -34,7 +34,7 @@ Calendar checked against the [University calendar](https://registrar.utah.edu/ac
 | 14 | 2027-04-12 | Lesson 21: ODE Models of Gene Regulation |
 | 14 | 2027-04-14 | Lesson 22: Biological Switches and Cell States |
 | 15 | 2027-04-19 | Lesson 23: Biological Dynamics and Noisy Measurements |
-| 15 | 2027-04-21 | Lesson 24: Machine Learning in Bioinformatics: Neural Networks and Autoencoders |
+| 15 | 2027-04-21 | Lesson 24: Neural Networks and Autoencoders |
 | 16 | 2027-04-26 | Flex |
 
 ## Assessment timing

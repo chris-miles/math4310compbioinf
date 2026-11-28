@@ -33,7 +33,7 @@ Only set this flag after reviewing the page. Each source file's `published` fiel
 
 The schedule has broad modules and compact weekly rows. Edit `site/schedule.json`: `modules` groups lesson numbers by subject, and each week's `meetings` assigns one lesson or event to each actual class date. The week's `lessons` list must agree with those meetings. A week may cross a module boundary. The builder displays each meeting date, including two midterms and the April 26 Flex day. The checker requires exactly one event on every available Monday or Wednesday, with holidays and spring break excluded. There are 27 meetings: 24 lessons, two midterms, and one Flex day, plus ten problem sets.
 
-Set `assignment` to null for a week without a release. An assignment entry has an ID, label, and due date; Canvas controls submission details. The ID matches its filename without `.md`; entries without a released source remain unlinked. The homepage, lecture index, and assignment catalog share this schedule. April 21 is Lesson 24: Machine Learning in Bioinformatics: Neural Networks and Autoencoders; April 26 is Flex. Projects and any related deadlines remain undecided.
+Set `assignment` to null for a week without a release. An assignment entry has an ID, label, and due date; Canvas controls submission details. The ID matches its filename without `.md`; entries without a released source remain unlinked. The homepage, lecture index, and assignment catalog share this schedule. April 21 is Lesson 24: Neural Networks and Autoencoders; April 26 is Flex. Projects and any related deadlines remain undecided.
 
 ## Markdown and mathematics
 

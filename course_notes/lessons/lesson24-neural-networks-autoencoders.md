@@ -1,6 +1,6 @@
 ---
 published: true
-title: "Machine Learning in Bioinformatics: Neural Networks and Autoencoders"
+title: "Neural Networks and Autoencoders"
 subtitle: "Lesson 24 · 2027-04-21 · Week 15"
 nocite: |
   @hampton, @holmeshuber2019, @baldi1989
