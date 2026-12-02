@@ -43,7 +43,7 @@
 body{font-size:17px;line-height:1.55}
 .header-inner{padding:14px 32px;max-width:1260px}
 .site-header{border-top-width:3px}
-.course-draft-banner{background:#fdf2f2;border-top:1px solid #f1d9d9;color:#612e2e}
+.course-draft-banner{background:#fff7df;border-top:1px solid #ebd8a2;color:#523b12}
 .course-draft-banner p{
   display:flex;
   align-items:center;
@@ -62,8 +62,8 @@ body{font-size:17px;line-height:1.55}
   gap:5px;
   padding:2px 9px;
   border-radius:999px;
-  background:#f6dddd;
-  color:#801d2b;
+  background:#f8e3aa;
+  color:#67440d;
   font-size:.875rem;
   white-space:nowrap;
 }
