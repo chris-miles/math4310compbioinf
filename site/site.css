@@ -43,6 +43,28 @@
 body{font-size:17px;line-height:1.55}
 .header-inner{padding:14px 32px;max-width:1260px}
 .site-header{border-top-width:3px}
+.course-draft-banner{background:#fdf2f2;border-top:1px solid #f1d9d9;color:#612e2e}
+.course-draft-banner p{
+  display:flex;
+  align-items:baseline;
+  gap:12px;
+  max-width:1260px;
+  margin:0 auto;
+  padding:8px 32px;
+  font-size:1rem;
+  line-height:1.4;
+}
+.course-draft-banner strong{
+  padding:2px 9px;
+  border-radius:999px;
+  background:#f6dddd;
+  color:#801d2b;
+  font-size:.875rem;
+  white-space:nowrap;
+}
+@media(max-width:760px){
+  .course-draft-banner p{flex-direction:column;align-items:flex-start;gap:4px;padding:8px 18px 10px}
+}
 .page-shell{max-width:1220px;padding:28px 32px 60px}
 .page-layout{grid-template-columns:minmax(0,820px) 190px;gap:42px}
 p{margin-bottom:14px}
