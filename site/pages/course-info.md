@@ -60,7 +60,7 @@ All course materials, including lecture notes, readings, assignments, and datase
 
 ## Workload
 
-This is a 3-credit upper-division course. Expect about 6 to 9 hours per week outside of class for reading, problem sets, implementation, and exam preparation.
+This is a 3-credit upper-division course. Plan for about 6 hours a week outside class for reading, problem sets, coding, and exam preparation. Lighter weeks may take closer to 3 hours, and a longer problem set or an upcoming exam may take more time. [University of Utah credit-hour guidance](https://registrar.utah.edu/scheduling/classes/contact-hours.php)
 
 ## Attendance
 
