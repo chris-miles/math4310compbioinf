@@ -516,11 +516,11 @@ def render(page: dict, lectures: list[dict]) -> None:
     doc = walk(page["doc"], links)
     if page["meta"].get("nocite") or '"t": "Cite"' in json.dumps(doc):
         doc = cite(doc)
-    nav = [("Schedule", "index.html#course-schedule"),
+    nav = [("Schedule", "index.html"),
            ("Course info", "course-info.html"),
            ("Reference", "appendices/computing-math-reference.html"),
            ("Search", "search.html")]
-    section = "index.html#course-schedule" if route == "index.html" or route.startswith(("lessons/", "assignments/")) else route
+    section = "index.html" if route.startswith(("lessons/", "assignments/")) else route
     if route.startswith("appendices/"):
         section = "appendices/computing-math-reference.html"
     navhtml = "".join(f'<a href="{prefix}{url}"' + (' aria-current="page"' if section == url else '') + f'>{label}</a>' for label, url in nav)

@@ -161,6 +161,8 @@ def main():
         errors.append("Expected two midterms and one flex meeting")
     if [m["date"] for m in events if m["event"] == "Flex"] != ["2027-04-26"]:
         errors.append("Expected Flex on April 26")
+    if 'href="index.html" aria-current="page">Schedule</a>' not in home:
+        errors.append("The main Schedule link must open the top of the homepage")
     if 'href="appendices/computing-math-reference.html">Reference</a>' not in home:
         errors.append("Missing reference page in main navigation")
     if errors:
