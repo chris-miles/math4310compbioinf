@@ -67,7 +67,7 @@ body{font-size:17px;line-height:1.55}
   font-size:.875rem;
   white-space:nowrap;
 }
-.course-draft-icon{font-size:1rem;line-height:1}
+.course-draft-banner .label-icon{margin:0}
 @media(max-width:760px){
   .course-draft-banner p{flex-direction:column;gap:4px;padding:8px 18px 10px}
 }

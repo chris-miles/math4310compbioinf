@@ -536,12 +536,13 @@ def render(page: dict, lectures: list[dict]) -> None:
                 pagination += f'<a href="{relative(other["route"], route)}"><span>{label}</span>{html.escape(other["title"])}</a>'
     meta = {"title": page["title"], "subtitle": page["meta"].get("subtitle", ""),
             "root": prefix, "repository": CONFIG["repository"], "nav": navhtml,
+            "draft-banner-icon": label_icon("Caution"),
             "pageclass": "home" if route == "index.html" else "reading",
             "eyebrow": "University of Utah · Spring 2027" if route == "index.html" else "MATH 4310 · Computational Bioinformatics",
             "breadcrumb": breadcrumb, "pagination": pagination,
             "source": CONFIG["repository"] + "/blob/main/" + page["path"].relative_to(ROOT).as_posix()}
     doc["meta"].update({key: {"t": "MetaString", "c": str(value)} for key, value in meta.items()})
-    for key in ("nav", "breadcrumb", "pagination"):
+    for key in ("nav", "breadcrumb", "pagination", "draft-banner-icon"):
         doc["meta"][key] = {"t": "MetaBlocks", "c": [raw(meta[key])]}
     args = ["-f", "json", "-t", "html5", "--standalone", "--template", str(ROOT / "site/template.html"),
             "--mathjax=https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js", "--highlight-style=tango"]
