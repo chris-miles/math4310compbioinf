@@ -18,6 +18,7 @@ class Page(HTMLParser):
         self.links = []
         self.errors = []
         self.h1 = 0
+        self.draft_banners = 0
         self.feed(path.read_text(encoding="utf-8"))
 
     def handle_starttag(self, tag, attrs):
@@ -28,6 +29,8 @@ class Page(HTMLParser):
             self.ids.add(attrs["id"])
         if tag == "h1":
             self.h1 += 1
+        if "course-draft-banner" in (attrs.get("class") or "").split():
+            self.draft_banners += 1
         if tag == "img" and not attrs.get("alt"):
             self.errors.append("Image has no alternative text")
         for key in ("href", "src"):
@@ -39,11 +42,15 @@ def main():
     pages = {p.resolve(): Page(p) for p in OUT.rglob("*.html")}
     errors = []
     assert pages, "Build the site first"
+    redirects = json.loads((ROOT / "site/lesson_redirects.json").read_text(encoding="utf-8"))
+    redirect_paths = {Path("lessons") / filename for filename in redirects}
     for path, page in pages.items():
         name = path.relative_to(OUT)
         errors.extend(f"{name}: {error}" for error in page.errors)
         if page.h1 != 1:
             errors.append(f"{name}: expected one main heading, found {page.h1}")
+        if name not in redirect_paths and page.draft_banners != 1:
+            errors.append(f"{name}: expected one work-in-progress banner, found {page.draft_banners}")
         text = path.read_text(encoding="utf-8")
         if re.search(r"@(def|thm|lem|cor|prp|exm|exr|fig|eq|tbl)-[\w-]+", text):
             errors.append(f"{name}: unresolved cross-reference")
