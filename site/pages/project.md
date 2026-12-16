@@ -32,7 +32,8 @@ Submit your written work through Canvas. The project is worth **30% of your cour
 |:--|:--|--:|
 | <!-- PROJECT_PROPOSAL --> | Preliminary proposal | 5% |
 | <!-- PROJECT_PLAN --> | Project plan | 5% |
-| <!-- PROJECT_REPORT --> | Final writeup and in-class presentation | 20% combined |
+| <!-- PROJECT_REPORT --> | Final writeup | 10% |
+| Starting <!-- PROJECT_REPORT --> | In-class presentation | 10% |
 
 ### Preliminary proposal
 
@@ -66,4 +67,4 @@ Think about one thing you’d like your classmates to understand by the time you
 
 - **Proposal and plan.** Have you identified a connection to class and worked out a feasible way to investigate a specific question?
 - **Writeup.** Is your explanation of the method mathematically accurate? Can I follow what you did, see the evidence for your conclusions and tell where your own work begins?
-- **Presentation.** Could a classmate who hasn’t read the paper explain the main idea and why your result matters?
+- **Presentation.** Could a classmate who hasn’t read the paper explain what question the authors were asking and how the method helps answer it?

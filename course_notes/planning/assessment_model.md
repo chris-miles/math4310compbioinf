@@ -4,4 +4,4 @@ Ten problem sets count for 20%, the best five of six in-class quizzes for 40%, t
 
 Quizzes ask students to reason independently about familiar homework problems. Use small calculations, predictions and counterexamples. For computational work, ask what error a check would catch and what it could miss.
 
-The project connects a paper to a course method. Students propose a question (5%), explain the method and plan an independent check (5%), then report and present their findings (20% combined).
+The project connects a paper to a course method. Students propose a question (5%), explain the method and plan an independent check (5%), then submit a writeup (10%) and present to the class (10%).

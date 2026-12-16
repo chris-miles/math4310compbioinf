@@ -61,7 +61,7 @@ The [course schedule](../index.html#course-schedule) lists lecture topics, assig
 
 **Quizzes.** Quizzes cover variations on homework problems and take 20–25 minutes at the start of class. Work individually on paper without electronic devices. There are no midterms or final exam.
 
-**[Final project](../project.html).** Choose a research paper, connect its method to an idea from class and test one of its claims. The proposal counts for 5%, the method and investigation plan for 5%, and the report and short in-person presentation together for 20%.
+**[Final project](../project.html).** Choose a research paper, connect its method to an idea from class and test one of its claims. The proposal and project plan each count for 5% of your course grade. The final writeup and in-class presentation each count for 10%.
 
 **Participation.** Come to class regularly and take part in the exercises. Working through examples with a classmate counts just as much as speaking in a discussion. At the end of the semester, give yourself a score out of 10 and briefly explain it with examples. I don’t take attendance.
 

@@ -15,6 +15,10 @@
 
 The prose, code, figure, and schematic style guides in course_notes/style/ govern the notes. Pandoc and Python build the website from Markdown. The builder supports the cross-reference labels and chunk options described below.
 
+## Voice on course pages
+
+Use [the project page](pages/project.md) as a model for student-facing guidance. Write as you’d speak to a student in office hours. Explain why the work is worth doing, say what you expect, and make clear where students have room to choose. A question you’d actually ask a student often makes a good grading criterion.
+
 ## Release a lecture or assignment
 
 Each lecture and assignment has YAML front matter:
