@@ -584,17 +584,20 @@ def catalogs() -> dict[str, str]:
             return f'<a href="{directory}/{path.stem}.html">{html.escape(label)}</a>'
         return unavailable(label)
 
+    def lesson_label(coverage):
+        coverage = html.escape(coverage)
+        noun = "Lessons" if "–" in coverage else "Lesson"
+        return (f' <small class="ps-coverage" title="{noun} {coverage}">'
+                  f'<span aria-hidden="true">L{coverage}</span>'
+                  f'<span class="sr-only">{noun} {coverage}</span></small>')
+
     def problem_set(group, show_date=True):
         assignment = group["assignment"]
         if not assignment:
             return ""
         item = assignments.get(assignment["id"])
         label = entry(item, "assignments", assignment["label"]) if item else unavailable(assignment["label"])
-        coverage = html.escape(assignment["coverage"])
-        noun = "Lessons" if "–" in coverage else "Lesson"
-        label += (f' <small class="ps-coverage" title="{noun} {coverage}">'
-                  f'<span aria-hidden="true">L{coverage}</span>'
-                  f'<span class="sr-only">{noun} {coverage}</span></small>')
+        label += lesson_label(assignment["coverage"])
         if not show_date:
             return label
         due = date.fromisoformat(assignment["due"])
@@ -608,6 +611,15 @@ def catalogs() -> dict[str, str]:
     groups = []
     assignment_items = []
     due = {w["assignment"]["due"]: w for w in schedule_data["weeks"] if w["assignment"]}
+    coverage_by_set = {int(w["assignment"]["label"].split()[-1]): w["assignment"]["coverage"]
+                       for w in due.values()}
+
+    def quiz_coverage(item):
+        first, *last = item.split("(PS ")[1].removesuffix(")").split("–")
+        start = coverage_by_set[int(first)].split("–")[0]
+        end = coverage_by_set[int(last[0] if last else first)].split("–")[-1]
+        return start if start == end else f"{start}–{end}"
+
     modules = {n: m for m in schedule_data["modules"] for n in m["lessons"]}
     current_module = None
 
@@ -647,7 +659,8 @@ def catalogs() -> dict[str, str]:
                 dates.append(f"- {day:%a %b} {day.day} · {label}")
                 for item in label.split(" · "):
                     if item.startswith("Quiz "):
-                        work.append(f'<strong title="{item}">{item.split(" (")[0]}</strong>')
+                        quiz = f'<strong title="{item}">{item.split(" (")[0]}</strong>'
+                        work.append(f'<span class="quiz">{quiz}{lesson_label(quiz_coverage(item))}</span>')
                     else:
                         text = item.removesuffix(" due").replace("Preliminary project proposal", "Project proposal")
                         if "project" in meeting:
@@ -656,7 +669,7 @@ def catalogs() -> dict[str, str]:
             stamp = date_cell(iso, meeting.get("changed"))
             rows.append(f'<tr{anchor}>{stamp}<td><div class="class-topic">'
                         f'<span>{number}</span><div>{topic}</div></div></td>'
-                        f'<td>{" · ".join(work)}</td></tr>')
+                        f'<td>{"<br>".join(work)}</td></tr>')
             anchor = ""
         if week["assignment"]:
             assignment_items.append('<li><h2>Week ' + str(week["week"]) + ' · ' + html.escape(week["topic"]) + '</h2>' + problem_set(week) + '</li>')

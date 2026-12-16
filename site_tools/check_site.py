@@ -181,8 +181,10 @@ def main():
         label = meeting.get("assessment", meeting.get("detail", ""))
         markup = " ".join(rows.get(meeting["date"], "").split())
         row = re.sub(r"<[^>]*>", "", markup)
-        if label.startswith("Quiz ") and f'title="{label.split(" · ")[0]}"' not in markup:
-            errors.append("Incorrect quiz coverage: " + label)
+        if label.startswith("Quiz "):
+            quiz = label.split(" · ")[0]
+            if f'title="{quiz}"' not in markup or not re.search(r'</strong>\s*<small class="ps-coverage".*?>L[0-9–]+</span>', markup):
+                errors.append("Incorrect quiz coverage: " + label)
         if label not in " ".join(syllabus.split()) or any(
             part.split(" (PS ")[0].removeprefix("Preliminary ").removesuffix(" due").lower() not in row.lower()
             for part in label.split(" · ")
