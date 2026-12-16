@@ -226,3 +226,6 @@ pre.output::before{content:"Output";display:block;margin-bottom:6px;font:700 11p
 .ref-backlinks{white-space:nowrap;margin-left:.3em}.ref-backlinks a{color:var(--muted);text-decoration:none;padding:0 .2em}.ref-backlinks a:hover,.ref-backlinks a:focus-visible{color:var(--red);text-decoration:underline}
 @media(max-width:420px){.refs-body{padding-left:0}}
 @media print{.cite-preview,.ref-backlinks,.ref-short{display:none!important}.ref-url{display:inline}#refs .ref-link{white-space:normal}.cite-sup>a{color:inherit}.refs-fold>summary{padding-left:0;text-indent:0}.refs-fold>summary::before{display:none}.refs-body{padding-left:0}:is(.cite-sup>a,#refs .csl-entry):target{background:none;box-shadow:none}}
+
+.course-table .schedule-item:has(.assessment){flex-wrap:wrap}
+.course-table .assessment{flex-basis:100%;font-size:.9em;font-weight:600}

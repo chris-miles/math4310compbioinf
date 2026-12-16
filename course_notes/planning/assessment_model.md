@@ -1,10 +1,7 @@
-# Assessment Model
+# Assessment model
 
-The approved schedule contains ten problem sets and two in-class midterms. Midterm 1 is February 24 and covers Lessons 1–7; Midterm 2 is March 31 and covers Lessons 8–14. Each follows the last homework deadline for its covered material by one week. See [the lesson calendar](lesson_calendar.md).
+Ten problem sets count for 20%, the best five of six in-class quizzes for 40%, the project for 30% and self-assessed participation for 10%. See the [calendar](lesson_calendar.md) for tentative dates. There is no final exam.
 
-Assessment weights, project format, and any final assessment remain undecided. April 26 is Flex; no project presentation meetings or finals-week project deadline are reserved. Do not treat earlier project-weight proposals as policy.
+Quizzes ask students to reason independently about familiar homework problems. Use small calculations, predictions and counterexamples. For computational work, ask what error a check would catch and what it could miss.
 
-Exams should assess individual reasoning through small recurrences, alignment tables and traceback, assembly graphs, sequence likelihoods, HMM calculations, and tree inference. Avoid long code, memorized tool names, or large biological vocabulary. PCA, single-feature comparisons, FDR, clustering, and dynamics are covered by later problem sets and class practice.
-
-Any future project decision should specify its purpose, workload, grading, collaboration format, and dates before student-facing requirements are added. A bounded dataset, one course method, an independent validation case, and an explanation of limitations are useful design criteria if that option is adopted.
-
+The project connects a paper to a course method. Students propose a question (5%), explain the method and plan an independent check (5%), then report and present their findings (20% combined).

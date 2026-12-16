@@ -2,7 +2,7 @@
 
 Spring 2027, Monday and Wednesday, 80 minutes per meeting. The public schedule in `site/schedule.json` is the date source of truth.
 
-The teaching term is January 11 through April 27. January 18 and February 15 are Monday holidays; spring break removes March 8 and 10. This leaves **27 meetings: 24 lessons, two midterms, and one Flex day on April 26**. Projects remain undecided; no presentation days are reserved.
+The teaching term is January 11 through April 27. January 18 and February 15 are Monday holidays; spring break removes March 8 and 10. There are 24 lessons and three project sessions. Six meetings begin with a short quiz. Dates are tentative.
 
 Calendar checked against the [University calendar](https://registrar.utah.edu/academic-calendars/pdf-academic-calendars/main_and_online_2026_2027.pdf).
 
@@ -15,31 +15,33 @@ Calendar checked against the [University calendar](https://registrar.utah.edu/ac
 | 3 | 2027-01-27 | Lesson 5: Affine Gaps and Seed-and-Extend |
 | 4 | 2027-02-01 | Lesson 6: Reads, k-mers, and de Bruijn Graphs |
 | 4 | 2027-02-03 | Lesson 7: Eulerian Paths, Repeats, and Assembly Errors |
-| 5 | 2027-02-08 | Lesson 8: Probability and Markov Chains for DNA |
+| 5 | 2027-02-08 | Quiz 1 (PS 1–2) · Lesson 8: Probability and Markov Chains for DNA |
 | 5 | 2027-02-10 | Lesson 9: CpG Islands and Likelihood Ratios |
 | 6 | 2027-02-17 | Lesson 10: Hidden Markov Models |
 | 7 | 2027-02-22 | Lesson 11: Viterbi Decoding |
-| 7 | 2027-02-24 | Midterm 1: Lessons 1–7 |
-| 8 | 2027-03-01 | Lesson 12: Uncertainty in HMMs: Forward-Backward |
+| 7 | 2027-02-24 | Quiz 2 (PS 3–4) · Project workshop · Choosing a paper |
+| 8 | 2027-03-01 | Project proposal due · Lesson 12: Uncertainty in HMMs: Forward-Backward |
 | 8 | 2027-03-03 | Lesson 13: Evolutionary Distances and UPGMA |
 | 9 | March 6 to 14 | Spring break; no class |
-| 10 | 2027-03-15 | Lesson 14: Parsimony and Fitch’s Algorithm |
+| 10 | 2027-03-15 | Quiz 3 (PS 5) · Lesson 14: Parsimony and Fitch’s Algorithm |
 | 10 | 2027-03-17 | Lesson 15: Gene Expression and PCA |
 | 11 | 2027-03-22 | Lesson 16: PCA in Practice |
 | 11 | 2027-03-24 | Lesson 17: Comparing Biological Conditions |
 | 12 | 2027-03-29 | Lesson 18: Multiple Testing and False Discovery Rates |
-| 12 | 2027-03-31 | Midterm 2: Lessons 8–14 |
-| 13 | 2027-04-05 | Lesson 19: Distances, Clustering, and Neighborhood Graphs |
+| 12 | 2027-03-31 | Quiz 4 (PS 6–7) · Project workshop · Checking a claim |
+| 13 | 2027-04-05 | Method and investigation plan due · Lesson 19: Distances, Clustering, and Neighborhood Graphs |
 | 13 | 2027-04-07 | Lesson 20: Single-Cell Data and Embeddings |
-| 14 | 2027-04-12 | Lesson 21: ODE Models of Gene Regulation |
+| 14 | 2027-04-12 | Quiz 5 (PS 8) · Lesson 21: ODE Models of Gene Regulation |
 | 14 | 2027-04-14 | Lesson 22: Biological Switches and Cell States |
 | 15 | 2027-04-19 | Lesson 23: Biological Dynamics and Noisy Measurements |
 | 15 | 2027-04-21 | Lesson 24: Neural Networks and Autoencoders |
-| 16 | 2027-04-26 | Flex |
+| 16 | 2027-04-26 | Quiz 6 (PS 9–10) · Final project and participation self-assessment due · Project presentations |
 
 ## Assessment timing
 
-Midterm 1 is February 24 and covers Lessons 1–7; assembly homework is due February 17. Midterm 2 is March 31 and covers Lessons 8–14; phylogenetics homework is due March 24. Each exam follows its last relevant homework deadline by one week. Later lessons proceed during the study interval without entering exam coverage.
+Each quiz follows the problem sets listed above. Announce quiz and deadline changes in Canvas and record them on the schedule.
+
+Additional presentations if needed on Tuesday, May 4, 3:30–5:30 pm.
 
 Ten problem sets are released after their required material is taught. The week containing an assignment entry in the site schedule is its release week. Canvas is the submission authority.
 
@@ -56,7 +58,7 @@ Ten problem sets are released after their required material is taught. The week 
 | 9 | 2027-04-07 | 2027-04-14 | Clustering and embeddings (19–20) |
 | 10 | 2027-04-14 (supplement April 19) | 2027-04-21 | Gene regulation, switches, and noisy measurements (21–23) |
 
-PS10 should remain compact: release the regulation and stability problems April 14, then add a short supplied-data interpretation after Lesson 23 on April 19. If the set already fills its workload budget, keep that exercise as ungraded class practice. Its April 21 deadline leaves only two days for that final part; avoid requiring a new stochastic simulation implementation. April 26 remains Flex for review, completion, or an activity chosen later. Project format, checkpoints, deadlines, and assessment weights remain undecided.
+PS10 should remain compact: release the regulation and stability problems April 14, then add a short supplied-data interpretation after Lesson 23 on April 19. If the set already fills its workload budget, keep that exercise as ungraded class practice. Its April 21 deadline leaves only two days for that final part; avoid requiring a new stochastic simulation implementation.
 
 ## Boundaries of the new lessons
 

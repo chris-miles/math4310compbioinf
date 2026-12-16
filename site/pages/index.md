@@ -16,4 +16,8 @@ toc: false
 
 :::
 
+Dates are tentative. Check here for changes to lectures, quizzes and deadlines. I’ll also announce quiz and deadline changes in Canvas.
+
+<!-- SCHEDULE_UPDATES -->
+
 <!-- WEEKLY_SCHEDULE -->

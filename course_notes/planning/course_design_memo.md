@@ -82,7 +82,7 @@ The approved lesson order is:
 3. Phylogenetics.
 4. Omics linear algebra and statistics.
 5. Compact systems-biology modeling.
-6. A closing machine-learning lesson and a Flex meeting.
+6. A closing machine-learning lesson and project presentations.
 
 This order lets the first half build a coherent "sequences as structured strings" story. The second half then moves from trees to matrices to models.
 
@@ -125,16 +125,16 @@ Risk: math students lack biological intuition.
 
 Control: every module starts with a biological question and a toy dataset. Failure-mode reflections should force students to connect assumptions to real data.
 
-Risk: an optional project, if adopted, sprawls.
+Risk: the project sprawls.
 
-Control if adopted: bound the project to one course method, one documented dataset, one validation check, and one limitation. Define grading and workload before assigning it.
+Control: bound the project to one course method, one documented dataset, one validation check, and one limitation. Define grading and workload before assigning it.
 
 ## Current lesson allocation and assessment decisions
 
-There are 24 lessons: alignment/scoring 5, assembly 2, Markov chains/HMMs 5, phylogenetics 2, omics 6, biological dynamics 3, and machine learning 1. Two midterms and an April 26 Flex day complete the 27 meetings.
+There are 24 lessons: alignment/scoring 5, assembly 2, Markov chains/HMMs 5, phylogenetics 2, omics 6, biological dynamics 3, and machine learning 1. Two workshops and April 26 presentations complete the 27 meetings.
 
 Lesson 17, Comparing Biological Conditions, uses expression measurements to teach one-feature effect size, biological replication and variability, a null hypothesis, and label permutation. Lesson 18 begins where that ends: simultaneous discoveries, FDP/FDR, and Benjamini–Hochberg. Neither lesson requires a full differential-expression assay workflow.
 
 Lesson 21 develops gene-regulation ODEs. Lesson 22 connects nonlinear feedback, stability, and switches to cell states. Lesson 23 distinguishes process noise and measurement noise, briefly separates intrinsic from extrinsic biological variability, and connects hidden dynamics to noisy observations through a state-space formulation. Kalman filtering is outside scope. Lesson 24, Neural Networks and Autoencoders, covers fitting by gradient descent, one small neural network, autoencoders and their relation to PCA, and a short table of current model families; it is not assessed.
 
-Ten problem sets and two midterms are scheduled. Midterm 1 covers Lessons 1–7 and Midterm 2 covers Lessons 8–14. Projects, assessment weights, and any final assessment remain undecided; no presentation days are reserved. See `lesson_calendar.md` and `assessment_model.md`.
+See `lesson_calendar.md` and `assessment_model.md` for problem sets, quizzes, participation and the project.

@@ -31,9 +31,9 @@ Change **published: false** to **published: true** to make the title clickable i
 
 Only set this flag after reviewing the page. Each source file's `published` field controls its release status; the generated lecture and assignment catalogs show what is available.
 
-The schedule has broad modules and compact weekly rows. Edit `site/schedule.json`: `modules` groups lesson numbers by subject, and each week's `meetings` assigns one lesson or event to each actual class date. The week's `lessons` list must agree with those meetings. A week may cross a module boundary. The builder displays each meeting date, including two midterms and the April 26 Flex day. The checker requires exactly one event on every available Monday or Wednesday, with holidays and spring break excluded. There are 27 meetings: 24 lessons, two midterms, and one Flex day, plus ten problem sets.
+The schedule has broad modules and compact weekly rows. Edit `site/schedule.json`: `modules` groups lesson numbers by subject, and each week's `meetings` assigns one lesson or event to each actual class date. The week's `lessons` list must agree with those meetings. A week may cross a module boundary. Use `assessment` on a meeting for a quiz or project deadline. The homepage and syllabus share these dates. Put finals-period presentations in `finals`.
 
-Set `assignment` to null for a week without a release. An assignment entry has an ID, label, and due date; Canvas controls submission details. The ID matches its filename without `.md`; entries without a released source remain unlinked. The homepage, lecture index, and assignment catalog share this schedule. April 21 is Lesson 24: Neural Networks and Autoencoders; April 26 is Flex. Projects and any related deadlines remain undecided.
+Set `assignment` to null for a week without a release. An assignment entry has an ID, label, and due date; Canvas controls submission details. The ID matches its filename without `.md`; entries without a released source remain unlinked. The homepage, lecture index, and assignment catalog share this schedule.
 
 ## Markdown and mathematics
 
@@ -134,3 +134,11 @@ Renamed lesson URLs are maintained in `site/lesson_redirects.json`, which maps e
 Edit the Markdown sources listed above. Earlier Quarto sources and configuration are available in Git history. The current build does not use `.qmd` files, assignment mirrors, or Quarto output.
 
 `_site/` is generated and ignored. Older local checkouts may also contain ignored `course_notes/_book*/`, `course_notes/_freeze/`, `course_notes/.quarto/`, and `course_notes/assignments/` directories from Quarto builds. These are not active sources. Keep local backups and reference materials in ignored locations; do not add generated output to Git.
+
+## Schedule updates and archives
+
+When a date changes, update the schedule and planning calendar. Prepend a dated string with the old and new dates to `updates` in schedule.json. Announce quiz and deadline changes in Canvas and adjust submission dates there. The homepage hides the updates section while the list is empty.
+
+After building and checking, run `python site_tools/package_site.py` once to prepare the semester folders under _site. Rebuild before packaging again. The root follows the active offering. Use its permanent syllabus link for CIS.
+
+At rollover, tag the final source revision with the offering slug. Attach a ZIP of the checked semester folder’s contents (index.html at the ZIP root) as `site.zip` to that GitHub release. Add the slug to `archives` in site/config.json, then change `offering` and refresh term settings, dates and calendar checks. The packager restores those snapshots on every deployment.

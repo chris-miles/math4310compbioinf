@@ -1,10 +1,10 @@
 # Optional Project On-Ramp
 
-Status: optional project ideas. Projects remain undecided; this public document establishes no deliverables, grade weight, team requirement, or timetable.
+See the [calendar](lesson_calendar.md) for project milestones. The ideas below are optional.
 
 ## The Problem
 
-If a substantial final project is adopted, it is only fair if students can begin before the last third of the course. But students do not know HMMs, PCA, FDR, phylogenetics, or ODEs at the start. If the project begins only after those topics are taught, the project becomes rushed. If it begins too early, students are choosing methods they do not yet understand.
+Students should begin before the last third of the course. But students do not know HMMs, PCA, FDR, phylogenetics, or ODEs at the start. If the project begins only after those topics are taught, the project becomes rushed. If it begins too early, students are choosing methods they do not yet understand.
 
 The solution is to separate project work into stages:
 

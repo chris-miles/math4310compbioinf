@@ -1,8 +1,6 @@
 # Homework and Project Plan
 
-The date source of truth is [the lesson calendar](lesson_calendar.md), mirrored in site/schedule.json. The class meets Monday and Wednesday; holidays reduce the available meetings. There are ten problem sets, two in-class midterms, and one Flex day on April 26; project format remains undecided.
-
-Schedule each midterm one week after the last homework deadline for its covered material. Later lessons can proceed during that interval without entering the exam coverage. Midterm 1 covers Lessons 1–7; Midterm 2 covers Lessons 8–14.
+See the [calendar](lesson_calendar.md) for tentative dates and quiz coverage. Vary a homework input or assumption and ask for a prediction, small calculation or diagnosis on paper. Keep each quiz within 20–25 minutes.
 
 ## Evidence and workload
 
@@ -33,7 +31,7 @@ PS6 should not require students to implement Viterbi, forward, backward, and mod
 
 PS2 supplies a working traceback function. Required work combines a hand traceback, compact score-table implementation, and independent rescoring/input-reconstruction checks; implementing traceback from scratch and comparing scoring systems are enrichment. This keeps the assignment within Lesson 3's main teaching scope.
 
-PS5 and PS8 are released shortly before midterms covering earlier material. Keep both sets compact and allow students to begin the new work after the exam; the release date does not imply immediate completion. PS8's four lessons should produce one small connected analysis rather than four separate implementations.
+Keep PS5 and PS8 compact during project workshops. PS8’s four lessons should produce one small connected analysis rather than four separate implementations.
 
 Lesson 17 develops a single-feature comparison, biological replication, effect size, and a permutation null. Lesson 18 handles many comparisons, FDP/FDR, and BH. PS8 should reinforce that boundary without adding a full assay workflow.
 
@@ -47,15 +45,15 @@ The small public reference in data/phix174-NC_001422.1.fasta is available for la
 
 ## Optional project ideas
 
-Projects remain undecided. The following ideas do not establish project requirements, teams, deadlines, or grade weights.
+Students explain a paper’s method and check one claim independently. A worked example, counterexample or small reproduction can serve as evidence. Implementation is optional.
 
 A feasible project uses one course method, a small public or synthetic dataset, an independent validation case, and a reproducible explanation of what the result does and does not establish.
 
 A useful starter gives students the biological question, input format, baseline task, and an attainable validation check. Alignment, assembly, hidden-region models, evolutionary trees, and expression analysis are suitable tracks. Gene-regulation projects need more scaffolding because that material arrives late.
 
-If a project is adopted, release curated choices early enough for students to explore the data and method. No project checkpoints, presentation dates, final submission deadline, or team requirement is currently scheduled.
+Release curated choices before the first workshop. See the calendar for milestones.
 
-If adopted, a project repository should contain runnable code, appropriate data provenance, a small check with a known answer, actual results, and a README understandable to a peer. Keep restricted data, student records, instructor solutions, and private reference extracts out of the public course repository.
+For computational projects, a submission should contain runnable code, appropriate data provenance, a small check with a known answer, actual results, and a README understandable to a peer. Keep restricted data, student records, instructor solutions, and private reference extracts out of the public course repository.
 
 ## Scope controls
 

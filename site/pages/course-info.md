@@ -12,6 +12,7 @@ toc: true
 | Term | {{term}} |
 | Credits | {{credits}} |
 | Format | {{format}} |
+| Email | [{{email}}](mailto:{{email}}) |
 | Instructor | [Chris Miles](https://profiles.faculty.utah.edu/u0881186) |
 | Meetings | {{meeting_days}}, {{meeting_time}} |
 | Classroom | {{room}} |
@@ -23,7 +24,7 @@ toc: true
 
 MATH 4310 studies the mathematical and algorithmic foundations of bioinformatics. We build and analyze methods for biological data, including sequence alignment, probabilistic models, graph-based genome assembly, dynamical systems, and dimensionality reduction for omics data.
 
-For an informal introduction and a comparison with related Utah courses, see [What is this class about?](about-course.html).
+For an informal introduction and a comparison with related Utah courses, see [What is this class about?](../about-course.html).
 
 ## Prerequisites
 
@@ -41,6 +42,7 @@ Upon successful completion of this course, students will be able to:
 - Implement and interpret probabilistic models, including Markov Chains and Hidden Markov Models (HMMs), to solve problems like gene finding.
 - Explain how graph theory (e.g., de Bruijn graphs) provides a scalable solution to the problem of genome assembly from short-read sequencing data.
 - Use linear algebra to justify dimensionality reduction techniques (PCA/SVD) for transcriptomics and formulate simple dynamical systems models for gene regulatory networks.
+- Check a computational result independently and explain what biological conclusions the evidence supports.
 
 ## Durable skills
 
@@ -56,24 +58,40 @@ Durable skills are transferable, long-lasting abilities that hold up across disc
 
 ## Course materials and submissions
 
-All course materials, including lecture notes, readings, assignments, and datasets, will be posted on this site. Submit assignments through Canvas; grades will also be posted there.
+The [course schedule](../index.html#course-schedule) lists lecture topics, assigned notes and problem set deadlines. Read the corresponding lesson for each meeting. No textbook purchase is required. Submit work and check grades in Canvas.
 
-## Workload
+## Assessment
 
-This is a 3-credit upper-division course. Plan for about 6 hours a week outside class for reading, problem sets, coding, and exam preparation. Lighter weeks may take closer to 3 hours, and a longer problem set or an upcoming exam may take more time. [University of Utah credit-hour guidance](https://registrar.utah.edu/scheduling/classes/contact-hours.php)
+| Work | Course grade |
+|:--|--:|
+| Ten problem sets, 2% each | 20% |
+| Six in-class quizzes, best five at 8% each | 40% |
+| Final project | 30% |
+| Participation | 10% |
 
-## Attendance
+There are no midterms or final exam.
 
-Regular attendance is expected. Class meetings include derivations, examples, and live coding that may not be fully reproduced in posted materials. If you miss class, you are responsible for catching up using materials on this site and classmates’ notes.
+**Problem sets.** Work through small examples by hand and apply methods to biological data. Show your reasoning and check your results. For example, if your program reports an optimal alignment, try a tiny case where you can establish the best possible score by hand. Explain what mistake your check could catch.
+
+**Quizzes.** Each quiz takes about 20–25 minutes at the start of class. Work individually on paper without electronic devices. Expect variations on homework questions. You might predict how a change in a model affects the answer or diagnose an incorrect result. Your lowest quiz score drops automatically.
+
+**Final project.** Choose a research paper and explain how its method extends an idea from class. Submit a proposal (5%), an explanation of the method and a plan for checking one claim (5%), and a final report with a short in-person presentation (20% combined). Present your method and one result to the class on April 26 or, if needed, during the finals period listed below. I’ll announce the speaking order in Canvas. In the report, carry out your check and explain what you learned. You might work through a small example, construct a counterexample or reproduce part of a figure. Writing a new implementation is optional.
+
+## Preliminary dates
+
+Lecture dates, quiz dates, coverage and deadlines may change. The [course schedule](../index.html#course-schedule) shows the current plan and dated updates. I’ll also announce quiz and deadline changes in Canvas. PS refers to the problem sets covered by each quiz.
+
+<!-- ASSESSMENT_DATES -->
+
+## Workload and participation
+
+Plan for about six hours outside class each week for this three-credit course. That includes reading, problem sets, quiz preparation and project work. [University credit-hour guidance](https://registrar.utah.edu/scheduling/classes/contact-hours.php)
+
+Regular attendance is expected. At the end of the semester, give yourself a participation score from 0 to 10 and briefly justify it with examples from class. Working through examples, comparing approaches with classmates and asking questions all count. You can participate fully without speaking in front of the class. I won’t keep an attendance log.
 
 ## Tools, data, and AI use
 
-You may use AI coding assistants and existing software tools when an assignment permits them, but you remain responsible for the correctness and interpretation of your work.
-
-- Disclose AI-assisted coding, external libraries, and outside tools when they affect your submitted work.
-- Verify outputs with tests, derivations, hand-checkable examples, or comparisons to known answers.
-- Be prepared to explain how your implementation matches the mathematical recurrence, model, or algorithmic idea used in class.
-- Do not submit AI-generated explanations, proofs, or code you do not understand.
+You may use course code, libraries and AI assistants on problem sets and the project. AI use is optional. Briefly identify the tools you used, what they contributed and how you checked the result. You are responsible for explaining your reasoning and the code you submit. A second answer from an AI assistant alone does not establish correctness.
 
 Undisclosed or inappropriate use of AI or other tools may be treated as academic misconduct under [University Policy 6-410](https://regulations.utah.edu/academics/6-410.php).
 
@@ -87,4 +105,6 @@ Undisclosed or inappropriate use of AI or other tools may be treated as academic
 
 :::
 
-Assessment weights and remaining syllabus details will be posted before the semester begins.
+## University policies
+
+The University of Utah’s [mandatory institutional policies](https://cte.utah.edu/instructor-education/syllabus/institutional-policies.php) apply to this course.

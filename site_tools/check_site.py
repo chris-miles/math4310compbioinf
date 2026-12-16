@@ -156,11 +156,13 @@ def main():
             errors.append("Lesson list disagrees with meetings in week " + str(week["week"]))
         if any(not week["date_start"] <= m["date"] <= week["date_end"] for m in week["meetings"]):
             errors.append("Meeting lies outside its calendar week")
-    events = [m for m in meetings if "event" in m]
-    if len(events) != 3 or sum("Midterm" in m["event"] for m in events) != 2:
-        errors.append("Expected two midterms and one flex meeting")
-    if [m["date"] for m in events if m["event"] == "Flex"] != ["2027-04-26"]:
-        errors.append("Expected Flex on April 26")
+    syllabus = (OUT / "syllabus/index.html").read_text(encoding="utf-8")
+    labels = [m["assessment"] for m in meetings if "assessment" in m]
+    if [label.split()[1] for label in labels if label.startswith("Quiz ")] != list("123456"):
+        errors.append("Expected six quizzes in order")
+    for label in labels + [schedule["finals"]]:
+        if any(label not in " ".join(page.split()) for page in (home, syllabus)):
+            errors.append("Missing assessment: " + label)
     if 'href="index.html" aria-current="page">Schedule</a>' not in home:
         errors.append("The main Schedule link must open the top of the homepage")
     if 'href="appendices/computing-math-reference.html">Reference</a>' not in home:

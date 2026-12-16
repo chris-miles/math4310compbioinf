@@ -208,6 +208,7 @@ def prepare(path: Path, route: str, number: str = "") -> dict:
         body = "These notes are not available yet. Return to the [weekly schedule](" + ("../" * len(Path(route).parent.parts)) + "index.html#course-schedule)."
     for marker, value in CONTENT.items():
         body = body.replace("<!-- " + marker + " -->", value)
+    body = body.replace("course-info.html#", "syllabus/index.html#")
     body = execute_chunks(body, path, route)
     citation_header = ""
     if meta.get("nocite"):
@@ -517,7 +518,7 @@ def render(page: dict, lectures: list[dict]) -> None:
     if page["meta"].get("nocite") or '"t": "Cite"' in json.dumps(doc):
         doc = cite(doc)
     nav = [("Schedule", "index.html"),
-           ("Course info", "course-info.html"),
+           ("Syllabus", "syllabus/index.html"),
            ("Reference", "appendices/computing-math-reference.html"),
            ("Search", "search.html")]
     section = "index.html" if route.startswith(("lessons/", "assignments/")) else route
@@ -589,6 +590,9 @@ def catalogs() -> dict[str, str]:
         return f'<span class="week-number">{week["week"]:02}</span><span class="week-dates">{dates}</span>'
 
     schedule_data = json.loads((ROOT / "site/schedule.json").read_text(encoding="utf-8"))
+    dates = []
+    updates = schedule_data["updates"]
+    CONTENT["SCHEDULE_UPDATES"] = ("### Schedule changes\n\n" + "\n".join("- " + html.escape(item) for item in updates)) if updates else ""
     rows = []
     groups = []
     assignment_items = []
@@ -631,6 +635,10 @@ def catalogs() -> dict[str, str]:
                 content = f'<span class="lesson-number">{n:02}</span>' + entry(lessons[n], "lessons")
             else:
                 content = '<span class="schedule-event">' + html.escape(meeting["event"]) + '</span>'
+            if "assessment" in meeting:
+                label = html.escape(meeting["assessment"])
+                dates.append(f"- {date_label} · {label}")
+                content += f'<span class="assessment">{label}</span>'
             meeting_items.append('<div class="schedule-item"><span class="meeting-date">' + date_label + '</span>' + content + '</div>')
         if week.get("note"):
             meeting_items.append('<div class="calendar-note">' + html.escape(week["note"]) + '</div>')
@@ -644,7 +652,10 @@ def catalogs() -> dict[str, str]:
     files = subprocess.check_output(["git", "ls-files", "-z", "data"], cwd=ROOT).decode().split("\0")
     datasets = [f for f in files if f and Path(f).suffix.lower() in (".csv", ".tsv", ".fasta", ".fa", ".json", ".txt")]
     data_list = '<ul>' + "".join(f'<li><a href="{html.escape(f)}">{html.escape(Path(f).name)}</a></li>' for f in datasets) + '</ul>' if datasets else ''
-    return {"WEEKLY_SCHEDULE": schedule, "LECTURE_CATALOG": "\n\n".join(groups), "ASSIGNMENT_CATALOG": assignment_list, "DATA_CATALOG": data_list, "DATA_STATUS": "Download the datasets below. Small examples are also included directly in the lecture code." if datasets else "There are no downloadable datasets yet. Small examples are included directly in the lecture code."}
+    finals = html.escape(schedule_data["finals"])
+    dates.append("- " + finals)
+    schedule += f"<p>{finals}</p>"
+    return {"ASSESSMENT_DATES": "\n".join(dates), "WEEKLY_SCHEDULE": schedule, "LECTURE_CATALOG": "\n\n".join(groups), "ASSIGNMENT_CATALOG": assignment_list, "DATA_CATALOG": data_list, "DATA_STATUS": "Download the datasets below. Small examples are also included directly in the lecture code." if datasets else "There are no downloadable datasets yet. Small examples are included directly in the lecture code."}
 
 
 def _clear_readonly_and_retry(function, path, _excinfo) -> None:
@@ -686,7 +697,7 @@ def main() -> None:
         pages += [prepare(p, output + p.stem + ".html") for p in sorted((ROOT / directory).glob("*.md")) if p.name != "README.md"]
     pages.append(prepare(ROOT / "course_notes/using-notes.md", "using-notes.html"))
     for p in sorted((ROOT / "site/pages").glob("*.md")):
-        pages.append(prepare(p, p.stem + ".html"))
+        pages.append(prepare(p, "syllabus/index.html" if p.stem == "course-info" else p.stem + ".html"))
     for page in pages:
         render(page, [p for p in lectures if p["meta"].get("published", True)])
         print("Built", page["route"], flush=True)

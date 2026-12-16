@@ -40,6 +40,9 @@ jobs:
       - name: Check links and publication boundaries
         run: python site_tools/check_site.py
 
+      - name: Package current and archived offerings
+        run: python site_tools/package_site.py
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
