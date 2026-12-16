@@ -64,6 +64,9 @@ def package(out, config):
     links = "".join(f'<li><a href="../{slug}/">{slug.replace("-", " ").title()}</a></li>'
                     for slug in offerings)
     index.write_text('<!doctype html><meta charset="utf-8"><title>MATH 4310</title>'
+                     f'<nav aria-label="Main navigation"><a href="../{term}/">Schedule</a> · '
+                     f'<a href="../{term}/syllabus/">Syllabus</a> · '
+                     f'<a href="../{term}/project.html">Project</a></nav>'
                      f'<h1>MATH 4310 offerings</h1><ul>{links}</ul>', encoding="utf-8")
     if config["archives"]:
         home = active / "index.html"

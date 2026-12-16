@@ -52,6 +52,11 @@ def main():
         if name not in redirect_paths and page.draft_banners != 1:
             errors.append(f"{name}: expected one work-in-progress banner, found {page.draft_banners}")
         text = path.read_text(encoding="utf-8")
+        if name not in redirect_paths:
+            nav = re.search(r'<nav aria-label="Main navigation">(.*?)</nav>', text, re.S)
+            target = "../" * len(name.parent.parts) + "project.html"
+            if not nav or not re.search(r'<a href="' + re.escape(target) + r'"[^>]*>Project</a>', nav[1]):
+                errors.append(f"{name}: missing Project in main navigation")
         if re.search(r"@(def|thm|lem|cor|prp|exm|exr|fig|eq|tbl)-[\w-]+", text):
             errors.append(f"{name}: unresolved cross-reference")
         if re.search(r"\{#(?:eq|fig|tbl|def|thm|lem|cor|prp|exm|exr)-", text):
