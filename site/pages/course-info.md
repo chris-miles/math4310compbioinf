@@ -10,9 +10,9 @@ toc: true
 | Course | MATH 4310 · Section {{section}} · Computational Bioinformatics |
 | Class number | {{class_number}} |
 | Term | {{term}} |
-| Credits | {{credits}} (about 6 hours per week outside class) |
+| Credits | {{credits}} |
 | Format | {{format}} |
-| Email | [{{email}}](mailto:{{email}}) |
+| Email | {{contact_email}} |
 | Instructor | [Chris Miles](https://profiles.faculty.utah.edu/u0881186) |
 | Meetings | {{meeting_days}}, {{meeting_time}} |
 | Classroom | {{room_link}} |

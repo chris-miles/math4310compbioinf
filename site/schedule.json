@@ -199,7 +199,7 @@
     },
     {
       "week": 7,
-      "topic": "Viterbi decoding and project workshop",
+      "topic": "Viterbi decoding",
       "lessons": [
         11
       ],
@@ -217,7 +217,7 @@
         },
         {
           "date": "2027-02-24",
-          "event": "Project workshop · Choosing a paper",
+          "event": "Practice and review",
           "assessment": "Quiz 2 (PS 3–4)"
         }
       ]
@@ -240,7 +240,7 @@
         {
           "date": "2027-03-01",
           "lesson": 12,
-          "assessment": "Project proposal due"
+          "assessment": "Preliminary project proposal due"
         },
         {
           "date": "2027-03-03",
@@ -255,7 +255,8 @@
       "assignment": null,
       "date_start": "2027-03-06",
       "date_end": "2027-03-14",
-      "meetings": []
+      "meetings": [],
+      "date_range": "Mar 6–14"
     },
     {
       "week": 10,
@@ -306,7 +307,7 @@
     },
     {
       "week": 12,
-      "topic": "Multiple testing and project workshop",
+      "topic": "Multiple testing",
       "lessons": [
         18
       ],
@@ -324,7 +325,7 @@
         },
         {
           "date": "2027-03-31",
-          "event": "Project workshop · Checking a claim",
+          "event": "Practice and review",
           "assessment": "Quiz 4 (PS 6–7)"
         }
       ]
@@ -347,7 +348,7 @@
         {
           "date": "2027-04-05",
           "lesson": 19,
-          "assessment": "Method and investigation plan due"
+          "assessment": "Project plan due"
         },
         {
           "date": "2027-04-07",
@@ -430,5 +431,8 @@
     ]
   },
   "updates": [],
-  "finals": "Tue May 4, 3:30–5:30 pm · Additional project presentations if needed during the scheduled finals period. Room to be confirmed."
+  "finals": {
+    "date": "2027-05-04",
+    "detail": "3:30–5:30 pm · Additional project presentations if needed (finals period, room TBA)"
+  }
 }

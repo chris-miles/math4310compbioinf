@@ -131,7 +131,7 @@ Control: bound the project to one course method, one documented dataset, one val
 
 ## Current lesson allocation and assessment decisions
 
-There are 24 lessons: alignment/scoring 5, assembly 2, Markov chains/HMMs 5, phylogenetics 2, omics 6, biological dynamics 3, and machine learning 1. Two workshops and April 26 presentations complete the 27 meetings.
+There are 24 lessons: alignment/scoring 5, assembly 2, Markov chains/HMMs 5, phylogenetics 2, omics 6, biological dynamics 3, and machine learning 1. Two review sessions and April 26 presentations complete the 27 meetings.
 
 Lesson 17, Comparing Biological Conditions, uses expression measurements to teach one-feature effect size, biological replication and variability, a null hypothesis, and label permutation. Lesson 18 begins where that ends: simultaneous discoveries, FDP/FDR, and Benjamini–Hochberg. Neither lesson requires a full differential-expression assay workflow.
 

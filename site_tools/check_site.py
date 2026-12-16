@@ -93,8 +93,6 @@ def main():
         errors.append("Expected one heading per broad module")
     if len(re.findall(r'<tr class="module-heading"[^>]*>\s*<th colspan="3">', home)) != len(schedule["modules"]):
         errors.append("Expected every module heading to span the full schedule width")
-    if home.count('class="week-row"') != sum(bool(w['meetings']) for w in weeks):
-        errors.append("Expected one starting row per instructional week")
     lesson_numbers = [n for week in weeks for n in week["lessons"]]
     if sorted(lesson_numbers) != list(range(1, 25)):
         errors.append("Expected each lecture in exactly one weekly row")
@@ -127,8 +125,6 @@ def main():
         errors.append("Schedule dates do not cover the official teaching term")
     if weeks[8]["date_start"] != "2027-03-06" or weeks[8]["date_end"] != "2027-03-14":
         errors.append("Spring break dates do not match the official calendar")
-    if home.count('class="week-dates"') != 16:
-        errors.append("A week is missing its displayed date range")
     if home.count('Problem set') != 10:
         errors.append("Expected 10 problem sets at topic boundaries")
     for path in pages:
@@ -164,9 +160,19 @@ def main():
     labels = [m["assessment"] for m in meetings if "assessment" in m]
     if [label.split()[1] for label in labels if label.startswith("Quiz ")] != list("123456"):
         errors.append("Expected six quizzes in order")
-    for label in labels + [schedule["finals"]]:
+    final = schedule["finals"]
+    rows = dict(re.findall(r'<time datetime="([^"]+)".*?</time>\s*</th>(.*?)</tr>', home, re.S))
+    if list(rows) != expected_dates + [final["date"]]:
+        errors.append("Expected one row per class date followed by the finals slot")
+    for w in weeks:
+        task = w["assignment"]
+        if task and task["label"] not in rows.get(task["due"], ""):
+            errors.append("Missing problem set on its due date")
+    for meeting in meetings + [final]:
+        label = meeting.get("assessment", meeting.get("detail", ""))
+        row = " ".join(rows.get(meeting["date"], "").split())
         if label not in " ".join(syllabus.split()) or any(
-            part.split(" (")[0].removesuffix(" due") not in " ".join(home.split())
+            part.removeprefix("Preliminary ").removesuffix(" due").lower() not in row.lower()
             for part in label.split(" · ")
         ):
             errors.append("Missing assessment: " + label)

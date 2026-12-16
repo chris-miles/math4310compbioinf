@@ -202,6 +202,12 @@ def prepare(path: Path, route: str, number: str = "") -> dict:
     meta, body = read_source(path)
     if path.parent.name in ("lessons", "assignments"):
         meta.setdefault("published", False)
+    body = body.replace("{{contact_email}}", (
+        '<small class="contact-email"><a class="email-address" '
+        'href="mailto:{{email}}?subject=%5BMATH%204310%5D%20">{{email}}</a> '
+        '<span class="contact-note">Use <span class="subject-tag">[MATH 4310]</span> '
+        'in the subject line.</span></small>'
+    ))
     body = body.replace("{{room_link}}", (
         '<a class="room-link" href="{{room_map}}" aria-label="{{room}}, {{building}} on Google Maps">'
         '{{room}}<span class="room-name">{{building}}</span></a>'
@@ -577,21 +583,16 @@ def catalogs() -> dict[str, str]:
             return f'<a href="{directory}/{path.stem}.html">{html.escape(label)}</a>'
         return unavailable(label)
 
-    def problem_set(group):
+    def problem_set(group, show_date=True):
         assignment = group["assignment"]
         if not assignment:
             return ""
         item = assignments.get(assignment["id"])
         label = entry(item, "assignments", assignment["label"]) if item else unavailable(assignment["label"])
+        if not show_date:
+            return label
         due = date.fromisoformat(assignment["due"])
         return label + f'<span class="assignment-due">Due {due:%b} {due.day}</span>'
-
-    def week_label(week):
-        start = date.fromisoformat(week["date_start"])
-        end = date.fromisoformat(week["date_end"])
-        dates = f'{start:%b} {start.day}–'
-        dates += str(end.day) if start.month == end.month else f'{end:%b} {end.day}'
-        return f'<span class="week-number">{week["week"]:02}</span><span class="week-dates">{dates}</span>'
 
     schedule_data = json.loads((ROOT / "site/schedule.json").read_text(encoding="utf-8"))
     dates = []
@@ -600,76 +601,67 @@ def catalogs() -> dict[str, str]:
     rows = []
     groups = []
     assignment_items = []
+    due = {w["assignment"]["due"]: w for w in schedule_data["weeks"] if w["assignment"]}
+    modules = {n: m for m in schedule_data["modules"] for n in m["lessons"]}
     current_module = None
+
+    def date_cell(iso, changed=False):
+        day = date.fromisoformat(iso)
+        text = f"{day:%a %b} {day.day}"
+        if changed:
+            text = f'<mark><span class="sr-only">Updated: </span>{text}</mark>'
+        return f'<th scope="row"><time datetime="{iso}">{text}</time></th>'
+
     for week in schedule_data["weeks"]:
+        anchor = f' id="week-{week["week"]}"'
         if not week["meetings"]:
-            rows.append(f'<tr class="schedule-break" id="week-{week["week"]}"><th scope="row">{week_label(week)}</th><td colspan="2">{html.escape(week["topic"])}</td></tr>')
-            continue
-        module = next((m for m in schedule_data["modules"] if week["lessons"] and week["lessons"][0] in m["lessons"]), None)
-        if module is not None and module != current_module:
-            rows.append(f'<tr class="module-heading" id="module-{module["id"]}"><th colspan="3">{html.escape(module["title"])}</th></tr>')
-            current_module = module
-        meeting_items = []
-        assessments = []
-        continuation = False
-
-        def append_week_row(items, continued):
-            row_class = "week-continuation" if continued else "week-row"
-            row_id = f'week-{week["week"]}' + ("-continued" if continued else "")
-            label = (f'<span class="week-number">{week["week"]:02}</span>'
-                     '<span class="week-continuation-label">continued</span>') if continued else week_label(week)
-            assignment = "" if continued else problem_set(week)
-            assignment += "".join(assessments)
-            assessments.clear()
-            rows.append(f'<tr class="{row_class}" id="{row_id}"><th scope="row">{label}</th><td>{"".join(items)}</td><td>{assignment}</td></tr>')
-
-        for meeting in week["meetings"]:
-            day = date.fromisoformat(meeting["date"])
-            date_label = f'{day:%a %b} {day.day}'
-            if "lesson" in meeting:
-                n = meeting["lesson"]
-                meeting_module = next(m for m in schedule_data["modules"] if n in m["lessons"])
-                if meeting_module != current_module:
-                    if meeting_items:
-                        append_week_row(meeting_items, continuation)
-                        meeting_items = []
-                        continuation = True
-                    rows.append(
-                        f'<tr class="module-heading" id="module-{meeting_module["id"]}">'
-                        f'<th colspan="3">{html.escape(meeting_module["title"])}</th></tr>'
-                    )
-                    current_module = meeting_module
-                content = f'<span class="lesson-number">{n:02}</span>' + entry(lessons[n], "lessons")
-            else:
-                content = '<span class="schedule-event">' + html.escape(meeting["event"]) + '</span>'
-            if "assessment" in meeting:
-                label = html.escape(meeting["assessment"])
-                dates.append(f"- {date_label} · {label}")
-                for item in label.split(" · "):
-                    name, _, coverage = item.partition(" (")
-                    quiz = bool(coverage)
-                    when = f'{day:%b} {day.day}'
-                    detail = f'{when} · {coverage.rstrip(")")}' if quiz else f'Due {when}'
-                    assessments.append(
-                        f'<div class="assessment">{name.removesuffix(" due")}'
-                        f'<span class="assignment-due">{detail}</span></div>'
-                    )
-            meeting_items.append('<div class="schedule-item"><span class="meeting-date">' + date_label + '</span>' + content + '</div>')
+            rows.append(f'<tr{anchor} class="break-row"><th scope="row">{week["date_range"]}</th>'
+                        f'<td colspan="2">{html.escape(week["topic"])}</td></tr>')
         if week.get("note"):
-            meeting_items.append('<div class="calendar-note">' + html.escape(week["note"]) + '</div>')
-        append_week_row(meeting_items, continuation)
+            holiday, reason = week["note"].split(": ", 1)
+            rows.append(f'<tr class="break-row"><th scope="row">{html.escape(holiday)}</th>'
+                        f'<td colspan="2">{html.escape(reason)}</td></tr>')
+        for meeting in week["meetings"]:
+            iso = meeting["date"]
+            n = meeting.get("lesson")
+            if n and modules[n] != current_module:
+                current_module = modules[n]
+                rows.append(f'<tr class="module-heading" id="module-{current_module["id"]}">'
+                            f'<th colspan="3">{html.escape(current_module["title"])}</th></tr>')
+            topic = entry(lessons[n], "lessons") if n else html.escape(meeting["event"])
+            number = f"{n:02}" if n else ""
+            work = []
+            if iso in due:
+                work.append(problem_set(due[iso], show_date=False))
+            if "assessment" in meeting:
+                day = date.fromisoformat(iso)
+                label = html.escape(meeting["assessment"])
+                dates.append(f"- {day:%a %b} {day.day} · {label}")
+                for item in label.split(" · "):
+                    if item.startswith("Quiz "):
+                        work.append(f'<strong title="{item}">{item.split(" (")[0]}</strong>')
+                    else:
+                        work.append(item.removesuffix(" due").replace("Preliminary project proposal", "Project proposal"))
+            stamp = date_cell(iso, meeting.get("changed"))
+            rows.append(f'<tr{anchor}>{stamp}<td><div class="class-topic">'
+                        f'<span>{number}</span><div>{topic}</div></div></td>'
+                        f'<td>{" · ".join(work)}</td></tr>')
+            anchor = ""
         if week["assignment"]:
             assignment_items.append('<li><h2>Week ' + str(week["week"]) + ' · ' + html.escape(week["topic"]) + '</h2>' + problem_set(week) + '</li>')
+    final = schedule_data["finals"]
+    day = date.fromisoformat(final["date"])
+    detail = html.escape(final["detail"])
+    dates.append(f'- {day:%a %b} {day.day}, {detail}')
+    rows.append(f'<tr id="finals">{date_cell(final["date"], final.get("changed"))}<td colspan="2">'
+                f'<div class="class-topic"><span></span><div>{detail}</div></div></td></tr>')
     for module in schedule_data["modules"]:
         groups.append("## " + module["title"] + "\n\n" + "\n".join(f'<div class="catalog-item"><span class="lesson-number">{n:02}</span>{entry(lessons[n], "lessons")}</div>' for n in module["lessons"]))
-    schedule = '<div class="table-scroll"><table class="course-table"><thead><tr><th scope="col">Week / dates</th><th scope="col">Lectures</th><th scope="col">Assignments &amp; quizzes</th></tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>'
+    schedule = '<div class="table-scroll"><table class="calendar"><thead><tr><th scope="col">Date</th><th scope="col">Class</th><th scope="col">Due &amp; quizzes</th></tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>'
     assignment_list = '<ul class="resource-list">' + "".join(assignment_items) + '</ul>'
     files = subprocess.check_output(["git", "ls-files", "-z", "data"], cwd=ROOT).decode().split("\0")
     datasets = [f for f in files if f and Path(f).suffix.lower() in (".csv", ".tsv", ".fasta", ".fa", ".json", ".txt")]
     data_list = '<ul>' + "".join(f'<li><a href="{html.escape(f)}">{html.escape(Path(f).name)}</a></li>' for f in datasets) + '</ul>' if datasets else ''
-    finals = html.escape(schedule_data["finals"])
-    dates.append("- " + finals)
-    schedule += f"<p>{finals}</p>"
     return {"ASSESSMENT_DATES": "\n".join(dates), "WEEKLY_SCHEDULE": schedule, "LECTURE_CATALOG": "\n\n".join(groups), "ASSIGNMENT_CATALOG": assignment_list, "DATA_CATALOG": data_list, "DATA_STATUS": "Download the datasets below. Small examples are also included directly in the lecture code." if datasets else "There are no downloadable datasets yet. Small examples are included directly in the lecture code."}
 
 

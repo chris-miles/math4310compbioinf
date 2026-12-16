@@ -31,7 +31,7 @@ PS6 should not require students to implement Viterbi, forward, backward, and mod
 
 PS2 supplies a working traceback function. Required work combines a hand traceback, compact score-table implementation, and independent rescoring/input-reconstruction checks; implementing traceback from scratch and comparing scoring systems are enrichment. This keeps the assignment within Lesson 3's main teaching scope.
 
-Keep PS5 and PS8 compact during project workshops. PS8’s four lessons should produce one small connected analysis rather than four separate implementations.
+Keep PS5 and PS8 compact during review weeks. PS8’s four lessons should produce one small connected analysis rather than four separate implementations.
 
 Lesson 17 develops a single-feature comparison, biological replication, effect size, and a permutation null. Lesson 18 handles many comparisons, FDP/FDR, and BH. PS8 should reinforce that boundary without adding a full assay workflow.
 
@@ -51,7 +51,7 @@ A feasible project uses one course method, a small public or synthetic dataset, 
 
 A useful starter gives students the biological question, input format, baseline task, and an attainable validation check. Alignment, assembly, hidden-region models, evolutionary trees, and expression analysis are suitable tracks. Gene-regulation projects need more scaffolding because that material arrives late.
 
-Release curated choices before the first workshop. See the calendar for milestones.
+Release curated choices before the proposal deadline. See the calendar for milestones.
 
 For computational projects, a submission should contain runnable code, appropriate data provenance, a small check with a known answer, actual results, and a README understandable to a peer. Keep restricted data, student records, instructor solutions, and private reference extracts out of the public course repository.
 

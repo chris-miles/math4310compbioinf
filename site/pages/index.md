@@ -5,14 +5,16 @@ toc: false
 
 <dl class="course-facts">
 <div><dt>When & where</dt><dd>{{meeting_days}} · {{meeting_time}}<small>{{room_link}}</small></dd></div>
-<div><dt>Instructor</dt><dd><a class="instructor-name" href="https://profiles.faculty.utah.edu/u0881186">Chris Miles</a><small class="contact-email"><a class="email-address" href="mailto:chris.miles@utah.edu?subject=%5BMATH%204310%5D%20">chris.miles@utah.edu</a> <span class="contact-note">Use <span class="subject-tag">[MATH 4310]</span> in the subject line.</span></small></dd></div>
+<div><dt>Instructor</dt><dd><a class="instructor-name" href="https://profiles.faculty.utah.edu/u0881186">Chris Miles</a>{{contact_email}}</dd></div>
 </dl>
+
+<a class="course-overview-link" href="about-course.html">What is this course about? <span aria-hidden="true">→</span></a>
 
 ::: {.schedule-heading}
 
-## Course schedule [Tentative]{.schedule-status} {#course-schedule}
+## Course schedule
 
-<a class="course-overview-link" href="about-course.html">What is this course about? <span aria-hidden="true">→</span></a>
+<p class="schedule-key">Dates are tentative. Changes will be <mark>highlighted</mark>.</p>
 
 :::
 

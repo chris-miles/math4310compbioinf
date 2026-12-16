@@ -2,7 +2,7 @@
 
 Spring 2027, Monday and Wednesday, 80 minutes per meeting. The public schedule in `site/schedule.json` is the date source of truth.
 
-The teaching term is January 11 through April 27. January 18 and February 15 are Monday holidays; spring break removes March 8 and 10. There are 24 lessons and three project sessions. Six meetings begin with a short quiz. Dates are tentative.
+The teaching term is January 11 through April 27. January 18 and February 15 are Monday holidays; spring break removes March 8 and 10. There are 24 lessons and two review sessions and a presentation day. Six meetings begin with a short quiz. Dates are tentative.
 
 Calendar checked against the [University calendar](https://registrar.utah.edu/academic-calendars/pdf-academic-calendars/main_and_online_2026_2027.pdf).
 
@@ -19,8 +19,8 @@ Calendar checked against the [University calendar](https://registrar.utah.edu/ac
 | 5 | 2027-02-10 | Lesson 9: CpG Islands and Likelihood Ratios |
 | 6 | 2027-02-17 | Lesson 10: Hidden Markov Models |
 | 7 | 2027-02-22 | Lesson 11: Viterbi Decoding |
-| 7 | 2027-02-24 | Quiz 2 (PS 3–4) · Project workshop · Choosing a paper |
-| 8 | 2027-03-01 | Project proposal due · Lesson 12: Uncertainty in HMMs: Forward-Backward |
+| 7 | 2027-02-24 | Quiz 2 (PS 3–4) · Practice and review |
+| 8 | 2027-03-01 | Preliminary project proposal due · Lesson 12: Uncertainty in HMMs: Forward-Backward |
 | 8 | 2027-03-03 | Lesson 13: Evolutionary Distances and UPGMA |
 | 9 | March 6 to 14 | Spring break; no class |
 | 10 | 2027-03-15 | Quiz 3 (PS 5) · Lesson 14: Parsimony and Fitch’s Algorithm |
@@ -28,8 +28,8 @@ Calendar checked against the [University calendar](https://registrar.utah.edu/ac
 | 11 | 2027-03-22 | Lesson 16: PCA in Practice |
 | 11 | 2027-03-24 | Lesson 17: Comparing Biological Conditions |
 | 12 | 2027-03-29 | Lesson 18: Multiple Testing and False Discovery Rates |
-| 12 | 2027-03-31 | Quiz 4 (PS 6–7) · Project workshop · Checking a claim |
-| 13 | 2027-04-05 | Method and investigation plan due · Lesson 19: Distances, Clustering, and Neighborhood Graphs |
+| 12 | 2027-03-31 | Quiz 4 (PS 6–7) · Practice and review |
+| 13 | 2027-04-05 | Project plan due · Lesson 19: Distances, Clustering, and Neighborhood Graphs |
 | 13 | 2027-04-07 | Lesson 20: Single-Cell Data and Embeddings |
 | 14 | 2027-04-12 | Quiz 5 (PS 8) · Lesson 21: ODE Models of Gene Regulation |
 | 14 | 2027-04-14 | Lesson 22: Biological Switches and Cell States |
@@ -43,7 +43,7 @@ Each quiz follows the problem sets listed above. Announce quiz and deadline chan
 
 Additional presentations if needed on Tuesday, May 4, 3:30–5:30 pm.
 
-Ten problem sets are released after their required material is taught. The week containing an assignment entry in the site schedule is its release week. Canvas is the submission authority.
+Ten problem sets are released after their required material is taught. The homepage lists each problem set on its due date. The assignment catalog groups sets by release week. Canvas is the submission authority.
 
 | Set | Release | Due | Coverage |
 |---:|---|---|---|

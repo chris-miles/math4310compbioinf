@@ -31,7 +31,7 @@ Change **published: false** to **published: true** to make the title clickable i
 
 Only set this flag after reviewing the page. Each source file's `published` field controls its release status; the generated lecture and assignment catalogs show what is available.
 
-The schedule has broad modules and compact weekly rows. Edit `site/schedule.json`: `modules` groups lesson numbers by subject, and each week's `meetings` assigns one lesson or event to each actual class date. The week's `lessons` list must agree with those meetings. A week may cross a module boundary. Use `assessment` on a meeting for a quiz or project deadline. The homepage and syllabus share these dates. Put finals-period presentations in `finals`.
+The schedule has broad modules and one row per meeting. The schedule links problem sets on their due dates. The assignment catalog groups them by release week. Edit `site/schedule.json`: `modules` groups lesson numbers by subject, and each week's `meetings` assigns one lesson or event to each actual class date. The week's `lessons` list must agree with those meetings. A week may cross a module boundary. Use `assessment` on a meeting for a quiz or project deadline. The homepage and syllabus share these dates. Put finals-period presentations in `finals`.
 
 Set `assignment` to null for a week without a release. An assignment entry has an ID, label, and due date; Canvas controls submission details. The ID matches its filename without `.md`; entries without a released source remain unlinked. The homepage, lecture index, and assignment catalog share this schedule.
 
@@ -137,7 +137,7 @@ Edit the Markdown sources listed above. Earlier Quarto sources and configuration
 
 ## Schedule updates and archives
 
-When a date changes, update the schedule and planning calendar. Prepend a dated string with the old and new dates to `updates` in schedule.json. Announce quiz and deadline changes in Canvas and adjust submission dates there. The homepage hides the updates section while the list is empty.
+When a date changes, update the schedule and planning calendar. Set `"changed": true` on the affected meeting or finals entry to highlight its date. Prepend a dated string with the old and new dates to `updates` in schedule.json. Announce quiz and deadline changes in Canvas and adjust submission dates there. The homepage hides the updates section while the list is empty.
 
 After building and checking, run `python site_tools/package_site.py` once to prepare the semester folders under _site. Rebuild before packaging again. The root follows the active offering. Use its permanent syllabus link for CIS.
 

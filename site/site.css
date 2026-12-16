@@ -33,7 +33,7 @@
 /* A long lesson title wraps under itself, not back under the date. */
 .course-table .schedule-item{display:flex;align-items:baseline}.course-table .schedule-item :is(.meeting-date,.lesson-number){flex:none}.course-table .schedule-item a{min-width:0}@media(max-width:760px){.course-table .schedule-item{flex-wrap:wrap}.course-table .schedule-item .meeting-date{flex-basis:100%}}
 
-.course-facts dd .contact-email{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-left:0}.course-facts dd .contact-note{color:var(--muted);font-size:12px;line-height:1.5;font-weight:400}.home .course-facts{grid-template-columns:1fr 1fr}@media(max-width:760px){.home .course-facts{grid-template-columns:1fr}}.contact-note .subject-tag{display:inline-block;white-space:nowrap;font-family:'Cascadia Code',Consolas,monospace;font-size:.95em;color:var(--ink);background:#f1f1f1;border:1px solid var(--line);border-radius:3px;padding:0 4px}
+.course-facts dd .contact-email,.course-info-table .contact-email{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-left:0}.contact-note{color:var(--muted);font-size:12px;line-height:1.5;font-weight:400}.home .course-facts{grid-template-columns:1fr 1fr}@media(max-width:760px){.home .course-facts{grid-template-columns:1fr}}.contact-note .subject-tag{display:inline-block;white-space:nowrap;font-family:'Cascadia Code',Consolas,monospace;font-size:.95em;color:var(--ink);background:#f1f1f1;border:1px solid var(--line);border-radius:3px;padding:0 4px}
 
 .contact-email .email-address{font-family:'Cascadia Code',Consolas,monospace;font-size:13px;color:#404040;white-space:nowrap}
 
@@ -227,18 +227,6 @@ pre.output::before{content:"Output";display:block;margin-bottom:6px;font:700 11p
 @media(max-width:420px){.refs-body{padding-left:0}}
 @media print{.cite-preview,.ref-backlinks,.ref-short{display:none!important}.ref-url{display:inline}#refs .ref-link{white-space:normal}.cite-sup>a{color:inherit}.refs-fold>summary{padding-left:0;text-indent:0}.refs-fold>summary::before{display:none}.refs-body{padding-left:0}:is(.cite-sup>a,#refs .csl-entry):target{background:none;box-shadow:none}}
 
-.home .schedule-status{font:400 14px/1.4 "Source Sans 3",sans-serif;color:var(--muted);margin-left:6px}
-.course-table :is(.week-row,.week-continuation) td:nth-child(3){width:165px;white-space:normal}
-.course-table .assessment{font-weight:600;line-height:1.3}
-.course-table .assessment .assignment-due{font-weight:400}
-.course-table .assessment:not(:first-child){margin-top:8px}
-@media(max-width:650px){.course-table :is(.week-row,.week-continuation) td:nth-child(3){width:103px}}
-@media(min-width:760px){
-  .course-table{table-layout:fixed;width:100%}
-  .course-table thead th:first-child{width:130px}
-  .course-table thead th:last-child{width:190px}
-}
-
 a.room-link{position:relative;color:inherit;text-decoration:none}
 .room-link::before{content:"";display:inline-block;width:.92em;height:1.12em;margin-right:.3em;vertical-align:-.16em;background:var(--red);mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 24'%3E%3Cpath fill-rule='evenodd' d='M10 23S1 13 1 9a9 9 0 1 1 18 0c0 4-9 14-9 14ZM10 5a4 4 0 1 0 0 8 4 4 0 1 0 0-8Z'/%3E%3C/svg%3E") center/contain no-repeat}
 .room-link:is(:hover,:focus-visible){color:var(--red)}
@@ -246,4 +234,38 @@ a.room-link{position:relative;color:inherit;text-decoration:none}
 @media(hover:hover) and (min-width:700px){
   .room-name{display:none;position:absolute;top:100%;left:0;z-index:5;width:240px;padding:7px 10px;border-radius:5px;background:var(--ink);color:white}
   .room-link:is(:hover,:focus-visible) .room-name{display:block}
+}
+
+.home .schedule-heading{display:block;margin:18px 0 8px}
+.home .schedule-key{margin:3px 0 0;font-size:12px;line-height:1.4;color:var(--muted)}
+.schedule-key mark,.calendar mark{background:#fff0ba;color:#564314;border-radius:3px;padding:1px 3px}
+.home .calendar{width:100%;table-layout:fixed;margin:0;font-size:15px;line-height:1.32}
+.calendar :is(th,td){padding:5px 9px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.calendar thead th:first-child{width:106px}
+.calendar thead th:last-child{width:206px}
+.calendar thead th,.calendar tbody th,.calendar td:last-child{font-size:13px}
+.calendar tbody th{color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
+.calendar tbody .module-heading th{background:#f4f4f4;border-left:3px solid var(--red);font-weight:600;color:var(--ink);padding:6px 9px}
+.calendar .class-topic{display:grid;grid-template-columns:27px 1fr}
+.calendar .class-topic>span{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.calendar .break-row{color:var(--muted)}
+.calendar .break-row td{padding-left:36px}
+.calendar tbody tr:hover{background:#fafafa}
+.calendar #finals td{font-size:inherit}
+@media(max-width:740px){
+  .home .calendar{font-size:14px}
+  .calendar :is(td,th){padding:5px 4px}
+  .calendar thead th:first-child{width:78px}
+  .calendar thead th:last-child{width:100px}
+  .calendar thead th,.calendar tbody th,.calendar td:last-child{font-size:12px}
+  .calendar .class-topic{grid-template-columns:20px 1fr}
+  .calendar .break-row td{padding-left:24px}
+  .course-info-table .email-address{white-space:normal;overflow-wrap:anywhere}
+}
+
+.calendar tbody th[scope=row]{text-transform:none;letter-spacing:normal;white-space:nowrap}
+.calendar thead th:nth-child(2){padding-left:36px}
+@media(max-width:740px){
+  .calendar thead th:nth-child(2){padding-left:24px}
+  .calendar thead th:last-child{letter-spacing:0}
 }
