@@ -202,7 +202,11 @@ def prepare(path: Path, route: str, number: str = "") -> dict:
     meta, body = read_source(path)
     if path.parent.name in ("lessons", "assignments"):
         meta.setdefault("published", False)
-    for key in ("room", "canvas", "email", "instructor", "term", "institution", "section", "class_number", "credits", "meeting_days", "meeting_time", "format"):
+    body = body.replace("{{room_link}}", (
+        '<a class="room-link" href="{{room_map}}" aria-label="{{room}}, {{building}} on Google Maps">'
+        '{{room}}<span class="room-name">{{building}}</span></a>'
+    ))
+    for key in ("room", "building", "room_map", "canvas", "email", "instructor", "term", "institution", "section", "class_number", "credits", "meeting_days", "meeting_time", "format"):
         body = body.replace("{{" + key + "}}", html.escape(CONFIG[key]))
     if meta.get("published") is False:
         body = "These notes are not available yet. Return to the [weekly schedule](" + ("../" * len(Path(route).parent.parts)) + "index.html#course-schedule)."
@@ -606,6 +610,7 @@ def catalogs() -> dict[str, str]:
             rows.append(f'<tr class="module-heading" id="module-{module["id"]}"><th colspan="3">{html.escape(module["title"])}</th></tr>')
             current_module = module
         meeting_items = []
+        assessments = []
         continuation = False
 
         def append_week_row(items, continued):
@@ -614,6 +619,8 @@ def catalogs() -> dict[str, str]:
             label = (f'<span class="week-number">{week["week"]:02}</span>'
                      '<span class="week-continuation-label">continued</span>') if continued else week_label(week)
             assignment = "" if continued else problem_set(week)
+            assignment += "".join(assessments)
+            assessments.clear()
             rows.append(f'<tr class="{row_class}" id="{row_id}"><th scope="row">{label}</th><td>{"".join(items)}</td><td>{assignment}</td></tr>')
 
         for meeting in week["meetings"]:
@@ -638,7 +645,15 @@ def catalogs() -> dict[str, str]:
             if "assessment" in meeting:
                 label = html.escape(meeting["assessment"])
                 dates.append(f"- {date_label} · {label}")
-                content += f'<span class="assessment">{label}</span>'
+                for item in label.split(" · "):
+                    name, _, coverage = item.partition(" (")
+                    quiz = bool(coverage)
+                    when = f'{day:%b} {day.day}'
+                    detail = f'{when} · {coverage.rstrip(")")}' if quiz else f'Due {when}'
+                    assessments.append(
+                        f'<div class="assessment">{name.removesuffix(" due")}'
+                        f'<span class="assignment-due">{detail}</span></div>'
+                    )
             meeting_items.append('<div class="schedule-item"><span class="meeting-date">' + date_label + '</span>' + content + '</div>')
         if week.get("note"):
             meeting_items.append('<div class="calendar-note">' + html.escape(week["note"]) + '</div>')
@@ -647,7 +662,7 @@ def catalogs() -> dict[str, str]:
             assignment_items.append('<li><h2>Week ' + str(week["week"]) + ' · ' + html.escape(week["topic"]) + '</h2>' + problem_set(week) + '</li>')
     for module in schedule_data["modules"]:
         groups.append("## " + module["title"] + "\n\n" + "\n".join(f'<div class="catalog-item"><span class="lesson-number">{n:02}</span>{entry(lessons[n], "lessons")}</div>' for n in module["lessons"]))
-    schedule = '<div class="table-scroll"><table class="course-table"><thead><tr><th scope="col">Week / dates</th><th scope="col">Lectures</th><th scope="col">Assignment</th></tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>'
+    schedule = '<div class="table-scroll"><table class="course-table"><thead><tr><th scope="col">Week / dates</th><th scope="col">Lectures</th><th scope="col">Assignments &amp; quizzes</th></tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>'
     assignment_list = '<ul class="resource-list">' + "".join(assignment_items) + '</ul>'
     files = subprocess.check_output(["git", "ls-files", "-z", "data"], cwd=ROOT).decode().split("\0")
     datasets = [f for f in files if f and Path(f).suffix.lower() in (".csv", ".tsv", ".fasta", ".fa", ".json", ".txt")]

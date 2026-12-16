@@ -10,12 +10,12 @@ toc: true
 | Course | MATH 4310 · Section {{section}} · Computational Bioinformatics |
 | Class number | {{class_number}} |
 | Term | {{term}} |
-| Credits | {{credits}} |
+| Credits | {{credits}} (about 6 hours per week outside class) |
 | Format | {{format}} |
 | Email | [{{email}}](mailto:{{email}}) |
 | Instructor | [Chris Miles](https://profiles.faculty.utah.edu/u0881186) |
 | Meetings | {{meeting_days}}, {{meeting_time}} |
-| Classroom | {{room}} |
+| Classroom | {{room_link}} |
 | Office hours | To be announced |
 
 :::
@@ -44,18 +44,6 @@ Upon successful completion of this course, students will be able to:
 - Use linear algebra to justify dimensionality reduction techniques (PCA/SVD) for transcriptomics and formulate simple dynamical systems models for gene regulatory networks.
 - Check a computational result independently and explain what biological conclusions the evidence supports.
 
-## Durable skills
-
-Durable skills are transferable, long-lasting abilities that hold up across disciplines, careers, and life stages. The [University of Utah’s Durable Skills Framework](https://durableskills.utah.edu/) names eight of them. MATH 4310 develops five through its regular coursework:
-
-| Durable skill | Where it appears in this course |
-|:--|:--|
-| Critical Thinking & Problem Solving | Proofs, complexity analysis, method comparison, and examining where methods fail. |
-| Information & Technology Literacy | Recording data sources and software versions, checking results, and using tools responsibly. |
-| Communication | Writing clear technical explanations of mathematical reasoning, implementations, and results. |
-| Collaboration & Teamwork | Discussing approaches, comparing reasoning, and giving constructive feedback during class activities. |
-| Career & Self-Development | Learning unfamiliar tools, using feedback to improve work, and identifying what to practice next. |
-
 ## Course materials and submissions
 
 The [course schedule](../index.html#course-schedule) lists lecture topics, assigned notes and problem set deadlines. Read the corresponding lesson for each meeting. No textbook purchase is required. Submit work and check grades in Canvas.
@@ -69,29 +57,23 @@ The [course schedule](../index.html#course-schedule) lists lecture topics, assig
 | Final project | 30% |
 | Participation | 10% |
 
-There are no midterms or final exam.
+**Problem sets.** Each set combines hand calculations and computational work with biological data. Show your reasoning and how you checked your results.
 
-**Problem sets.** Work through small examples by hand and apply methods to biological data. Show your reasoning and check your results. For example, if your program reports an optimal alignment, try a tiny case where you can establish the best possible score by hand. Explain what mistake your check could catch.
+**Quizzes.** Quizzes cover variations on homework problems and take 20–25 minutes at the start of class. Work individually on paper without electronic devices. There are no midterms or final exam.
 
-**Quizzes.** Each quiz takes about 20–25 minutes at the start of class. Work individually on paper without electronic devices. Expect variations on homework questions. You might predict how a change in a model affects the answer or diagnose an incorrect result. Your lowest quiz score drops automatically.
+**Final project.** Choose a research paper, connect its method to an idea from class and test one of its claims. The proposal counts for 5%, the method and investigation plan for 5%, and the report and short in-person presentation together for 20%.
 
-**Final project.** Choose a research paper and explain how its method extends an idea from class. Submit a proposal (5%), an explanation of the method and a plan for checking one claim (5%), and a final report with a short in-person presentation (20% combined). Present your method and one result to the class on April 26 or, if needed, during the finals period listed below. I’ll announce the speaking order in Canvas. In the report, carry out your check and explain what you learned. You might work through a small example, construct a counterexample or reproduce part of a figure. Writing a new implementation is optional.
+**Participation.** Come to class regularly and take part in the exercises. Working through examples with a classmate counts just as much as speaking in a discussion. At the end of the semester, give yourself a score out of 10 and briefly explain it with examples. I don’t take attendance.
 
 ## Preliminary dates
 
-Lecture dates, quiz dates, coverage and deadlines may change. The [course schedule](../index.html#course-schedule) shows the current plan and dated updates. I’ll also announce quiz and deadline changes in Canvas. PS refers to the problem sets covered by each quiz.
+See the [course schedule](../index.html#course-schedule) for updates. Changes to quizzes and deadlines will also appear in Canvas. PS indicates the problem sets covered.
 
 <!-- ASSESSMENT_DATES -->
 
-## Workload and participation
-
-Plan for about six hours outside class each week for this three-credit course. That includes reading, problem sets, quiz preparation and project work. [University credit-hour guidance](https://registrar.utah.edu/scheduling/classes/contact-hours.php)
-
-Regular attendance is expected. At the end of the semester, give yourself a participation score from 0 to 10 and briefly justify it with examples from class. Working through examples, comparing approaches with classmates and asking questions all count. You can participate fully without speaking in front of the class. I won’t keep an attendance log.
-
 ## Tools, data, and AI use
 
-You may use course code, libraries and AI assistants on problem sets and the project. AI use is optional. Briefly identify the tools you used, what they contributed and how you checked the result. You are responsible for explaining your reasoning and the code you submit. A second answer from an AI assistant alone does not establish correctness.
+You may use course code, libraries and AI assistants on problem sets and the project. Briefly describe what you used and how you checked the results. Be ready to explain any code or reasoning you submit.
 
 Undisclosed or inappropriate use of AI or other tools may be treated as academic misconduct under [University Policy 6-410](https://regulations.utah.edu/academics/6-410.php).
 
@@ -104,6 +86,18 @@ Undisclosed or inappropriate use of AI or other tools may be treated as academic
 | Range | 93–100% | 90–92.9% | 87–89.9% | 83–86.9% | 80–82.9% | 77–79.9% | 73–76.9% | 70–72.9% | 67–69.9% | 63–66.9% | 60–62.9% | Below 60% |
 
 :::
+
+## Durable skills
+
+Durable skills are transferable, long-lasting abilities that hold up across disciplines, careers, and life stages. The [University of Utah’s Durable Skills Framework](https://durableskills.utah.edu/) names eight of them. MATH 4310 develops five through its regular coursework:
+
+| Durable skill | Where it appears in this course |
+|:--|:--|
+| Critical Thinking & Problem Solving | Proofs, complexity analysis, method comparison, and examining where methods fail. |
+| Information & Technology Literacy | Recording data sources and software versions, checking results, and using tools responsibly. |
+| Communication | Writing clear technical explanations of mathematical reasoning, implementations, and results. |
+| Collaboration & Teamwork | Discussing approaches, comparing reasoning, and giving constructive feedback during class activities. |
+| Career & Self-Development | Learning unfamiliar tools, using feedback to improve work, and identifying what to practice next. |
 
 ## University policies
 

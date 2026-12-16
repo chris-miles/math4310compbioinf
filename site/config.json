@@ -5,6 +5,8 @@
   "institution": "University of Utah",
   "instructor": "Chris Miles",
   "email": "chris.miles@utah.edu",
+  "building": "John and Marcia Price Computing and Engineering Building",
+  "room_map": "https://maps.app.goo.gl/HW9f7PhgVWTDjeyd8",
   "room": "PCEB 2035",
   "canvas": "https://utah.instructure.com/",
   "repository": "https://github.com/chris-miles/math4310compbioinf",

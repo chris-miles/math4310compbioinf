@@ -227,5 +227,23 @@ pre.output::before{content:"Output";display:block;margin-bottom:6px;font:700 11p
 @media(max-width:420px){.refs-body{padding-left:0}}
 @media print{.cite-preview,.ref-backlinks,.ref-short{display:none!important}.ref-url{display:inline}#refs .ref-link{white-space:normal}.cite-sup>a{color:inherit}.refs-fold>summary{padding-left:0;text-indent:0}.refs-fold>summary::before{display:none}.refs-body{padding-left:0}:is(.cite-sup>a,#refs .csl-entry):target{background:none;box-shadow:none}}
 
-.course-table .schedule-item:has(.assessment){flex-wrap:wrap}
-.course-table .assessment{flex-basis:100%;font-size:.9em;font-weight:600}
+.home .schedule-status{font:400 14px/1.4 "Source Sans 3",sans-serif;color:var(--muted);margin-left:6px}
+.course-table :is(.week-row,.week-continuation) td:nth-child(3){width:165px;white-space:normal}
+.course-table .assessment{font-weight:600;line-height:1.3}
+.course-table .assessment .assignment-due{font-weight:400}
+.course-table .assessment:not(:first-child){margin-top:8px}
+@media(max-width:650px){.course-table :is(.week-row,.week-continuation) td:nth-child(3){width:103px}}
+@media(min-width:760px){
+  .course-table{table-layout:fixed;width:100%}
+  .course-table thead th:first-child{width:130px}
+  .course-table thead th:last-child{width:190px}
+}
+
+a.room-link{position:relative;color:inherit;text-decoration:none}
+.room-link::before{content:"";display:inline-block;width:.92em;height:1.12em;margin-right:.3em;vertical-align:-.16em;background:var(--red);mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 24'%3E%3Cpath fill-rule='evenodd' d='M10 23S1 13 1 9a9 9 0 1 1 18 0c0 4-9 14-9 14ZM10 5a4 4 0 1 0 0 8 4 4 0 1 0 0-8Z'/%3E%3C/svg%3E") center/contain no-repeat}
+.room-link:is(:hover,:focus-visible){color:var(--red)}
+.room-name{display:block;color:var(--muted);font-size:12px;font-weight:400;line-height:1.4;white-space:normal}
+@media(hover:hover) and (min-width:700px){
+  .room-name{display:none;position:absolute;top:100%;left:0;z-index:5;width:240px;padding:7px 10px;border-radius:5px;background:var(--ink);color:white}
+  .room-link:is(:hover,:focus-visible) .room-name{display:block}
+}

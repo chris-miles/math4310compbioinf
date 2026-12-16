@@ -157,11 +157,18 @@ def main():
         if any(not week["date_start"] <= m["date"] <= week["date_end"] for m in week["meetings"]):
             errors.append("Meeting lies outside its calendar week")
     syllabus = (OUT / "syllabus/index.html").read_text(encoding="utf-8")
+    room_map = json.loads((ROOT / "site/config.json").read_text(encoding="utf-8"))["room_map"]
+    for page in (home, syllabus):
+        if f'href="{room_map}"' not in page:
+            errors.append("Missing classroom map link")
     labels = [m["assessment"] for m in meetings if "assessment" in m]
     if [label.split()[1] for label in labels if label.startswith("Quiz ")] != list("123456"):
         errors.append("Expected six quizzes in order")
     for label in labels + [schedule["finals"]]:
-        if any(label not in " ".join(page.split()) for page in (home, syllabus)):
+        if label not in " ".join(syllabus.split()) or any(
+            part.split(" (")[0].removesuffix(" due") not in " ".join(home.split())
+            for part in label.split(" · ")
+        ):
             errors.append("Missing assessment: " + label)
     if 'href="index.html" aria-current="page">Schedule</a>' not in home:
         errors.append("The main Schedule link must open the top of the homepage")
