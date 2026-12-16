@@ -1,51 +1,51 @@
 ---
 published: true
 title: "Problem Set 1: Comparing Sequences and Checking Results"
-subtitle: "Lessons 1 and 2 · About 60 minutes"
+subtitle: "Lessons 1 and 2"
 nocite: |
   @compeau2015
 ---
 
-Submit a short write-up with your calculations, actual program outputs, and explanations, plus the code needed to reproduce those outputs. The problems total 100 points. Use the due date posted in Canvas.
+Submit a short writeup on Canvas. You may use any language, adapt the course code and use AI. Briefly [credit any help you used](../syllabus/index.html#tools-data-and-ai-use).
 
-Python, R, Julia, MATLAB, or another language is fine. You may copy and adapt code from the notes and use AI to help write or debug it. Briefly disclose that help and state how you checked the result. The [AI policy](../course-info.html#tools-data-and-ai-use) applies.
+::: {.task-key}
+[**By hand.**]{.by-hand} Show your reasoning. Try these without tools first as quiz practice.
 
-Chris will rarely read your code line by line. Most of the evidence for your work should be in the write-up: a calculation with a known answer, a test that would catch a specific mistake, and an explanation of what an output means. Keep those explanations short and specific. For the hand calculations in Problems 1, 2, and 4a, make a first attempt without tools as exam practice; then use tools to check and correct it.
+[**Computing.**]{.computing} Show what you found and how you checked it. A graph, table or a few lines of output may be enough. You can include code in an appendix, but it’s optional.
+:::
 
-## 1. Two ways to count a change (20 points, about 10 minutes)
+## 1. Counting changes [20 pts]{.task-points} [(By hand)]{.sr-only} {.by-hand}
 
-Let $x=\texttt{ACGTA}$ and $y=\texttt{CGTAA}$.
+Compare `ACGTA` and `CGTAA`.
 
-a. Compute the Hamming distance by marking disagreeing positions.
+a. Mark the positions that disagree. What’s the Hamming distance?
 
-b. Give an edit sequence that transforms $x$ into $y$ using two edits. Prove that one edit cannot suffice. A program reporting a distance is not a substitute for this lower-bound argument.
+b. Turn the first string into the second with two edits (insertions, deletions or substitutions). Why can’t you do it with one?
 
-c. Suppose these strings are short fragments from corresponding genomic regions. Explain in two or three sentences why a large Hamming distance need not mean many mutation events. Also state why a minimum edit distance cannot establish the actual evolutionary history.
+c. If the strings represent DNA, why might the Hamming distance overstate the number of mutations here?
 
-**Evidence to submit:** marked strings, the edit sequence, and the lower-bound argument.
+## 2. Scoring a match [20 pts]{.task-points} [(By hand)]{.sr-only} {.by-hand}
 
-## 2. Matches as evidence (25 points, about 13 minutes)
-
-Use the synthetic pair model from Lesson 2. Background bases are independent and uniform, so every ordered pair has probability $1/16$. Under the related model, each matching pair has probability $1/8$ and each mismatching pair has probability $1/24$.
-
-Consider these two fixed ungapped alignments:
+In the background model, every ordered pair of bases has probability $1/16$. In the related model, each matching pair has probability $1/8$ and each mismatching pair has probability $1/24$. Assume independent columns.
 
 | Candidate | Top | Bottom |
 |---|---|---|
 | A | ACGT | ACGA |
 | B | ACGT | AGGA |
 
-a. Compute both log-odds scores in bits. Leaving a logarithm unevaluated is acceptable. For candidate A, also compute the likelihood ratio by multiplying the four pairwise ratios and verify that it equals $2^{\text{score}}$.
+a. For each column, take the base-2 logarithm of the related probability divided by the background probability. Add the column scores to score each alignment in bits. You can leave logarithms unevaluated.
 
-b. A program instead scores a match as $+1$ and a mismatch as $-1$. Does it rank these candidates in the same order? Does its score have the same numerical interpretation in bits under the supplied model?
+b. Suppose we score matches $+1$ and mismatches $-1$. Does the ranking change? Are the new scores still log-likelihood ratios in bits for these models?
 
-c. A classmate says, “The higher score proves that candidate A is related.” Explain what the comparison actually establishes, and name one piece of information it does not supply.
+c. Does the higher score prove the sequences are related? Explain.
 
-**Evidence to submit:** both scores, one independent ratio calculation, and the interpretation. A screenshot of a calculator alone is not enough.
+## 3. What gets lost in a word count? [10 pts]{.task-points} [(By hand)]{.sr-only} {.by-hand}
 
-## 3. Repair a k-mer counter and test the repair (30 points, about 20 minutes)
+List the overlapping 2-mers of `AACAA` and `ACAAA`. Could you tell the strings apart from their 2-mer counts alone? Find a 3-mer that distinguishes them.
 
-This Python code has an intentional counting error. It should count every overlapping length-$k$ word, including repeated occurrences.
+## 4. A counting bug [20 pts]{.task-points} [(Computing)]{.sr-only} {.computing}
+
+This function should count every overlapping word of length $k$.
 
 ```python
 def count_kmers(sequence: str, k: int) -> dict[str, int]:
@@ -59,24 +59,17 @@ def count_kmers(sequence: str, k: int) -> dict[str, int]:
     return counts
 ```
 
-a. Before running it, predict its output for $\texttt{AAAA}$ with $k=2$. Write the correct count separately. Identify the missing starting position and repair the loop. You may translate the code into your preferred language.
+a. For `AAAA` and $k=2$, what does the function return? Which starting position does it miss?
 
-b. Run your repaired function on the four cases below. Report the input, expected output, actual output, and why the expectation is known.
+b. Fix the loop and show the counts for `AAAA`. Try your function on a different string, including the case where $k$ equals the string length.
 
-- $\texttt{AAAA}$ with $k=2$.
-- A DNA string of your choice of length 6 to 8, with $k=3$; list its overlapping words by hand.
-- That same string with $k$ equal to its length.
-- That same string with $k$ one greater than its length.
+c. A classmate checks only that the counts sum to $n-k+1$ for a string of length $n\ge k$. Give an example of a wrong answer that would pass.
 
-c. For valid $k$, check that the sum of all reported counts equals $\max(n-k+1,0)$. Explain why, for $1\le k\le n$, this check would detect the supplied bug, but would *not* detect a program that assigned the right total count to the wrong words.
+## 5. How unusual is the most frequent word? [30 pts]{.task-points} [(Computing)]{.sr-only} {.computing}
 
-**Evidence to submit:** your corrected function, the four output comparisons, and a two- or three-sentence explanation connecting the loop bounds to the legal starting positions. If a test fails, preserve the failed output and explain the correction.
+Count overlapping 9-mers in the [phiX174 genome](../data/phix174-NC_001422.1.fasta). Treat the 5,386 bases as one linear string.
 
-## 4. What word counts keep and what they hide (25 points, about 14 minutes)
-
-a. By hand, list the 2-mer dictionaries of $\texttt{AACAA}$ and $\texttt{ACAAA}$, then check them with your repaired function. Use these outputs to assess the claim “identical counts mean identical sequences.” Name a 3-mer that occurs in one string but not the other.
-
-b. Now count words in a real genome, the [phiX174 genome](../data/phix174-NC_001422.1.fasta) (5,386 bases, NCBI accession NC_001422.1), treated as linear as [the data notes](https://github.com/chris-miles/math4310compbioinf/blob/main/data/README.md) describe. The code below reads it into one string and shows how to generate a seeded random genome of the same length for part d.
+<details class="code-fold"><summary>Python starter · Read the file and generate one random sequence</summary>
 
 ```python
 import random
@@ -88,25 +81,21 @@ def read_fasta(path: str) -> str:
 
 phix = read_fasta("data/phix174-NC_001422.1.fasta")   # path from the repository root
 
-rng = random.Random(4310)                               # choose and report your own seed
+rng = random.Random(4310)
 random_genome = "".join(rng.choice("ACGT") for _ in range(len(phix)))
 ```
 
-Before counting, compute the expected number of occurrences of one particular 9-mer, such as $\texttt{ACGTTGCAA}$, in a genome of this length whose letters are independent and uniform. Then write down a guess for the largest count that *any* 9-mer reaches in such a random genome.
+</details>
 
-c. Count the 9-mers of phiX174 with your repaired function. Report the total count, checked as in Problem 3c, the number of distinct 9-mers, and the most frequent 9-mer with its count.
+a. How many distinct 9-mers occur? Which word occurs most often, and how often?
 
-d. Generate 20 random genomes of length 5,386 with independent uniform letters, using a fixed seed that you report. Record the largest 9-mer count in each genome. Compare these 20 values with your guess from part b and with phiX174. Explain why the largest count in a random genome is far above the expected count from part b. Then say in one or two sentences what the phiX174 count does show and what it does not.
+b. Generate 20 independent random strings of the same length with equally likely bases. Set the random seed once, before the loop. Compare their largest 9-mer counts with the one you found in phiX174.
 
-Adapted from @compeau2015, Ch. 1.
+c. A particular 9-mer has probability $1/4^9$ at each starting position. How many times do you expect it to occur in a random string of this length? Why is that a poor benchmark for the largest count?
 
-**Evidence to submit:** both dictionaries, the expected count and your written guess, the three phiX174 outputs, the 20 maxima with their seed, and the interpretation.
-
-## Submission check
-
-Include enough output to reproduce each conclusion without opening the code. A compact table or pasted text is preferable to screenshots. End with two or three sentences naming any code, tools, AI assistance, or people you used and describing one check you performed independently. State “No outside assistance” if applicable.
-
-Credit follows the evidence: correct calculations, a justified lower bound, tests with independently known answers, predictions compared honestly with outputs, and conclusions limited to what the data support. A program that runs without errors is only the beginning of a check.
+::: {.assignment-credit}
+Problem 5 adapted from @compeau2015, Ch. 1.
+:::
 
 ::: {#refs}
 **References**

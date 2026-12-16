@@ -4,13 +4,9 @@ See the [calendar](lesson_calendar.md) for tentative dates and quiz coverage. Va
 
 ## Evidence and workload
 
-Problem Set 1 has four problems and targets about one hour. Later sets can ask for more sustained reasoning, but keep the central implementation small. Avoid pairing a full new implementation with several unrelated derivations.
+Aim for about one hour including setup. Assume a sophomore or junior who may be new to bioinformatics. Start with a definition or a small calculation. Use two or three hand problems and one or two computing problems, worth 100 points in all. Vary a familiar example for a quiz. A short true/false question with a reason or a supplied counterexample can test understanding without asking students to discover a proof from scratch.
 
-Each set should combine a small hand calculation or mathematical argument, a computational task when useful, and an interpretation tied to a concrete output. Students submit independently justified checks and actual outputs, not simply a program that ran. A counterexample or deliberately broken implementation can be useful when the student must explain what it diagnoses.
-
-Students may use Python, R, Julia, MATLAB, or another language. The notes provide Python examples for students who want a starting point. An assignment should say when using a ready-made implementation would bypass the algorithm being assessed. Array libraries, plotting, and file parsing are support tools.
-
-AI assistance is allowed as described in the course policy. Students disclose material assistance, verify outputs, and explain the mathematics. Chris will rarely read code line by line; the write-up should make the result assessable through calculations, checks, and interpretation. Code remains part of reproducibility. Do not claim that a take-home task is LLM-proof, and do not introduce a graded oral check or quiz without an explicit assessment decision.
+See [the assignment guide](coding_ai_assessment.md) for the key, submission instructions and source credits.
 
 ## The ten sets
 
@@ -21,7 +17,7 @@ AI assistance is allowed as described in the course policy. Students disclose ma
 | 3 | 4–5 | Shared regions and sequence search | Local coordinates; gap-open/extension calculation; seed failure example; seed-and-extend search for phiX174 gene F in G4 |
 | 4 | 6–7 | Assembly | Graph construction; edge-use check; two candidate genomes with identical input |
 | 5 | 8–9 | Markov models and CpG windows | Row-normalized counts; held-out likelihood; prior/threshold interpretation |
-| 6 | 10–12 | Hidden regions and uncertainty | Joint path probability; Viterbi versus forward; posterior check by enumeration |
+| 6 | 10–12 | Hidden regions and uncertainty | Joint path probability; Viterbi versus forward; posterior labels and forbidden paths |
 | 7 | 13–14 | Evolutionary trees | Small distance reconstruction; character calculation; clock assumption |
 | 8 | 15–18 | PCA, comparing conditions, multiple testing | Centering/projection check; one-feature effect and permutation calculation; small BH table |
 | 9 | 19–20 | Clustering and embeddings | Compare distance choices; perturb an input; separate a plot from a biological claim |
@@ -29,7 +25,7 @@ AI assistance is allowed as described in the course policy. Students disclose ma
 
 PS6 should not require students to implement Viterbi, forward, backward, and model training from scratch in one set. Supply working code for some components and assess a small change plus an independent check. Baum-Welch remains optional enrichment.
 
-PS2 supplies a working traceback function. Required work combines a hand traceback, compact score-table implementation, and independent rescoring/input-reconstruction checks; implementing traceback from scratch and comparing scoring systems are enrichment. This keeps the assignment within Lesson 3's main teaching scope.
+PS2 supplies a working traceback function. Required work combines a hand traceback, compact score-table implementation, and a check chosen by the student; implementing traceback from scratch and comparing scoring systems are enrichment. This keeps the assignment within Lesson 3's main teaching scope.
 
 Keep PS5 and PS8 compact during review weeks. PS8’s four lessons should produce one small connected analysis rather than four separate implementations.
 
