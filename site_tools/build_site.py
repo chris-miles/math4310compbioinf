@@ -529,6 +529,7 @@ def render(page: dict, lectures: list[dict]) -> None:
         doc = cite(doc)
     nav = [("Schedule", "index.html"),
            ("Syllabus", "syllabus/index.html"),
+           ("Project", "project.html"),
            ("Reference", "appendices/computing-math-reference.html"),
            ("Search", "search.html")]
     section = "index.html" if route.startswith(("lessons/", "assignments/")) else route
@@ -589,6 +590,11 @@ def catalogs() -> dict[str, str]:
             return ""
         item = assignments.get(assignment["id"])
         label = entry(item, "assignments", assignment["label"]) if item else unavailable(assignment["label"])
+        coverage = html.escape(assignment["coverage"])
+        noun = "Lessons" if "–" in coverage else "Lesson"
+        label += (f' <small class="ps-coverage" title="{noun} {coverage}">'
+                  f'<span aria-hidden="true">L{coverage}</span>'
+                  f'<span class="sr-only">{noun} {coverage}</span></small>')
         if not show_date:
             return label
         due = date.fromisoformat(assignment["due"])
@@ -635,13 +641,18 @@ def catalogs() -> dict[str, str]:
                 work.append(problem_set(due[iso], show_date=False))
             if "assessment" in meeting:
                 day = date.fromisoformat(iso)
+                if "project" in meeting:
+                    CONTENT["PROJECT_" + meeting["project"]] = f"{day:%B} {day.day}"
                 label = html.escape(meeting["assessment"])
                 dates.append(f"- {day:%a %b} {day.day} · {label}")
                 for item in label.split(" · "):
                     if item.startswith("Quiz "):
                         work.append(f'<strong title="{item}">{item.split(" (")[0]}</strong>')
                     else:
-                        work.append(item.removesuffix(" due").replace("Preliminary project proposal", "Project proposal"))
+                        text = item.removesuffix(" due").replace("Preliminary project proposal", "Project proposal")
+                        if "project" in meeting:
+                            text = text.replace("Final project", '<a href="project.html">Final project</a>') if meeting["project"] == "REPORT" else f'<a href="project.html">{text}</a>'
+                        work.append(text)
             stamp = date_cell(iso, meeting.get("changed"))
             rows.append(f'<tr{anchor}>{stamp}<td><div class="class-topic">'
                         f'<span>{number}</span><div>{topic}</div></div></td>'
@@ -651,6 +662,7 @@ def catalogs() -> dict[str, str]:
             assignment_items.append('<li><h2>Week ' + str(week["week"]) + ' · ' + html.escape(week["topic"]) + '</h2>' + problem_set(week) + '</li>')
     final = schedule_data["finals"]
     day = date.fromisoformat(final["date"])
+    CONTENT["PROJECT_FINALS"] = f"{day:%A, %B} {day.day}, " + html.escape(final["detail"].split(" · ")[0])
     detail = html.escape(final["detail"])
     dates.append(f'- {day:%a %b} {day.day}, {detail}')
     rows.append(f'<tr id="finals">{date_cell(final["date"], final.get("changed"))}<td colspan="2">'

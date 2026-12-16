@@ -160,19 +160,26 @@ def main():
     labels = [m["assessment"] for m in meetings if "assessment" in m]
     if [label.split()[1] for label in labels if label.startswith("Quiz ")] != list("123456"):
         errors.append("Expected six quizzes in order")
+    project = (OUT / "project.html").read_text(encoding="utf-8")
+    if 'href="project.html"' not in home or "PROJECT_" in project:
+        errors.append("Check the project link and milestone dates")
     final = schedule["finals"]
     rows = dict(re.findall(r'<time datetime="([^"]+)".*?</time>\s*</th>(.*?)</tr>', home, re.S))
     if list(rows) != expected_dates + [final["date"]]:
         errors.append("Expected one row per class date followed by the finals slot")
     for w in weeks:
         task = w["assignment"]
-        if task and task["label"] not in rows.get(task["due"], ""):
+        if task and any(token not in rows.get(task["due"], "") for token in
+                        (task["label"], "L" + task["coverage"])):
             errors.append("Missing problem set on its due date")
     for meeting in meetings + [final]:
         label = meeting.get("assessment", meeting.get("detail", ""))
-        row = " ".join(rows.get(meeting["date"], "").split())
+        markup = " ".join(rows.get(meeting["date"], "").split())
+        row = re.sub(r"<[^>]*>", "", markup)
+        if label.startswith("Quiz ") and f'title="{label.split(" · ")[0]}"' not in markup:
+            errors.append("Incorrect quiz coverage: " + label)
         if label not in " ".join(syllabus.split()) or any(
-            part.removeprefix("Preliminary ").removesuffix(" due").lower() not in row.lower()
+            part.split(" (PS ")[0].removeprefix("Preliminary ").removesuffix(" due").lower() not in row.lower()
             for part in label.split(" · ")
         ):
             errors.append("Missing assessment: " + label)

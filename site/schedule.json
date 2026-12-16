@@ -72,7 +72,8 @@
       "assignment": {
         "id": "ps01-scoring-kmers",
         "label": "Problem set 1",
-        "due": "2027-01-25"
+        "due": "2027-01-25",
+        "coverage": "1–2"
       },
       "date_start": "2027-01-11",
       "date_end": "2027-01-15",
@@ -96,7 +97,8 @@
       "assignment": {
         "id": "ps02-global-alignment",
         "label": "Problem set 2",
-        "due": "2027-02-03"
+        "due": "2027-02-03",
+        "coverage": "3"
       },
       "date_start": "2027-01-18",
       "date_end": "2027-01-22",
@@ -139,7 +141,8 @@
       "assignment": {
         "id": "ps03-local-alignment-seeds",
         "label": "Problem set 3",
-        "due": "2027-02-10"
+        "due": "2027-02-10",
+        "coverage": "4–5"
       },
       "date_start": "2027-02-01",
       "date_end": "2027-02-05",
@@ -164,7 +167,8 @@
       "assignment": {
         "id": "ps04-assembly",
         "label": "Problem set 4",
-        "due": "2027-02-17"
+        "due": "2027-02-17",
+        "coverage": "6–7"
       },
       "date_start": "2027-02-08",
       "date_end": "2027-02-12",
@@ -206,7 +210,8 @@
       "assignment": {
         "id": "ps05-markov-cpg",
         "label": "Problem set 5",
-        "due": "2027-03-03"
+        "due": "2027-03-03",
+        "coverage": "8–9"
       },
       "date_start": "2027-02-22",
       "date_end": "2027-02-26",
@@ -232,7 +237,8 @@
       "assignment": {
         "id": "ps06-hmm-decoding",
         "label": "Problem set 6",
-        "due": "2027-03-17"
+        "due": "2027-03-17",
+        "coverage": "10–12"
       },
       "date_start": "2027-03-01",
       "date_end": "2027-03-05",
@@ -240,7 +246,8 @@
         {
           "date": "2027-03-01",
           "lesson": 12,
-          "assessment": "Preliminary project proposal due"
+          "assessment": "Preliminary project proposal due",
+          "project": "PROPOSAL"
         },
         {
           "date": "2027-03-03",
@@ -268,7 +275,8 @@
       "assignment": {
         "id": "ps07-evolutionary-trees",
         "label": "Problem set 7",
-        "due": "2027-03-24"
+        "due": "2027-03-24",
+        "coverage": "13–14"
       },
       "date_start": "2027-03-15",
       "date_end": "2027-03-19",
@@ -314,7 +322,8 @@
       "assignment": {
         "id": "ps08",
         "label": "Problem set 8",
-        "due": "2027-04-07"
+        "due": "2027-04-07",
+        "coverage": "15–18"
       },
       "date_start": "2027-03-29",
       "date_end": "2027-04-02",
@@ -340,7 +349,8 @@
       "assignment": {
         "id": "ps09",
         "label": "Problem set 9",
-        "due": "2027-04-14"
+        "due": "2027-04-14",
+        "coverage": "19–20"
       },
       "date_start": "2027-04-05",
       "date_end": "2027-04-09",
@@ -348,7 +358,8 @@
         {
           "date": "2027-04-05",
           "lesson": 19,
-          "assessment": "Project plan due"
+          "assessment": "Project plan due",
+          "project": "PLAN"
         },
         {
           "date": "2027-04-07",
@@ -366,7 +377,8 @@
       "assignment": {
         "id": "ps10",
         "label": "Problem set 10",
-        "due": "2027-04-21"
+        "due": "2027-04-21",
+        "coverage": "21–23"
       },
       "date_start": "2027-04-12",
       "date_end": "2027-04-16",
@@ -414,7 +426,8 @@
         {
           "date": "2027-04-26",
           "event": "Project presentations",
-          "assessment": "Quiz 6 (PS 9–10) · Final project and participation self-assessment due"
+          "assessment": "Quiz 6 (PS 9–10) · Final project and participation self-assessment due",
+          "project": "REPORT"
         }
       ]
     }
