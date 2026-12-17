@@ -501,7 +501,7 @@ Let $W_K^*$ be the smallest $W$ achievable with $K$ clusters. Try giving one cel
 :::
 
 ::: {#exr-clustering-single-linkage}
-**Optional challenge.** Single linkage measures the distance between clusters by the smallest distance between their members. Show that the single-linkage clusters formed by merges at heights at most $r$ are the connected components of the graph joining two cells whenever their distance is at most $r$.
+Single linkage measures the distance between clusters by the smallest distance between their members. Show that the single-linkage clusters formed by merges at heights at most $r$ are the connected components of the graph joining two cells whenever their distance is at most $r$.
 :::
 
 ::: {#refs}

@@ -243,7 +243,7 @@ Across its content sections, a lesson must identify the mathematical objects, st
 
 Discuss limitations where they affect a claim or motivate another method. A final **Limitations** section is useful when several unresolved assumptions need to be gathered; it is optional if those assumptions are already clear in the discussion. Use plain paragraphs or a short numbered list. Name the assumption, explain its consequence, and point to a later treatment only when one exists.
 
-End with optional practice exercises that ask students to use the central ideas. A calculation or a sketch of why something works is usually enough. Mark any formal proof task as an optional challenge. Three to five short tasks are a reasonable default. Each numbered exercise should have one coherent task; longer multi-part investigations belong in problem sets.
+End with optional practice exercises that ask students to use the central ideas. A calculation or a sketch of why something works is usually enough. All lesson exercises are optional, so there’s no need to label individual ones. Three to five short tasks are a reasonable default. Each numbered exercise should have one coherent task; longer multi-part investigations belong in problem sets.
 
 ### Titles and headings
 

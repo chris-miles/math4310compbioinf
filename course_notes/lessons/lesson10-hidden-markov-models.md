@@ -479,7 +479,7 @@ Choose $a_{II}$ so that the mean island length is 200 bases. State the correspon
 :::
 
 ::: {#exr-hmm-normalization}
-**Optional challenge.** Show that $\sum_x\sum_\pi P(x,\pi)=1$ at a fixed length $n$ by summing out the last observation and last hidden state, then repeating backward. Which row-normalization assumptions does each step use?
+Show that $\sum_x\sum_\pi P(x,\pi)=1$ at a fixed length $n$ by summing out the last observation and last hidden state, then repeating backward. Which row-normalization assumptions does each step use?
 :::
 
 ::: {#exr-hmm-memory}

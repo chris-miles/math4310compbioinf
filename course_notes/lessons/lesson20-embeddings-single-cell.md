@@ -508,7 +508,7 @@ Compute the perplexity of the conditional row $(1/2,1/4,1/4)$ and explain why it
 :::
 
 ::: {#exr-tsne-gradient}
-**Optional challenge.** Derive @eq-tsne-gradient. Write $S=\sum_{k\ne l}w_{kl}$ and $\ln q_{kl}=\ln w_{kl}-\ln S$, use $\sum_{k\ne l}p_{kl}=1$, and show that the repulsion comes entirely from $\ln S$.
+Derive @eq-tsne-gradient. Write $S=\sum_{k\ne l}w_{kl}$ and $\ln q_{kl}=\ln w_{kl}-\ln S$, use $\sum_{k\ne l}p_{kl}=1$, and show that the repulsion comes entirely from $\ln S$.
 :::
 
 ::: {#exr-tsne-neighbor-check}
