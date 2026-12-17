@@ -6,9 +6,9 @@ number-sections: false
 
 # Using These Notes {.unnumbered}
 
-The numbered lessons are the main reading sequence.
+The numbered lessons are the main reading sequence. You can leave **Proof** and **Proof sketch** closed. In class we'll work through examples and talk about why the methods work. If you're curious about the details of an argument, open it up.
 
-Assignment pages are in the Assignments page in the top navigation. The editable [assignment source files](https://github.com/chris-miles/math4310compbioinf/tree/main/assignments) are on GitHub, so you can copy LaTeX, code, or starter text directly from the `.md` files when that is more convenient than copying from the rendered page.
+The exercises at the end of each lesson are optional practice. You'll find the problem sets under **Assignments** in the top navigation. The editable [assignment source files](https://github.com/chris-miles/math4310compbioinf/tree/main/assignments) are on GitHub, so you can copy LaTeX, code, or starter text directly from the `.md` files when that is more convenient than copying from the rendered page.
 
 Small datasets for examples and homework are in the GitHub [data folder](https://github.com/chris-miles/math4310compbioinf/tree/main/data). Assignment pages will link to the specific files they use.
 

@@ -26,9 +26,15 @@ cf.use_style()
 
 ## From sampled sequences to shared ancestry
 
-Lessons 9 to 12 labeled regions within one genome. We now compare DNA from several organisms or viral samples to ask which are more closely related. Their common ancestors are usually unavailable to sequence. We instead compare the descendants: sequencing gives a DNA letter string from each sample, and substitutions accumulated since their ancestors can leave different letters at corresponding positions. A *phylogeny*, or evolutionary tree, describes the inferred pattern of shared ancestry. Its branches can also represent the amount of sequence change along each lineage.
+Suppose we've sequenced DNA from several organisms or viruses. Which two shared an ancestor most recently?
 
-During the 2003 SARS outbreak, researchers asked which animal the new coronavirus had come from. An early guess was birds, by analogy with bird flu, but the viral genome sequenced in April 2003 ruled them out. Coronavirus genomes differ in gene content and order, so instead of aligning whole genomes, researchers aligned a single gene, encoding the Spike protein the virus uses to attach to host cells, across coronaviruses from patients and from animals; viruses from palm civets were the closest relatives of the human ones [@compeau2015]. Such a comparison can only rank the viruses that have been sampled, and later sampling of bats pointed to civets as an intermediate rather than the original host. Here we develop the distance-based inference on synthetic DNA.
+We'd like to compare each sequence to its ancestor's, but we usually can't go back and sequence the ancestor. We can compare the descendants. Substitutions along the way can leave different letters at corresponding positions. We use those differences to infer a *phylogeny*, or evolutionary tree. Its branching pattern tells us which samples we think share a more recent ancestor, and the lengths of the branches can tell us how much the sequences changed.
+
+During the 2003 SARS outbreak, researchers wanted to know which animal the new coronavirus had come from. An early guess was birds, by analogy with bird flu. The viral genome sequenced in April 2003 ruled them out.
+
+Coronavirus genomes differ in which genes they contain and in what order. So researchers picked one gene the viruses shared, the gene for the Spike protein the virus uses to attach to host cells. They aligned that gene across coronaviruses from patients and animals. The closest relatives of the human viruses came from palm civets [@compeau2015].
+
+That comparison can only rank the viruses we actually sampled. Later sampling of bats suggested that the virus passed through civets on its way to humans. The closest match in the first sample didn't tell us where the virus originated.
 
 The sequences must be *homologous*: descended from a corresponding sequence in a common ancestor. Our input is a supplied *multiple alignment*, with one sequence per row and corresponding positions in the same columns. @fig-upgma-data shows a made-up alignment of four samples beside the kind of tree we want to infer from it.
 
@@ -54,31 +60,43 @@ axes[1].set_ylim(axes[0].get_ylim())  # put each tip level with its row
 plt.show()
 ```
 
-A and B differ at one of the eight columns, A and C at three, and D differs from each of the others at four. Alignment matters because comparing unrelated positions would turn errors in correspondence into apparent evolutionary changes. We use only columns containing a known DNA base in every row, so all pairwise comparisons rest on the same columns; computing the alignment itself is a separate task. We first summarize the differences in a matrix, then ask which evolutionary tree could explain that matrix.
+Try counting the differences in @fig-upgma-data. A and B disagree in just one column (column 5), A and C in three, and D differs from each of the others in four.
+
+If we lined up the wrong positions, we'd count some of our alignment mistakes as evolutionary changes. Here we'll take the alignment as given and keep only columns where we know all four bases. That way every pair gets compared at the same positions. Can we build a tree from a table of these differences?
 
 ## Observed differences and evolutionary distance
 
-For $L$ retained columns, define the mismatch fraction
+A and B differ at one position out of eight. One difference in a thousand bases would tell us a different story. Divide by the number $L$ of columns we kept to get the *mismatch fraction*
 $$
 f_{ij}=\frac{1}{L}\sum_{\ell=1}^L
 \mathbf{1}\{x^{(i)}_\ell\ne x^{(j)}_\ell\}.
 $$
-The indicator contributes one at a mismatch and zero otherwise, so $f_{ij}$ is the fraction of retained columns at which samples $i$ and $j$ disagree. In @fig-upgma-data, $f_{AB}=1/8$, $f_{BC}=2/8$, $f_{AC}=3/8$, and $f_{AD}=f_{BD}=f_{CD}=4/8$. The matrix of these fractions is symmetric and nonnegative with a zero diagonal. Because every pair is compared on the same columns, it also satisfies the triangle inequality $f_{ij}\leq f_{ik}+f_{kj}$: wherever $i$ and $j$ differ, at least one of them must differ from $k$.
+The indicator contributes one at a mismatch and zero otherwise, so $f_{ij}$ is the fraction of columns where samples $i$ and $j$ differ. For A and B the only 1 is in column 5, so
+$$
+f_{AB}=\frac{0+0+0+0+1+0+0+0}{8}=\frac18.
+$$
+In the same way, $f_{BC}=2/8$, $f_{AC}=3/8$, and $f_{AD}=f_{BD}=f_{CD}=4/8$ (@fig-upgma-data).
+
+The matrix is symmetric and nonnegative with zeros on the diagonal. Since we're using the same columns for every comparison, it also satisfies the triangle inequality $f_{ij}\leq f_{ik}+f_{kj}$. Wherever $i$ and $j$ differ, at least one must differ from $k$.
 
 Mismatch fractions describe the observed letters, not the full history of substitutions. Along a lineage, A could change to G and later back to A, leaving no mismatch. A change to G followed by T leaves one mismatch after two substitutions. This loss of historical information becomes substantial for divergent sequences [@durbin1998].
 
 An *evolutionary distance* estimates the expected number of substitutions per site along the path between two samples. Unlike a mismatch fraction, it can exceed one. The tree algorithm takes these distances as input, whether they come from a substitution model or from raw mismatch counts.
 
 ### A correction for hidden substitutions
-The Jukes–Cantor model assumes equal base frequencies and equal rates for changes between each pair of different bases. Its predicted mismatch fraction after total path distance $d$ is
+For A and D we saw four mismatches in eight columns. How many substitutions might we have missed? We need a model for how bases change. The Jukes–Cantor model assumes equal base frequencies and equal rates for changes between each pair of different bases. Its predicted mismatch fraction after total path distance $d$ is
 $$
 f=\frac34\left(1-e^{-4d/3}\right).
 $$
-Taking this model relation as given, rearranging and taking the natural logarithm gives
+We have the opposite problem. We can count mismatches in the alignment, and we'd like to estimate $d$. Taking the model formula as given, first solve for the exponential, $e^{-4d/3}=1-\tfrac43 f$. Now take the natural log of both sides and multiply by $-3/4$ to get
 $$
 d=-\frac34\ln\left(1-\frac43f\right),\qquad 0\leq f<\frac34.
 $$
-For A and B, $f=1/8$ gives $d\approx0.137$, only slightly more than the observed fraction. For A and D, $f=1/2$ gives $d=-\tfrac34\ln\tfrac13\approx0.824$: at this level of divergence the observed mismatches miss about two-fifths of the estimated substitutions (@fig-upgma-saturation). As the lineages diverge, their bases approach independent uniform draws, so the probability of a mismatch approaches $3/4$. The observed difference then *saturates*: large additional evolutionary distances produce small changes in $f$. The correction diverges as $f$ approaches $3/4$ and is not a finite real estimate at or above that value. Near saturation, sampling error in $f$ becomes large uncertainty in $d$ [@durbin1998].
+When two sequences barely differ, we'd expect few hidden substitutions. Check A and B, where $f=1/8$ gives $d\approx0.137$. For A and D, $f=1/2$ gives $d=-\tfrac34\ln\tfrac13\approx0.824$, so raw mismatches already miss about two-fifths of the estimated substitutions (@fig-upgma-saturation).
+
+Why does the curve level off at $3/4$? Imagine drawing the two bases independently, with A, C, G, and T equally likely. Whatever you draw first, three of the four choices for the second base give a mismatch. As the lineages diverge, the model approaches that situation.
+
+We say the mismatch fraction *saturates*. Even a large increase in $d$ barely changes $f$. Going the other way, a small sampling error in $f$ can make a big difference in our estimate of $d$. The correction grows without bound as $f$ approaches $3/4$ and gives no finite real estimate at or above $3/4$ [@durbin1998].
 
 ```{.python .execute}
 #| label: fig-upgma-saturation
@@ -106,11 +124,13 @@ plt.show()
 
 ## What the tree must explain
 
-We need to distinguish a branching pattern from the distances it predicts. A rooted tree has a distinguished ancestral node, the *root*. Its *leaves* or *tips* are the sampled sequences; internal nodes represent inferred common ancestors. Each edge $e$ has a nonnegative branch length $\ell_e$. For the unique path $P_T(i,j)$ between two tips in tree $T$, define
+We have distances like $d_{AB}\approx0.137$ and $d_{AD}\approx0.824$. How would we check whether a tree agrees with those numbers?
+
+In a rooted tree, one node represents the ancestor of all our samples. We call it the *root*. Its *leaves* or *tips* are the sampled sequences. Internal nodes represent inferred common ancestors. Give each edge $e$ a nonnegative length $\ell_e$. To get from tip $i$ to tip $j$ in tree $T$, follow the unique path $P_T(i,j)$ between them and add the lengths,
 $$
 d_T(i,j)=\sum_{e\in P_T(i,j)}\ell_e.
 $$
-These are *additive tree distances*. We want to reverse this computation [@compeau2015].
+These are *additive tree distances*. Given the tree, we could trace the path from A to B and add up the branch lengths. We'd like to go the other way and work out the tree from the sums [@compeau2015].
 
 ::: {#def-distance-tree-problem}
 ## Distance-based tree reconstruction
@@ -119,9 +139,9 @@ These are *additive tree distances*. We want to reverse this computation [@compe
 **Output:** a tree $T$ with the samples as tips and nonnegative branch lengths that *fits* $D$: $d_T(i,j)=d_{ij}$ for every pair $i,j$.
 :::
 
-Arbitrary matrices need not admit a fitting tree; we will establish a guarantee under a stronger assumption.
+Some tables of distances won't fit any tree exactly. Even if we get every distance right, where do we put the root? Sliding it along an edge doesn't change the distance between any two tips. UPGMA adds a *molecular-clock assumption*. All lineages accumulate substitutions at the same rate and we sample the tips at the same time. Equal rates over equal times give every root-to-tip path the same length [@durbin1998].
 
-Pairwise distances alone generally do not locate the root. UPGMA adds a *molecular-clock assumption*: all lineages accumulate substitutions at the same rate, and the tips are sampled at the same time. Under this model every root-to-tip path has the same length [@durbin1998]. A node's height $h_u$ is its distance down to any descendant tip. Thus tips have height zero and an edge from parent $u$ to child $v$ has length $\ell_{uv}=h_u-h_v$.
+From any node $u$, the distance down to a tip below it is the same whichever tip we pick. Call this distance its *height* $h_u$. Tips have height zero. Going from $u$ through its child $v$ to a tip gives $h_u=\ell_{uv}+h_v$, so the branch length is $\ell_{uv}=h_u-h_v$.
 
 If $u$ is the most recent common ancestor of tips $i,j$, their paths to $u$ have equal length. Therefore
 $$
@@ -147,16 +167,21 @@ A clock tree has this property. For three tips, either all share the same most r
 
 ## UPGMA: merge the closest clusters
 
-UPGMA builds the tree from the bottom up as if the data came from a clock tree, which lets it return a tree even when the matrix fits none exactly [@compeau2015]. Start with one cluster per tip. After a merge, a cluster represents an inferred ancestral group. How should we measure its separation from another group? For clusters $P$ and $Q$, UPGMA defines their distance as the average over all original cross-cluster tip pairs.
+Suppose we join A and B first. How far is this new group from C? We know how far A is from C and how far B is from C, so let's average those two numbers.
+
+UPGMA starts with one cluster per tip and merges clusters into groups with a shared ancestor. It builds a clock tree even when the distances don't fit one exactly [@compeau2015]. For clusters $P$ and $Q$, average over all pairs with one tip in each cluster,
 $$
 d(P,Q)=\frac{1}{|P||Q|}\sum_{i\in P}\sum_{j\in Q}d_{ij}.
 $$
-Every tip pair has equal weight. The method's name is *unweighted pair group method with arithmetic mean*; equal weighting of tips requires weighting cluster updates by their sizes.
+The U in UPGMA stands for *unweighted* (the full name is *unweighted pair group method with arithmetic mean*). So why are there weights in the update below? We're giving each pair of tips the same weight. A cluster of two tips contributes twice as many pairs as a cluster of one.
 
-After merging $P$ and $Q$, compute the new cluster's distance to any other active cluster $K$ by partitioning the sum into pairs originating in $P$ and pairs originating in $Q$.
+After merging $P$ and $Q$, we have $|P||K|$ pairs from $P$ to $K$ and $|Q||K|$ from $Q$ to $K$. Multiply each average by its number of pairs to get the sum, then divide by the total number of pairs.
 $$
+\begin{aligned}
 d(P\cup Q,K)
-=\frac{|P|d(P,K)+|Q|d(Q,K)}{|P|+|Q|}.
+&=\frac{|P||K|d(P,K)+|Q||K|d(Q,K)}{(|P|+|Q|)|K|}\\
+&=\frac{|P|d(P,K)+|Q|d(Q,K)}{|P|+|Q|}.
+\end{aligned}
 $$
 This update avoids revisiting every original pair.
 
@@ -211,7 +236,7 @@ $$
 d(ABC,D)=\frac{2\,d(AB,D)+1\,d(C,D)}{3}
 =\frac{2(17)+20}{3}=18.
 $$
-This is the average of the three original distances 16, 18, and 20 from D. An unweighted average of the two cluster distances would give $(17+20)/2=18.5$, counting the single pair C,D as heavily as the two pairs A,D and B,D together. The root R has height 9, with a branch of length 5 to V and 9 to D.
+A quick check is to average the three original distances from D. We get $(16+18+20)/3=18$. If we skipped the weights and used $(17+20)/2=18.5$, we'd count the pair C,D as heavily as A,D and B,D combined. The root R has height 9, with branch lengths 5 to V and 9 to D.
 :::
 
 Under the clock model, A and B share the most recent ancestor, C joins their lineage earlier, and D separates earlier still; the heights 0.02, 0.04, and 0.09 substitutions per site are not dates. A is not inferred to be the ancestor of B: both are observed tips descending from U.
@@ -310,7 +335,9 @@ plt.show()
 
 ## Why exact ultrametric input is recovered
 
-Under a clock, the closest tips meet at the youngest ancestral height because their distance is twice that height. Merging them therefore recovers the most recent split. Once this group is represented by a cluster, every member has the same distance to a tip outside it: all those paths meet at the same older ancestor. Averaging preserves that distance, so the same reasoning applies at the next merge.
+In our example we averaged 7 and 9 to get 8. If the distances came from an exact clock tree, could we have two different numbers to average?
+
+Under a clock, the closest tips meet at the youngest ancestral height because their distance is twice that height. Once we merge them, every tip in the new cluster meets a given outside tip at the same older ancestor. So all their distances to that tip are identical. Averaging keeps that distance, and we can repeat the argument at the next merge.
 
 ::: {#thm-upgma-recovery}
 ## Exact distance recovery
@@ -318,7 +345,7 @@ Given an ultrametric distance matrix, UPGMA constructs a rooted tree whose tip-t
 :::
 
 ::: {.proof}
-For active clusters $P,Q$, maintain the invariant
+Here's the property we'll check after each merge (an *invariant*). Pick any two active clusters $P,Q$. Every distance from a tip in one to a tip in the other should agree with the distance we stored,
 $$
 d_{ij}=d(P,Q)\qquad\text{for every }i\in P,\ j\in Q,
 $$
@@ -332,13 +359,13 @@ d(P\cup Q,K)=\frac{|P|\,d(P,K)+|Q|\,d(Q,K)}{|P|+|Q|}=d(P,K)=d(Q,K),
 $$
 so every original distance from $P\cup Q$ to $K$ equals the stored one, and the invariant survives the merge.
 
-Two tips $i,j$ first share a cluster at a merge with distance $\delta=d_{ij}$. Its node has height $\delta/2$, and branch lengths telescope from it down to each tip, so
+When $i,j$ first share a cluster, the merge distance is therefore $\delta=d_{ij}$. The new node has height $\delta/2$. On the way down to either tip we're adding differences of heights, so the intermediate heights cancel and the tip has height zero. This gives
 $$
 d_T(i,j)=\frac{\delta}{2}+\frac{\delta}{2}=d_{ij}.
 $$
 :::
 
-The proof also shows when the size weights matter: on ultrametric input the two distances being averaged are equal, so every weighting gives the same tree. The weights changed a distance in @exm-upgma-four-samples only because that matrix is not ultrametric.
+When the distances are ultrametric, the two numbers we're averaging are equal. Weighting them differently can't change the result. The weights changed a distance in @exm-upgma-four-samples only because that matrix is not ultrametric.
 
 ### Computational cost
 
@@ -373,7 +400,7 @@ wrong_tree, wrong_merges = upgma(labels, unequal_rate_distances)
 wrong_merges
 ```
 
-After merging A,C, their distances to B and D are both 9.5. The tie rule joins B next. The last merge occurs at distance 12. The inferred A-to-C path has length 3, but the inferred A-to-B path has length 9.5 instead of 9. More sequence data would not repair this example: the input distances were already exact; the failed assumption was the clock.
+Once UPGMA merges A and C, you can check that the average distances to B and D are both 9.5. The tie rule brings B in next, and the final merge happens at distance 12. The A-to-C path still has length 3, while the A-to-B path now has length 9.5 instead of 9. Sequencing longer stretches of DNA wouldn't fix this mistake. Our input distances were already exact. The clock assumption was wrong.
 
 ```{.python .execute}
 #| label: fig-upgma-rate-failure
@@ -399,9 +426,11 @@ for ax in axes:
 plt.show()
 ```
 
-The true distances still contain information about the branching pattern. For example, $d_{AB}+d_{CD}=18$, while both $d_{AC}+d_{BD}$ and $d_{AD}+d_{BC}$ equal 20: the latter paths cross the connecting edge twice. Methods for additive distances can use such relationships without imposing a clock; neighbor joining is one example and normally returns an unrooted tree [@durbin1998; @compeau2015].
+We can still learn something from these distances. Adding $d_{AB}+d_{CD}=9+9=18$ counts each outer branch once. The other two pairings give $d_{AC}+d_{BD}=3+17=20$ and $d_{AD}+d_{BC}=10+10=20$. They count the same four branches and cross the connecting edge twice. So we can even recover that edge's length, $(20-18)/2=1$.
 
-In the SARS comparison, the smallest distances marked civet viruses as the closest relatives of the human ones; the unequal-rate example shows that this reading assumes no lineage evolved unusually slowly. Distance summaries also discard which columns supplied the differences. The next lesson keeps those characters and asks how many changes a candidate tree requires.
+Methods for additive distances can use such relationships without imposing a clock. Neighbor joining is one example and normally returns an unrooted tree [@durbin1998; @compeau2015].
+
+Think back to the SARS example. The civet viruses had the smallest distances to the human viruses in that sample. If some lineages accumulated changes more slowly than others, the smallest distance needn't point to the most recent common ancestor. And from the distances alone we can't tell which columns of the alignment differed.
 
 ## Exercises
 

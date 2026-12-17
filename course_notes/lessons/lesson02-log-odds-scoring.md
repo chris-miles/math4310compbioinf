@@ -24,7 +24,9 @@ cf.use_style()
 
 ## Matches can occur by chance
 
-Suppose we have DNA sequences from two organisms and want to know whether their agreement supports descent from a common ancestral sequence. For a gene of unknown function, such evidence can suggest a role to test by comparison with a related gene whose function is known. Sequencing supplies reads; assembly joins overlapping reads into longer base strings. For now, take two equal-length segments whose positions have already been paired, with no gaps. A match count summarizes that pairing, and Lesson 1's unit edit costs treat every substitution alike, but neither says how much agreement unrelated sequences would produce or how much a particular pair of letters should count.
+Suppose we have DNA sequences from two organisms and want to ask whether their similarity points to a common ancestor. If one comes from a gene whose function we don't know, a match to a well-studied relative can suggest a role to test.
+
+Sequencing gives us reads, and assembly stitches overlapping reads into longer strings. For now, let's take two equal-length segments whose positions are already lined up with no gaps. We could just count matches, or use Lesson 1's unit edit costs that treat every substitution the same. Neither tells us how much agreement unrelated sequences would produce by chance, or how much weight a specific pair of letters deserves.
 
 For example, suppose the paired segments are
 $$
@@ -33,7 +35,11 @@ $$
 \texttt{AAAAAAAAGA}
 \end{array}
 $$
-with eight A/A matches and two mismatches. The simple rule of $+1$ per match and $-1$ per mismatch awards this pair 6 points. If both sequences come from A-rich DNA, however, many A/A pairs occur by chance. @fig-log-odds-chance-pair shows this for one column: each axis represents an independent base draw, and the red area contains pairs where both draws give A. With A frequency $1/4$ in each draw, that area is $(1/4)^2=1/16$; with frequency $0.8$, it is $0.8^2=0.64$. The same matching letters therefore need different scores in those two settings.
+with eight A/A matches and two mismatches. At $+1$ per match and $-1$ per mismatch, we'd give this pair 6 points. But what if both sequences are mostly A?
+
+Suppose a quarter of the letters in each sequence are A. We'd expect an A in the top row a quarter of the time. If the two draws are *independent*, seeing that A tells us nothing about the bottom row. So we'd expect an A in the bottom row in a quarter of *those* columns. That's why we multiply, getting $(1/4)(1/4)=1/16$.
+
+Each axis in @fig-log-odds-chance-pair represents one draw. The red area gives the chance of A/A. Raise the A frequency to $0.8$ and that chance jumps to $0.8^2=0.64$. An A/A match should count for less here.
 
 ```{.python .execute}
 #| label: fig-log-odds-chance-pair
@@ -50,7 +56,7 @@ axes[1].set_title("A frequency 0.8: chance A/A = 0.64")
 plt.show()
 ```
 
-We will assign probabilities to each possible paired column under two explanations: shared ancestry and independent background sequence. Comparing those probabilities gives a score that measures which explanation better predicts the observed pairs. The input is a fixed alignment and supplied model probabilities; the output is its evidence score. Searching for the best gap placement is a separate computation in Lesson 3.
+Let's keep the alignment fixed for now. That way we can work out how much evidence these pairs of letters give us for shared ancestry without also having to decide where to put gaps.
 
 ::: {#def-aligned-pair-data}
 ## Aligned pair data
@@ -61,7 +67,7 @@ For $\texttt{ACGT}$ aligned to $\texttt{AGGT}$, the pairs are $AA,CG,GG,TT$, so 
 
 ## Two probability models
 
-To measure evidence, we need to predict the observed letter pairs under two possible origins: related sequences whose corresponding positions descend from an ancestor, and unrelated sequences drawn from a background population. Each model assigns a probability to every possible pair. We compare those probabilities for the pairs actually observed.
+Suppose we see A opposite A. How often would we expect this if the letters came from unrelated sequences? How often if they descended from the same ancestral base? We need a probability for each possible pair under each of these two explanations.
 
 ::: {#def-pair-models}
 ## Background and related-pair models
@@ -70,7 +76,7 @@ The background model $R$ draws the two letters independently with base probabili
 Both models assume that distinct alignment columns are independent and use the same pair distribution at every column.
 :::
 
-A probability specifies a sampling frequency: if we repeatedly generate aligned pairs under $M$, about a fraction $p_{ab}$ of them are the pair $(a,b)$. Because $p_{ab}$ describes both letters together, the entire $4\times4$ table sums to one. A probability conditional on the first letter being A would instead describe frequencies only among pairs whose first letter is A, so those values would sum to one across that row.
+Think of a probability here as a sampling frequency. If we keep generating aligned columns under $M$, about a fraction $p_{ab}$ of them will come out as $(a,b)$. Because $p_{ab}$ describes both letters at once, the whole $4\times4$ table covers every possible column and sums to 1. A probability conditional on the first letter being A only tracks frequencies among pairs that start with A, so those entries would sum to 1 across that row alone.
 
 One way to estimate $p_{ab}$ is to count aligned pairs in sequences already known to be related and normalize the counts. Those counts require alignments, and choosing alignments requires scores. Biologists break the circle by starting with very close relatives, whose alignment is clear under almost any reasonable score, and moving to more distant comparisons once their counts give better scores [@compeau2015].
 
@@ -85,7 +91,9 @@ Consider a synthetic DNA model with $q_a=1/4$ for every base. In the related mod
 
 Both tables are normalized, since $4(1/8)+12(1/24)=1$ and $16(1/16)=1$. A related column is a match with probability $4/8=1/2$, twice the background rate of $4/16=1/4$. These values are chosen for arithmetic, not fitted to genomic data.
 
-For example, AA has probability $1/8$ under $M$ and $1/16$ under $R$: we expect twice as many AA pairs when sampling from $M$. The ratio 2 expresses that relative evidence. Equal probability differences can represent different relative evidence: increasing from 0.01 to 0.02 doubles the probability, whereas increasing from 0.50 to 0.51 gives a ratio of only 1.02. A CG pair has ratio $2/3$, favoring $R$. Independent columns contribute multiplying ratios; logarithms turn the product into a sum that we can compute one column at a time.
+Look at AA in the table. Its probability is $1/8$ under $M$ and $1/16$ under $R$, so we expect twice as many AA pairs from $M$. That ratio of 2 captures the relative evidence. Why a ratio instead of a difference? Going from 0.01 to 0.02 doubles the probability, while going from 0.50 to 0.51 gives a ratio of just 1.02.
+
+For CG the ratio is $(1/24)/(1/16)=2/3$, favoring $R$. Suppose we see AA followed by CG. Assuming independent columns, the ratio for both together is $2\cdot(2/3)=4/3$. We'd like to *add* scores as we go along. Taking a logarithm turns this product into a sum.
 
 ::: {#def-pair-log-odds}
 ## Log-odds score
@@ -100,13 +108,15 @@ A positive entry means that this pair is more likely under $M$ than under $R$. I
 
 ## Adding evidence across columns
 
-A sum of column scores is useful only if the total means something for the whole alignment. Under @def-pair-models it does: the total is the log likelihood ratio of the two models for the entire alignment,
+For AA followed by CG, we multiplied the two ratios to get $4/3$. If we add the two scores, we get $\log_2 2+\log_2(2/3)=\log_2(4/3)$. Adding the scores gives us the log of the ratio for both columns together.
+
+Write $P(x,y\mid M)$ for the probability of seeing both strings if we draw the columns from $M$. The vertical bar tells us what we're assuming. How much more likely are we to get these same strings from $M$ than from $R$? With the independent columns in @def-pair-models, adding all the scores gives us the log of that ratio, the *log likelihood ratio*.
 $$
 S(x,y)=\log_2\frac{P(x,y\mid M)}{P(x,y\mid R)}.
 $$
 
 ::: {.proof}
-Sketch. Independence across columns makes each model's probability a product over columns:
+Sketch. The columns are independent, so we multiply their probabilities. The symbol $\prod$ means to multiply the terms just as $\sum$ means to add them.
 $$
 P(x,y\mid M)=\prod_{i=1}^n p_{x_i y_i},\qquad P(x,y\mid R)=\prod_{i=1}^n q_{x_i}q_{y_i}.
 $$
@@ -118,13 +128,17 @@ $$
 $$
 :::
 
-A score of 3 bits means the observed alignment is eight times as likely under $M$ as under $R$. It does not give a probability that $M$ is true. For illustration, suppose $M$ and $R$ are the only possibilities. Before seeing these letters, we assign $M$ probability $1/100$ and $R$ probability $99/100$. These *prior probabilities* express how often we expect each origin among candidate pairs before using their alignment evidence. Bayes' rule combines those starting odds with the likelihood ratio:
+Suppose the score is 3 bits. Then the letters we saw are $2^3=8$ times as likely under $M$ as under $R$. Does that mean $M$ is eight times as likely as $R$?
+
+It depends on where we started. Suppose only 1 in 100 candidate pairs is related. Our *prior probabilities*, before seeing any letters, are $P(M)=1/100$ and $P(R)=99/100$. So the odds for $M$ relative to $R$ are 1 to 99. Seeing these letters multiplies the odds by 8.
+
+To see why, the probability of picking $M$ *and* seeing $x,y$ is $P(M)P(x,y\mid M)$. For $R$ it's $P(R)P(x,y\mid R)$. Among pairs with these letters, the odds are the ratio of those two probabilities. Writing Bayes' rule this way gives
 $$
 \frac{P(M\mid x,y)}{P(R\mid x,y)}
 =\frac{P(x,y\mid M)P(M)}{P(x,y\mid R)P(R)}
 =8\times\frac{1}{99}=\frac{8}{99}.
 $$
-The common normalizing probability of the data cancels in this ratio. The posterior probability of $M$ is then $8/(8+99)\approx0.075$. Positive evidence has increased its probability, but a rare starting hypothesis can remain unlikely.
+So we now expect 8 related pairs for every 99 unrelated pairs with these letters. That's 8 out of $8+99$ in all. Our updated (*posterior*) probability of $M$ is $8/(8+99)\approx0.075$. We've gone from 1% to about 7.5%, so we'd still bet on $R$.
 
 ::: {#exm-pair-log-odds}
 ## Three matches and one mismatch
@@ -135,11 +149,13 @@ s_{\mathrm{mismatch}}=\log_2(2/3)\approx-0.585.
 $$
 Thus $\texttt{ACGT}/\texttt{AGGT}$ scores $3-\!0.585\approx2.415$ bits. Directly,
 $$
-\frac{(1/8)^3(1/24)}{(1/16)^4}=\frac{16}{3}\approx5.333=2^{S}.
+\frac{(1/8)^3(1/24)}{(1/16)^4}=\frac{16}{3}=2^{S}\approx5.333.
 $$
 :::
 
-The exact mismatch score here is $-0.585$ bits, not the $-1$ of the simple match/mismatch rule. Integer scores such as match $+1$ and mismatch $-1$ are common in alignment programs and in our later tables, and running the derivation backward shows what such a table claims about related sequences. Suppose the integer scores are log-odds in some unknown base $u>1$, so that $s(a,b)=\log_u\bigl(p_{ab}/(q_aq_b)\bigr)$, or equivalently
+Our mismatch costs us about $0.585$ bits. Where does that leave the $+1$ for a match and $-1$ for a mismatch we started with? We'll use these integer scores quite a bit. Let's work backward and see what we'd have to assume about related sequences to get them.
+
+Suppose the scores are log-odds. We still have to figure out the base $u>1$. Then $s(a,b)=\log_u\bigl(p_{ab}/(q_aq_b)\bigr)$, or equivalently
 $$
 p_{ab}=q_aq_b\,u^{s(a,b)}.
 $$
@@ -206,7 +222,9 @@ There are $n$ pair lookups and additions, so with a fixed DNA alphabet, scoring 
 
 ## Expected scores and chance matches
 
-Our four-column example favors $M$, but a chance background alignment could produce the same letters. To understand what scores are typical before selecting any candidate, we calculate the average score under $R$. A sensible background-calibrated score should not reward unrelated sequence merely for being long.
+Our four columns favor $M$. Of course, we could get those same four columns by chance. Suppose we kept adding pairs of unrelated letters. Would our score tend to go up or down?
+
+If we gain points on average, two unrelated strings can get a high score just by being long. Let's work out how many points we expect from one column under $R$.
 
 ::: {#def-background-expected-score}
 ## Expected background score
@@ -237,11 +255,17 @@ $$
 The same score has expectation $49/75-26/75=23/75>0$. Unrelated A-rich strings accumulate positive scores on average.
 :::
 
-We can repair the score by building a related model for this same A-rich background. Suppose $M$ generates half its pairs by two independent draws from $q$, and half by drawing one letter from $q$ and copying it. Then
+How could we give A/A less credit without changing how often A occurs in either sequence? Imagine flipping a fair coin for each column. On heads, draw two letters independently from $q$. On tails, draw one letter from $q$ and copy it. Our related model $M$ gives each possibility weight $1/2$, so
 $$
 p_{ab}=\tfrac12q_aq_b+\tfrac12q_a[a=b],
 $$
-where $[a=b]$ equals 1 for a match and 0 otherwise. This model preserves the background frequencies in each sequence but favors agreement between them. Its log-odds scores are
+where $[a=b]$ equals 1 for a match and 0 otherwise. This model preserves the background frequencies in each sequence but favors agreement between them.
+
+For a mismatch, dividing by $q_aq_b$ leaves just $1/2$. For a match we get
+$$
+\frac{p_{aa}}{q_a^2}=\frac12+\frac{1}{2q_a}.
+$$
+For A that's $1/2+5/8=9/8$. For C, G or T it's $1/2+15/2=8$. Take logs to get
 $$
 s(A,A)=\log_2(9/8)\approx0.170,\qquad
 s(C,C)=s(G,G)=s(T,T)=3,\qquad
@@ -375,9 +399,13 @@ axes[1].legend()
 plt.show()
 ```
 
-The simulated totals follow their expected slopes. Under $+1/-1$ scoring, A-rich background columns match with probability $49/75$ and gain about $0.31$ points each, so the chance stream still climbs steadily, at about half the related rate of $0.65$ points per column, and a long unrelated alignment ends with a large positive total. Under the calibrated table, the background stream loses about $0.198$ bits per column, or about $59$ bits in expectation over 300 columns, while the related stream gains about $0.27$ bits per column. Only the calibrated score makes the direction of the walk tell us which model produced the pairs.
+The simulated curves follow the slopes our calculation predicted. Under $+1/-1$ scoring, A-rich background columns match with probability $49/75$ and gain about $0.31$ points each, roughly half the related rate of $0.65$ points per column. So the chance stream still climbs steadily, and a long unrelated alignment ends up with a large positive score.
 
-The derivation scores a supplied ungapped alignment. Once gaps are allowed, the search itself can manufacture agreement. With free gaps, maximizing the match count between two related protein domains collects many chance matches and splits apart several of the aligned positions that biologists use to predict each domain's function [@compeau2015]. Lesson 3 therefore adds a score for each gap and searches for the best-scoring alignment. Reporting the best of many candidates also changes the distribution of the reported score, because the search gives unrelated sequence many opportunities to produce a high score.
+Switch to the calibrated table and the two curves head in opposite directions. Background columns lose about $0.198$ bits each, which adds up to an expected drop of about $59$ bits over 300 columns, while related columns gain about $0.27$ bits each. So with these scores, even the direction of the walk gives us a clue about which model generated the pairs.
+
+So far we've only scored an ungapped alignment handed to us in advance. Once we let the algorithm insert gaps, the search itself can manufacture agreement. With free gaps, maximizing matches between two related protein domains (regions with a particular function) pulls in lots of chance matches and splits apart several aligned positions that biologists use to predict each domain's function [@compeau2015].
+
+Even with a cost for gaps, the more alignments we try, the more chances we give two unrelated sequences to get a high score. That's worth remembering if we only see the best one.
 
 ## Exercises
 
@@ -398,7 +426,7 @@ For the uniform-background pair model, write the score of $n$ paired columns wit
 :::
 
 ::: {#exr-log-odds-units}
-Prove that multiplying all column scores by a positive constant preserves every maximizing alignment. To see why adding a constant need not, score A/A and A-/-A using match $+1$ and gap $-2$, then add 6 to every column score, including gaps.
+Suppose we double every column score. What happens to the total for each alignment? Sketch why multiplying by any positive constant keeps the same best alignments. To see why adding a constant need not, score A/A and A-/-A using match $+1$ and gap $-2$, then add 6 to every column score, including gaps.
 :::
 
 ::: {#refs}

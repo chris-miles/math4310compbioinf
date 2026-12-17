@@ -25,7 +25,9 @@ cf.use_style()
 
 ## Sorted cells and a rule to learn
 
-T cells mature in the thymus, and flow cytometry can follow them there. Fluorescent stains for two surface proteins, CD4 and CD8, give one intensity per marker for each cell, as for the blood cells of Lesson 19. The most immature thymus cells carry neither marker, cells of intermediate maturity carry both, and the most mature carry exactly one [@tan2011]. @fig-network-thymus-cells shows such a sample with simulated values, one record per cell. Suppose a further stain, applied to these 400 cells only, has told us which are mature. We want a rule that reads the two intensities of a new cell and reports whether it is mature. Here is one simulated record from each of the four groups.
+T cells mature in the thymus, and flow cytometry can follow them there. Fluorescent stains for two surface proteins, CD4 and CD8, give one intensity per marker for each cell, as for the blood cells of Lesson 19. The most immature thymus cells carry neither marker, cells of intermediate maturity carry both, and the most mature carry exactly one [@tan2011].
+
+@fig-network-thymus-cells shows such a sample with simulated values, one record per cell. Suppose we used an extra stain on these 400 cells to tell us which ones were mature. For the next cell, can we get by with just the CD4 and CD8 measurements? Here is one simulated record from each of the four groups.
 
 | CD4 intensity | CD8 intensity | Mature (1 = yes) |
 |---:|---:|---:|
@@ -79,7 +81,9 @@ ax.legend(loc="center")
 plt.show()
 ```
 
-No such rule is given in advance, and a straight-line score of the kind earlier lessons used cannot give one (@fig-network-thymus-cells). What experiments supply is examples, records whose answers are known. The models of this lesson are flexible. Fitting them to examples chooses their shape, including new coordinates in which the cells become easy to sort. Each is a statistical model in the sense of Lesson 21, with many parameters set only by the examples.
+Try drawing a straight line in @fig-network-thymus-cells with all the mature cells on one side. If you manage to separate one group of mature cells from the immature ones, what happens to the other group?
+
+We need a more flexible rule. What we have to work with are *examples*, cells for which we know the answer. We'll use them to fit a statistical model in the sense of Lesson 21. Some of its parameters will even let us change coordinates so we can separate the groups with a line in the new coordinates.
 
 ::: {#def-loss-minimization}
 ## Fitting a function to examples
@@ -90,17 +94,22 @@ No such rule is given in advance, and a straight-line score of the kind earlier 
 **Assumption:** new examples arise in the same way as the given ones.
 :::
 
-For DNA windows simulated from two known chains the right score can be calculated independently, so we check there first what fitting learns.
+How can we check whether we're learning a sensible rule? Let's first try fitting a score for DNA windows. We can generate the windows from two known Markov chains, so we can also work out the score by hand.
 
 ## Gradient descent
 
-Lesson 20 placed cells in the plane by repeatedly moving every point "a step against the gradient" of a cost, without saying why such a step lowers the cost. The reason holds for any loss that can be differentiated.
+Suppose our first guess for the DNA scores gives a large loss. Which scores should we raise and which should we lower? We faced much the same problem in Lesson 20 when we had to decide which way to move each cell in the picture. Here's why we moved against the gradient.
 
 The *partial derivative* $\partial\mathcal L/\partial\theta_j$ is the ordinary derivative with respect to $\theta_j$ while the other parameters are held fixed, and the *gradient* $\nabla\mathcal L(\theta)$ is the list of partial derivatives. For small changes $\Delta\theta_j$ in all the parameters at once, each contributes its slope times its change, as a tangent line does for one variable:
 $$
 \mathcal L(\theta+\Delta\theta)\approx\mathcal L(\theta)+\sum_j\frac{\partial\mathcal L}{\partial\theta_j}\,\Delta\theta_j .
 $$
-Choose every change against its own slope, $\Delta\theta_j=-\eta\,\partial\mathcal L/\partial\theta_j$, with a small *step size* $\eta>0$. The sum becomes $-\eta\sum_j(\partial\mathcal L/\partial\theta_j)^2$, which is negative unless every slope is zero, so a small enough step of this kind lowers the loss.
+Suppose increasing $\theta_j$ makes the loss go up. We'd like to decrease $\theta_j$. If the slope is negative we'd like to do the reverse. We can do both with one rule. Pick a small *step size* $\eta>0$ and take $\Delta\theta_j=-\eta\,\partial\mathcal L/\partial\theta_j$. Substituting into the sum gives
+$$
+\sum_j\frac{\partial\mathcal L}{\partial\theta_j}\Delta\theta_j
+=-\eta\sum_j\left(\frac{\partial\mathcal L}{\partial\theta_j}\right)^2.
+$$
+Every square is nonnegative. Unless all the slopes are zero, a sufficiently small step lowers the loss.
 
 ::: {.algorithm}
 **Algorithm: gradient descent.**
@@ -143,11 +152,18 @@ These few lines fit every model in this lesson. Only the function that computes 
 
 ## Logistic regression: a score fitted to labels
 
-A CpG island is a stretch of DNA rich in CG pairs. Lesson 9 scored a 20-base window by adding one number for each adjacent pair of bases, numbers it derived from two Markov chains. Keep that form and suppose the numbers are unknown. Describe a window by its 16 pair counts, in a row $x$ of *features*, with the label $c=1$ for an island and $c=0$ for background. With one weight per feature, in a column $w$, and a constant $b$, *logistic regression* outputs
+In Lesson 9 we scored a 20-base DNA window by adding one number for each adjacent pair of bases. The two Markov chains told us which numbers to add. Suppose all we know now is which windows came from CpG islands (regions rich in CG pairs) and which came from the background. Can we learn those numbers?
+
+Collect the 16 pair counts in a row $x$. These are our *features*. The label is $c=1$ for an island and $c=0$ for background. If we put one weight per pair in a column $w$, then $xw$ adds up the weights, counting each pair as often as it occurs. Add a constant $b$ and turn the score into a probability. This is *logistic regression*,
 $$
 f_\theta(x)=\sigma(xw+b),\qquad \sigma(u)=\frac{1}{1+e^{-u}},\qquad \theta=(w,b).
 $$
-The *logistic function* $\sigma$ rises from 0 to 1, so the output can be read as the probability of an island. The *odds* of an island are $f_\theta/(1-f_\theta)$, and solving for the weighted sum gives
+The *logistic function* $\sigma$ takes values between 0 and 1. We'll use its output as our estimated probability of an island. Why this particular function? Write $u=xw+b$ and compute the *odds* of an island,
+$$
+\frac{\sigma(u)}{1-\sigma(u)}
+=\frac{1/(1+e^{-u})}{e^{-u}/(1+e^{-u})}=e^u.
+$$
+Taking the natural log gets us right back to the score,
 $$
 \ln\frac{f_\theta(x)}{1-f_\theta(x)}=xw+b .
 $$
@@ -298,7 +314,9 @@ plt.show()
 
 ### Step size and mini-batches
 
-The step size $\eta$ has to be chosen. With $\eta=0.1$ the loss is still far from its minimum after 40 steps, with $\eta=1$ it has nearly arrived, and with $\eta=3$ each step jumps across the valley and the loss never settles (panel B). Lesson 21's forward Euler method failed in the same way with too long a time step, because gradient descent is Euler's method for $\dot\theta=-\nabla\mathcal L(\theta)$ with $\eta$ as the time step (@exr-network-step-size). In practice one tries a few values and watches the loss.
+You still have to pick the step size $\eta$, and panel B shows what happens as we turn it up. At $\eta=0.1$, the loss is still far from its minimum after 40 steps. At $\eta=1$, it's nearly there. At $\eta=3$, each update jumps across the valley so the loss never settles.
+
+There’s a reason we saw the same overshoot in Lesson 21. Gradient descent is the forward Euler method applied to $\dot\theta=-\nabla\mathcal L(\theta)$ with $\eta$ playing the role of the time step (@exr-network-step-size). In practice, you try a few values and watch the loss.
 
 With millions of examples, computing every error at every step is costly. *Stochastic gradient descent* estimates the gradient from a small random *mini-batch* $B$ of the examples,
 $$
@@ -307,6 +325,10 @@ $$
 At each step, draw a fresh batch of example indices, average their gradient contributions at the current parameters, and use that estimate in the update. A uniformly drawn batch gives the full gradient on average, although a single step can raise the full loss. The large models at the end of this lesson are fitted this way.
 
 ### Sixteen weights and Lesson 9's table
+
+In our four windows we counted just CG pairs. What if we fit a weight for each of the 16 possible pairs? In Lesson 9 we calculated those scores from the two chains' transition probabilities. Here we give the algorithm just 2,000 windows labeled island or background. It learns almost the same scores when we measure each one relative to CC.
+
+:::: {.callout-note collapse="true" title="Going deeper: checking all 16 weights"}
 
 Now fit all 16 weights to 1,000 island and 1,000 background windows simulated from Lesson 9's two chains. Both chains choose the first base uniformly and the classes are equally common, so the log-odds of an island is the sum of that lesson's pair scores, the logarithm of each island transition probability over the background one.
 
@@ -400,7 +422,10 @@ fig.colorbar(image, ax=axes, label="Weight relative to CC (nats)", shrink=0.8)
 plt.show()
 ```
 
-Gradient descent saw labeled windows and never the chains, and its weights agree with the derived scores to within 0.27 nats (@fig-network-weight-table). CG stands highest, 1.60 nats above CC where the chains give 1.61 nats, or 2.32 bits. A fitted weight is thus an estimate, from examples alone, of a log-odds that a derivation would give if we had one. Mini-batches of 50 windows reach nearly the same loss, 0.201 against 0.200, at one-fortieth of the arithmetic per step.
+The fitted weights estimate the log-odds scores to within 0.27 nats (@fig-network-weight-table). CG gets the highest weight, 1.60 nats above CC. The chains give 1.61 nats, or 2.32 bits.
+::::
+
+Using mini-batches of 50 windows, we got nearly the same loss as with all 2,000 windows at every step (0.201 versus 0.200). Each step uses $50/2000=1/40$ of the examples, so it takes about one-fortieth of the arithmetic.
 
 ## Neural networks
 
@@ -437,18 +462,23 @@ A score that separated the classes would be positive at both single-marker cells
 
 ### Layers, and a network worked by hand
 
-The remedy is to compute new coordinates for each cell first, in which a linear score does work.
+What if we let the model change coordinates first? Think of a *unit* as one calculation. It takes a weighted sum of its inputs, adds a constant and applies a function to the result. Put several units side by side and each gives us one new coordinate.
 
 ::: {#def-neural-network}
 ## Layer and neural network
-A *layer* with $m$ units maps a row $x\in\mathbb R^p$ to $h=\phi(xW+b)\in\mathbb R^m$, where $W\in\mathbb R^{p\times m}$ is a matrix of weights, $b\in\mathbb R^m$ is a row of constants, and $\phi$ is a fixed function applied to each entry, nonlinear except in some output layers. A *neural network* is a composition of layers. With one *hidden layer* and a logistic output,
+A *layer* with $m$ units maps a row $x\in\mathbb R^p$ to $h=\phi(xW+b)\in\mathbb R^m$, where $W\in\mathbb R^{p\times m}$ is a matrix of weights, $b\in\mathbb R^m$ is a row of constants, and $\phi$ is a fixed function applied to each entry, nonlinear except in some output layers. In a *neural network* the output of one layer becomes the input of the next. We call an intermediate layer *hidden* because we compute its values inside the network. With one hidden layer and a logistic output,
 $$
 h=\phi\bigl(xW^{(1)}+b^{(1)}\bigr),\qquad f_\theta(x)=\sigma\bigl(hw^{(2)}+b^{(2)}\bigr),
 $$
 and $\theta$ collects the weights and constants of both layers.
 :::
 
-The output is logistic regression applied to the hidden values $h$ in place of $x$. Without $\phi$ in the hidden layer, the score $(xW^{(1)}+b^{(1)})w^{(2)}+b^{(2)}$ multiplies out to a linear score in $x$, which we have just ruled out. We use the *rectified linear unit* $\phi(u)=\max(0,u)$, which replaces negative values by zero.
+The output is logistic regression applied to $h$. Why put a function $\phi$ in between? Try leaving it out. We get
+$$
+(xW^{(1)}+b^{(1)})w^{(2)}+b^{(2)}
+=x\bigl(W^{(1)}w^{(2)}\bigr)+\bigl(b^{(1)}w^{(2)}+b^{(2)}\bigr).
+$$
+The two parentheses give us a new weight vector and a new constant. We're back to the straight line that didn't work. We'll use the *rectified linear unit* $\phi(u)=\max(0,u)$, which replaces negative values by zero.
 
 ::: {#exm-network-by-hand}
 ## A two-unit network for the thymus cells
@@ -468,13 +498,25 @@ $$
 In the last row, $h_1=\max(0,2)=2$ and $h_2=\max(0,2-1)=1$, so the score is $4(2)-8(1)-2=-2$.
 :::
 
-Both hidden units read only the total $s=\text{CD4}+\text{CD8}$. The first, $h_1=\max(0,s)$, counts the markers, and the second, $h_2=\max(0,s-1)$, switches on only past one marker. The score $4h_1-8h_2-2$ is therefore $4s-2$ up to $s=1$ and $6-4s$ beyond it, a tent with its peak at exactly one marker. One straight line in $s$ has no peak, and two bent pieces added together do. In the hidden coordinates the line $4h_1-8h_2=2$ cuts off the stretch around $(1,0)$ where the single-marker cells sit (@fig-network-hidden, panel B).
+Why do those weights work? Both hidden units look only at the total $s=\text{CD4}+\text{CD8}$. The first, $h_1=\max(0,s)$, counts the markers. The second, $h_2=\max(0,s-1)$, stays at zero until $s$ passes 1. For $s\ge 0$ the score is
+$$
+4h_1-8h_2-2=
+\begin{cases}
+4s-2 & s\le 1,\\
+4s-8(s-1)-2=6-4s & s>1.
+\end{cases}
+$$
+The slope switches from $+4$ to $-4$ at exactly one marker. That's the peak we couldn't get with a single straight line. In the new coordinates the line $4h_1-8h_2=2$ separates the cells near $(1,0)$ from the others (@fig-network-hidden, panel B).
 
 ### Backpropagation
 
-Suitable weights exist. To find them from the cells we use gradient descent again, which needs the partial derivative of the loss with respect to every weight in both layers. These come from the chain rule for derivatives. When a weight affects the loss only through a chain of intermediate quantities, its derivative is the product of the slopes along the chain.
+We chose those weights by hand. To learn them from the cells we use gradient descent again. For that we need the partial derivative of the loss with respect to every weight in both layers. These come from the chain rule for derivatives. When a weight affects the loss only through a chain of intermediate quantities, its derivative is the product of the slopes along the chain.
 
-For one cell, write $u=xW^{(1)}+b^{(1)}$ for the inputs to the hidden units, $h=\phi(u)$ for their values, and $v=hw^{(2)}+b^{(2)}$ for the score, and let $\mathcal L_i$ be the cell's term of the loss. The output layer is logistic regression with $h$ as its input, so the calculation behind @eq-network-logistic-gradient applies unchanged. The slope with respect to the score is the error, and each output weight multiplies one hidden value:
+For one cell, call its contribution to the loss $\mathcal L_i$. Let's write down the steps from the measurements to the score so we can work backward through them.
+$$
+u=xW^{(1)}+b^{(1)},\qquad h=\phi(u),\qquad v=hw^{(2)}+b^{(2)}.
+$$
+The last step is the same score we used in logistic regression, with the hidden values $h$ as inputs. By the calculation behind @eq-network-logistic-gradient, the slope with respect to the score is the error. Each output weight multiplies one hidden value, so
 $$
 \delta^{(2)}=\frac{\partial\mathcal L_i}{\partial v}=f_\theta(x)-c,\qquad
 \frac{\partial\mathcal L_i}{\partial w^{(2)}_k}=\delta^{(2)}\,h_k .
@@ -511,7 +553,9 @@ In both layers the derivative for a weight is the input it multiplies times the 
 3. `Return` $(G_1/n,g_1/n,G_2/n,g_2/n)$, the averages over the $n$ cells.
 :::
 
-The output error is computed once and reused by every first-layer weight, so one forward and one backward sweep give all the derivatives at roughly the cost of evaluating the loss twice. Nudging each weight in turn would take one more evaluation for each of the 33 parameters of the network fitted below. With more hidden layers the backward step repeats once per layer (see the collapsed block), and libraries such as PyTorch generate the calculation automatically.
+If we nudged each parameter in turn to see how the loss changed, we'd need 33 extra evaluations for the network below. Why 33? Each of the eight hidden units has two weights and a constant. The output has eight weights and one constant, giving $8(2+1)+(8+1)=33$.
+
+We compute the output error once and reuse it for every first-layer weight. One forward and one backward pass give us all the derivatives at roughly the cost of evaluating the loss twice. With more hidden layers, we repeat that backward step once per layer. Libraries such as PyTorch generate the calculation automatically.
 
 ```{.python .execute}
 #| label: code-network-train
@@ -636,7 +680,9 @@ for ax, letter in zip([panel_a, panel_b, panel_c], "ABC"):
 plt.show()
 ```
 
-With each intensity rescaled so that an absent marker is near 0 and a present one near 1, the hand network sorts 395 of the 400 simulated cells correctly (panel B). Gradient descent from random starting weights, with eight hidden units, finds a network that sorts all 400 with loss $0.0006$ (panel C). As a check on backpropagation, shifting one weight slightly in both directions gives a central difference quotient of $0.06822012$, the same value as the corresponding derivative to eight decimal places.
+Once we rescale each intensity so an absent marker sits near 0 and a present one near 1, our hand-built network already sorts 395 of the 400 simulated cells correctly (panel B). Letting gradient descent train an eight-unit network from random starting weights sorts all 400 with a loss of $0.0006$ (panel C).
+
+You can check a derivative independently of the backpropagation code by shifting one weight slightly in both directions and taking the central difference quotient. Doing that here gives $0.06822012$, matching the corresponding backpropagation derivative to eight decimal places.
 
 :::: {.callout-note collapse="true" title="Going deeper: backpropagation through more layers"}
 With a second hidden layer between the first and the output, a unit of the first layer reaches the loss through every unit of the second. The chain rule then adds one product of slopes per route. If the second layer has errors $\delta^{(2)}_1,\ldots,\delta^{(2)}_m$ and the weight from first-layer unit $k$ to second-layer unit $l$ is $W^{(2)}_{kl}$, the error at unit $k$ is
@@ -699,17 +745,19 @@ ax.legend()
 plt.show()
 ```
 
-The training loss falls from $0.779$ to $0.0016$ as the network memorizes its 40 labels, including those of cells that landed in the wrong cloud by chance [@holmeshuber2019, sec. 12.4]. The loss on the held-out cells reaches $0.326$ at step 114, then more than doubles (@fig-network-held-out). It ends at $0.780$, worse than the 0.693 of always answering $1/2$, because log loss charges heavily for a confident wrong answer.
+The training loss falls from $0.779$ to $0.0016$ as the network memorizes all 40 labels, including those of cells that landed in the wrong cloud by chance [@holmeshuber2019, sec. 12.4].
 
-Cells used to choose when to stop form a *validation set*, and their lowest loss is no longer the loss on examples that played no part in the fit. A report of how well the rule works needs a third group, a *test set*, untouched until every choice has been made.
+You might expect the loss on the cells we set aside to keep falling too. It reaches $0.326$ at step 114, then more than doubles to $0.780$ (@fig-network-held-out). That's worse than the $0.693$ we'd get by always answering $1/2$. The network is now confidently wrong about some cells, and log loss penalizes those mistakes heavily.
+
+Suppose we stop at step 114 because that gave the lowest loss on the cells we set aside. Can we still say we never used those cells to make any decisions? We just used them to pick 114. They're our *validation set*. To estimate how well our chosen rule works on new cells we need a third group, a *test set*, that we leave alone until we've made all our choices.
 
 ::: {.callout-note title="Key idea"}
-A fitted model is three choices: examples, a function with adjustable parameters, and a loss. Gradient descent sets the parameters, and examples kept out of the fit show how far the result can be trusted.
+We choose the examples, a function with adjustable parameters and a loss. Gradient descent adjusts the parameters to lower that loss. To find out how well the result works, try it on examples we've kept out of those decisions.
 :::
 
 ## Autoencoders
 
-Most cells come with no labels, and what is wanted from them is often a position along a process. A tissue in which cells mature holds cells at every stage at once, and no measurement says how far along a cell is. Ordering cells by an inferred progress, called *pseudotime*, was introduced for single-cell RNA data [@trapnell2014].
+What if we don't have labels? Say we take a tissue sample and catch cells at different stages of maturation. We'd like to put them in order, but we don't know how far along any one cell is. The name for this inferred progress is *pseudotime*, an idea introduced for single-cell RNA data [@trapnell2014].
 
 Suppose two genes are measured in 200 cells of a maturing tissue. Gene 1 rises almost steadily as a cell matures, and gene 2 peaks midway. Each simulated cell has a hidden progress $\tau$ between 0 and 1 that sets its expected expression, to which noise is added, and no method below is shown $\tau$ (@fig-network-curve-cells, panel A). We want one number per cell from which the cell's state can be read back.
 
@@ -772,7 +820,7 @@ plt.show()
 
 ### Encoder, decoder, and the linear case
 
-An *autoencoder* uses each cell as its own target but passes it through fewer numbers than it has, so the fit must find the few numbers that describe a cell best.
+Suppose I let you keep just one number for each cell. If you gave me that number, how close could I come to guessing the expression of *both* genes? An *autoencoder* learns to compress the measurements and then reconstruct them. Here we want to go from two numbers to one and back to two.
 
 ::: {#def-autoencoder}
 ## Autoencoder
@@ -800,13 +848,19 @@ $$
 The PCA choice gives $\hat Z=ZV_rV_r^\top=Z_r$, the best rank-$r$ matrix itself, with codes $ZV_r$. Since $(ZV_rM)(M^{-1}V_r^\top)=ZV_rV_r^\top$, inserting $M$ changes the codes and no reconstruction.
 :::
 
-The best linear reconstruction therefore has the same squared error as PCA. On Lesson 15's four samples a gradient-descent run reaches a total squared error of 6.000, the rank-one error computed by hand there, or 1.500 per sample. The codes are less settled, since part 3 leaves them free up to $M$, which for $r=1$ is a scale and a sign.
+Try doubling the code and halving the decoder weights. The two factors cancel, so every reconstruction stays the same. That's part 3 with $M=2I$.
+
+The best linear reconstruction has the same squared error as PCA. On Lesson 15's four samples a gradient-descent run reaches a total squared error of 6.000, the rank-one error computed by hand there, or 1.500 per sample. For $r=1$ we can change the scale or even flip the sign of every code this way.
 
 ### A nonlinear autoencoder
 
 To follow a curve, the encoder and the decoder each get a hidden layer, so that two inputs feed eight hidden units, one code, eight more hidden units, and two outputs. The hidden layers use $\phi=\tanh$, a smooth S-shaped function with values between $-1$ and $1$, which gives a smooth reconstructed curve where $\max(0,u)$ would give corners. The code and the output have no nonlinearity.
 
-For each cell $i$, the forward pass applies the encoder to $z_i$ to get $t_i$, then applies the decoder to $t_i$ to get $\hat z_i$. Start the backward pass with the squared-error slope $2(\hat z_i-z_i)$. Work backward through the decoder and the encoder, multiplying at each layer by the transpose of its weight matrix and then by the activation slopes of the preceding layer. Those slopes are $1-h^2$ at a hidden unit with value $h=\tanh(u)$ and $1$ at the code. Average the weight and constant derivatives over cells and use them for the next gradient-descent update.
+Fitting the autoencoder uses the same forward-and-backward sweep as before, just with squared error instead of log loss. For each cell $i$, the forward pass sends $z_i$ through the encoder to get the code $t_i$, then sends $t_i$ through the decoder to get $\hat z_i$.
+
+For the backward pass, start with the squared-error slope $2(\hat z_i-z_i)$ and step back through the decoder and the encoder. A hidden unit now feeds several outputs. Each route contributes the error at that output times the weight on the route. If the output errors are $\delta_l$ and the weights are $W_{kl}$, unit $k$ gets $\sum_l\delta_l W_{kl}$. That's entry $k$ of $\delta W^\top$. So at each layer we multiply by the transpose of that layer's weight matrix. Then multiply each entry by its activation slope.
+
+Those slopes are $1-h^2$ at a hidden unit with value $h=\tanh(u)$ and $1$ at the code, which has no nonlinearity. Average the weight and constant derivatives over cells to take the next gradient-descent update.
 
 ```{.python .execute}
 #| label: code-network-autoencoder
@@ -933,9 +987,13 @@ From one number per cell the autoencoder reconstructs both genes, leaving 1.4% o
 
 ### Reading a latent coordinate
 
-The code is a *latent coordinate*, a number that no instrument measured. Because these cells were simulated, it can be compared with $\tau$ through the *rank correlation*, the correlation between the cells' ranks by code and their ranks by $\tau$. Both fits order the cells almost perfectly, with rank correlations of $+0.995$ and $-0.995$ (panel B). The PC1 score nearly matches them at 0.980, because it tracks gene 1, so on these cells the autoencoder's gain over PC1 is the reconstruction of gene 2.
+We can reconstruct both genes pretty well. But if we sort the cells by their code, do we get the order in which they mature? The code is a *latent coordinate*, a number no instrument measured. Since we simulated the cells, we can rank them by their true progress $\tau$ and compare the two rankings.
 
-The direction of the code is arbitrary, since one fit increases with $\tau$ and the other decreases. Its spacing is arbitrary too. At five cells about evenly spaced in $\tau$, the first fit's codes are $-1.47$, $-0.67$, $0.09$, $0.81$, and $2.34$, so the last quarter of the process takes up twice as much code as any other. The decoder can undo any such stretching, the nonlinear counterpart of $M$ in @thm-linear-autoencoder-pca.
+The correlation between those ranks is called the *rank correlation*. Both fits order the cells almost perfectly, with rank correlations of $+0.995$ and $-0.995$ (panel B). PC1 comes close at 0.980 because it tracks gene 1. What we gained with the autoencoder here was the ability to reconstruct gene 2.
+
+Both the direction and the spacing of the code are arbitrary. One fit rises with $\tau$ while the other falls, and the scale can stretch along the way.
+
+Take five cells roughly evenly spaced in $\tau$. The first fit assigns codes $-1.47$, $-0.67$, $0.09$, $0.81$, and $2.34$. The first three gaps are about $0.7$ or $0.8$ each. The last is $2.34-0.81=1.53$, about twice as large. As long as the decoder undoes the stretching, the reconstruction and the loss stay the same. That's the nonlinear counterpart of $M$ in @thm-linear-autoencoder-pca.
 
 Nor does a code show that the tissue follows one process, because a one-unit bottleneck returns one number per cell even for cells on a branching path.
 
@@ -982,7 +1040,9 @@ Two cells with nearby codes have similar reconstructions, and how well each reco
 
 ## Models for sequences and cells
 
-The models now used on sequences and cells are instances of @def-loss-minimization, with millions to billions of parameters and kinds of layers this lesson did not build. Five families follow, as they stood in 2026 (@fig-network-model-cartoons). For one training example, write $c$ for the target, $\hat c=f_\theta(x)$ for the output, and $\mathcal L_i$ for the example's term of the loss. Each model lowers the average of $\mathcal L_i$ by gradient steps on mini-batches, and each display keeps only the main term of the published loss.
+We worked with two genes or a 20-base window. How do you make sense of a published model with millions or billions of parameters? Pick one of the five in @fig-network-model-cartoons and look for the same pieces as in @def-loss-minimization. What does the model get to see, what does it have to predict, and how do we score a prediction?
+
+For these examples (as of 2026), write $c$ for the target, $\hat c=f_\theta(x)$ for the prediction and $\mathcal L_i$ for the loss on one example. Each model uses mini-batches to take gradient steps on the average loss. We'll show just the main term of each published loss.
 
 ```{.python .execute}
 #| label: fig-network-model-cartoons
@@ -1020,11 +1080,11 @@ $$
 $$
 AlphaGenome reads a million bases and predicts more kinds of measurement [@avsec2026]. The models of this family tested in 2023 explained little of the expression differences between people at one gene, and often got the direction of a variant's effect wrong [@sasse2023; @huang2023].
 
-**Perturbation prediction.** A proposed "virtual cell" would predict how expression changes when a gene is perturbed [@bunne2024]. With $c$ the measured change in each gene's log expression, one representative loss is the squared error
+**Perturbation prediction.** A proposed "virtual cell" would predict how expression changes when we change the activity of a gene [@bunne2024]. With $c$ the measured change in each gene's log expression, one representative loss is the squared error
 $$
 \mathcal L_i=\|\hat c-c\|^2 .
 $$
-In a 2025 benchmark, five foundation models and two other deep networks predicted the change after perturbing genes $A$ and $B$ together no better than the sum $c_A+c_B$ of the two measured single-gene changes [@ahlmanneltze2025].
+In a 2025 benchmark, five foundation models and two other deep networks predicted the change after perturbing genes $A$ and $B$ together no better than the sum $c_A+c_B$ of the two changes measured by altering one gene at a time [@ahlmanneltze2025].
 
 **Count autoencoders.** scVI is the autoencoder of this lesson with a likelihood for counts [@lopez2018]. From a cell's code $t_i$, its decoder gives a probability $P_\theta(x_{ig}\mid t_i)$ to the observed count of each gene $g$:
 $$

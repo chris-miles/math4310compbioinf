@@ -38,7 +38,9 @@ cf.torn_copies(ax, cuts=[(4.0, 7.5), (2.2, 5.6), (3.0, 8.4)], bridge=(1, 1))
 plt.show()
 ```
 
-To see what such data look like, we simulate them from a genome we already know. The bacteriophage phiX174, a virus that infects bacteria, has a circular genome of 5,386 bases. It was the first DNA genome ever sequenced, in 1977 [@compeau2015], and its sequence is in the course [data folder](../data/phix174-NC_001422.1.fasta). Start with depth zero at each position. To draw each of 162 synthetic reads, choose a start uniformly from the 5,386 positions, independently of previous starts. Copy 100 bases from that position, wrapping around the circle when needed, and add one to the depth at every position copied. To run the Python listing, download the repository and work from the lesson folder.
+Let's simulate reads from a genome we know. That way we can check which parts of it we've actually seen. The bacteriophage phiX174, a virus that infects bacteria, has a circular genome of 5,386 bases. It was the first DNA genome ever sequenced, in 1977 [@compeau2015]. You'll find the sequence in the course [data folder](../data/phix174-NC_001422.1.fasta).
+
+We'll generate 162 reads. For each one, pick a starting position uniformly at random, independently of the other starts. Copy 100 bases, wrapping around the circle if necessary. While we're at it, count how many times we read each position. This count is the *depth* and starts at zero. To run the Python listing, download the repository and work from the lesson folder.
 
 ```{.python .execute}
 #| label: code-reads-simulate-phix
@@ -113,7 +115,7 @@ axes[1].set_title("Proposed overlapping placements")
 plt.show()
 ```
 
-A shared word supplies a possible join, but a repeated word elsewhere in the genome can supply the same apparent join. Joining reads greedily, by the first overlap found, can then take a wrong branch that shows up only much later, as reads left over that fit nowhere [@compeau2015]. We need a representation that keeps the alternatives. We first isolate a simpler problem: find one string whose short words, counted with multiplicity, match a supplied collection.
+A shared word supplies a possible join, but a repeated word elsewhere in the genome can supply the same apparent join. Joining reads greedily, by the first overlap found, can then take a wrong branch that shows up only much later, as reads left over that fit nowhere [@compeau2015]. We'd like to keep all the possible joins for now. Can we find a string with exactly the short words we were given, including the right number of copies of each word (its *multiplicity*)?
 
 Let $G$ be the genome string. An *ideal read* is a substring of $G$ or of its reverse complement; observed reads can differ from these substrings because of sequencing errors. The data form a multiset $R=\{\!\{r_1,\ldots,r_m\}\!\}$, an unordered collection that retains how often each item occurs, because the same read sequence may be observed more than once.
 
@@ -123,11 +125,13 @@ C=\frac{mL}{n}
 $$
 is the total number of sequenced bases divided by the number of genomic bases, which is the average number of reads covering a position. In @fig-reads-phix-coverage, $C=162\cdot100/5386\approx3.0$, the dashed line.
 
-An average of three does not mean every base is read three times. How much of the genome should we expect to miss? Model each read start as uniform on the circular genome and independent of the other reads, as in the simulation. A fixed position $i$ is covered by a read exactly when the read starts at one of the $L$ positions $i-L+1,\ldots,i$, so a single read misses $i$ with probability $1-L/n$. Independence lets us multiply this probability over the $m$ reads:
+If we've read the genome three times over on average, how much of it did we miss? Pick one base, say at position $i$. A read of length 100 could cover it by starting at $i$, one base earlier, or as far back as $i-99$. That's 100 possible starts out of 5,386.
+
+In general, $L$ of the $n$ starts on the circle cover $i$, so a uniformly chosen read misses it with probability $1-L/n$. For $i$ to go unread, *every* read has to miss it. Since we pick the $m$ starts independently, we get one factor of $1-L/n$ per read.
 $$
 \Pr(\text{no read covers position } i)=\Bigl(1-\frac{L}{n}\Bigr)^{m}\approx e^{-mL/n}=e^{-C}.
 $$
-The approximation uses $\ln(1-L/n)\approx-L/n$, which is accurate when reads are much shorter than the genome. Every position has the same probability of being missed, so $e^{-C}$ is also the expected fraction of the genome that no read covers. Counting the uncovered positions in the simulation checks the formula:
+For the approximation, take the log of the probability. We get $m\ln(1-L/n)\approx-mL/n$ when the read is short compared with the genome. Exponentiating gives $e^{-C}$. Each base has the same chance of going unread, so this also estimates the fraction of the genome we expect to miss. Let's compare with our simulation.
 
 ```{.python .execute}
 #| label: code-reads-coverage-check
@@ -139,7 +143,9 @@ fraction_uncovered = np.mean(depth == 0)
 round(C, 2), round(float(fraction_uncovered), 3), round(float(np.exp(-C)), 3)
 ```
 
-The simulated reads leave 4.3% of phiX174 unread, close to the predicted 4.9%. At $C=3$, roughly one base in twenty lies in a gap, and each gap splits the genome into pieces that no overlap can join. The expected number of unread bases is $ne^{-C}$, which falls below one only when $C>\ln n$: about 8.6 for phiX174 and about 15 for a five-million-base bacterial genome. Real libraries sample some regions less often than this uniform model assumes, which raises the coverage needed further.
+We missed 4.3% of phiX174, close to the predicted 4.9%. That's roughly one base in twenty. No read can bridge a gap in coverage.
+
+How much would we need to sequence to get the expected number of unread bases below one? Using the approximation, we want $ne^{-C}<1$, or $C>\ln n$. That's about 8.6 for phiX174 and 15 for a five-million-base bacterial genome. Real libraries sample some regions less often than the uniform model assumes, so we may need even more coverage.
 
 For the toy examples, all reads have already been oriented to the same strand; real reads are not, so an assembler must handle each read and its reverse complement consistently [@compeau2015].
 
@@ -152,11 +158,11 @@ Four reads of length 4 on a genome of length 7 give $C=16/7\approx2.3$. Reading 
 
 ### Read boundaries and overlap
 
-Breaking reads into shorter words forgets some useful order: which words came from the same read and how far apart they were. In exchange it exposes short overlaps shared by reads with different endpoints, and those overlaps let us join evidence from many fragments into one graph.
+Suppose all we had were two of those reads, `TACG` and `CGAC`. The end of the first one looks like the beginning of the second one. If we break them into shorter words, can we still see where they overlap?
 
-Two reads need not share a k-mer to connect in the graph we will build. `TACG` and `CGAC` from @exm-read-coverage share the two-base flank `CG` and no 3-mer, yet at $k=3$ the last word of the first read, `ACG`, can be followed by the first word of the second, `CGA`, because their two-base suffix and prefix agree. The flank `CG` will be the node where those two edges meet.
+Try breaking each read into words of length 3. They don't have a single 3-mer in common! But the last word of the first read, `ACG`, ends in `CG`, and the first word of the second, `CGA`, starts with `CG`. So `CGA` could follow `ACG`. We'll use that shared `CG` as a meeting point in a graph.
 
-For the reads in @exm-read-coverage, $k=3$ retains the chain of overlaps:
+Here's what we get for all four reads in @exm-read-coverage. If we pooled the words we'd still see the overlaps, but we'd forget which words came from the same read and how far apart they were.
 
 | Read | 3-mers |
 |---|---|
@@ -166,10 +172,12 @@ For the reads in @exm-read-coverage, $k=3$ retains the chain of overlaps:
 | `GACG` | `GAC`, `ACG` |
 
 ::: {.callout-warning title="Two multisets with different meanings"}
-The genome contains `CGA` once, at positions 3 through 5, but reads `ACGA` and `CGAC` both contain it, so counting words in the reads gives two. The multiset of genomic k-mer occurrences answers “how many copies occur in the genome?” The multiset extracted from reads answers “how many times did the sequencer observe this word?” Assembly begins with the second and tries to infer the first.
+How many copies of `CGA` are there? In the genome, just one, at positions 3 through 5. In the table, two! Both `ACGA` and `CGAC` include that same stretch. When we assemble a genome, we know how many times we *read* each word. We'd like to know how many times it's actually there.
 :::
 
 ## From reads to k-mers
+
+Slide a window of length 3 along the genome `TACGACG` itself. We get `TAC`, `ACG`, `CGA`, `GAC`, and `ACG` again. We need both copies of `ACG` if we want to put this genome back together.
 
 ::: {#def-kmer-composition}
 ## $k$-mer composition
@@ -233,6 +241,8 @@ kmer_counts([genome], 3), kmer_counts(reads, 3)
 
 ## String reconstruction
 
+Now hide the genome. Suppose someone gives us just the counts in the genome row of @exm-spectrum-multiplicity. Can we put the letters back in order?
+
 ::: {#def-string-reconstruction}
 ## String reconstruction from composition
 **Input:** an integer $k\geq2$ and a nonempty multiset $K$ of $k$-mers.
@@ -240,13 +250,19 @@ kmer_counts([genome], 3), kmer_counts(reads, 3)
 **Output:** a string $x$ with $\operatorname{Comp}_k(x)=K$, if one exists.
 :::
 
-The model assumes one linear genome, its true multiplicities, no missing $k$-mers, and no errors. Ordering
+For now we're assuming one linear genome, no missing words and no errors. Try ordering our five 3-mers so each overlaps the next by two letters. One order is
 $$\texttt{TAC},\texttt{ACG},\texttt{CGA},\texttt{GAC},\texttt{ACG}$$
-by $(k-1)$-symbol overlaps spells `TACGACG`. There are $5!$ orders of five labeled occurrences to try, and most fail the overlap requirement.
+Starting with TAC and adding the last letter of each remaining word gives `TACGACG`. If we label the two copies of ACG separately, there are $5!=120$ orders to try. Most fail the overlap requirement.
 
-The most direct graph, the *overlap graph* on the left of @fig-reads-de-bruijn-graph, puts each word occurrence at a node, with an arrow from $u$ to $v$ when the last $k-1$ symbols of $u$ equal the first $k-1$ symbols of $v$. The two occurrences of `ACG` need separate nodes because a reconstruction must use both. A reconstruction is then a path visiting every node exactly once, a *Hamiltonian path*, shown in red. No local rule says which node comes next: from `TAC` both ACG nodes are possible, and only a complete path shows which choices work. No efficient algorithm is known for finding Hamiltonian paths in general graphs [@compeau2015].
+It helps to draw the possible joins. On the left of @fig-reads-de-bruijn-graph, each word gets a dot (a *node*). We draw an arrow from $u$ to $v$ if the last $k-1$ letters of $u$ match the first $k-1$ of $v$. That's our *overlap graph*. We need both copies of `ACG`, so we give each its own node.
 
-The de Bruijn construction on the right moves each word onto an edge, running from the word's prefix to its suffix, the $(k-1)$-mers that neighboring words must share. To picture it, write the genome as a path of five edges, $\texttt{TA}\to\texttt{AC}\to\texttt{CG}\to\texttt{GA}\to\texttt{AC}\to\texttt{CG}$, each labeled by the 3-mer it spells, and glue together nodes with the same label, so the two AC nodes become one and the two CG nodes become one [@compeau2015]. Repeated overlaps collapse while each word occurrence keeps its own edge, and the genome's path survives the gluing as a walk that may revisit nodes but uses every edge exactly once. Visiting every node once has become using every edge once. Whether an edge-covering walk exists can be decided by counting edges at each node, and one can then be built in linear time, as the next lesson shows; no comparable method is known for node-covering paths.
+Now we want to follow the arrows and visit each node exactly once. Such a route is called a *Hamiltonian path* (shown in red). We can see which words could come next, but can we finish the path? No efficient algorithm is known for answering that question in general graphs [@compeau2015].
+
+On the right of @fig-reads-de-bruijn-graph we've drawn `ACG` as an arrow (an *edge*) from `AC` to `CG`. Why those two nodes? A word immediately before `ACG` has to end in `AC`, and the next one has to start with `CG`.
+
+Try drawing all five edges in genome order, $\texttt{TA}\to\texttt{AC}\to\texttt{CG}\to\texttt{GA}\to\texttt{AC}\to\texttt{CG}$. Glue together the two AC nodes and then the two CG nodes [@compeau2015]. The result is a *de Bruijn graph*. We can still follow the original route. We visit some nodes twice, but we use each edge exactly once.
+
+Why bother making this switch? To see whether such a walk exists we just need to check that the graph is connected when we ignore the arrows' directions, then count the edges into and out of each node. We can even build one in linear time.
 
 ```{.python .execute}
 #| label: fig-reads-de-bruijn-graph
@@ -337,7 +353,9 @@ Each 3-mer splits into two overlapping 2-mers, giving the edges in the right pan
 
 The two `ACG` rows represent two positions in the genome, so they become parallel edges rather than duplicates to discard. If we collapsed them, the graph would contain four edges and could spell only a length-6 string, while a five-edge walk spells the required length $5+3-1=7$.
 
-Locally, an edge says which $(k-1)$-mer can follow another after one new symbol. Globally, a walk that uses every edge occurrence exactly once is an ordering of the words compatible with the composition. The gluing picture started from the genome, but the construction does not need it: gluing identical labels in five separate edges, one per word, gives the same graph, and that is what the algorithm above does.
+Look at the node `AC`. Two arrows point into it (its *in-degree* is 2) and two point out (its *out-degree* is 2). Both outgoing arrows lead to `CG`. If we store the graph as an *adjacency dictionary* listing the destinations from each node, the entry for `AC` has to list `CG` twice.
+
+We drew the graph starting from the genome. Can we do it without knowing the genome? Yes. Each word tells us both ends of its own edge. The algorithm builds those edges in any order, and a walk using each one exactly once gives us a possible order for the words.
 
 ::: {.callout-note title="Key idea"}
 Placing each $k$-mer occurrence on an edge from its prefix to its suffix turns “in what order do the words occur?” into “which walk uses every edge exactly once?” The graph is built from the unordered words alone.
@@ -363,7 +381,7 @@ $$
 $$
 :::
 
-Construction takes $\mathcal O(|K|)$ time for fixed $k$ and stores $|K|$ edges. What remains is to find a walk that uses every edge occurrence once, which is the subject of the next lesson.
+Construction takes $\mathcal O(|K|)$ time for fixed $k$ and stores $|K|$ edges. We still have to find a walk that uses every edge once.
 
 ## What changes with k
 
@@ -380,7 +398,11 @@ Why not simply take $k$ large? Longer words are less likely to repeat by acciden
 $$
 (n-k+1)\,4^{-k}.
 $$
-For $n=5386$, the length of phiX174, this is about 1.3 at $k=6$ and about 0.02 at $k=9$. Short words recur throughout a genome by chance, so their $(k-1)$-mer nodes merge unrelated positions, while words longer than about $\log_4 n$ rarely recur unless the genome contains a real repeat. Real genomes are far from random: about half of the human genome consists of repeats, including roughly a million copies of the 300-base Alu element, similar enough that an assembler cannot tell many of them apart [@compeau2015]. The calculation still gives the direction of the tradeoff: increasing $k$ separates more repeated contexts while requiring longer stretches of error-free coverage, as the missing `ACGA` showed.
+For $k$ small compared with $n$, that's about $n/4^k$. When do we expect one copy? Set $4^k=n$ and solve for $k$ to get $k=\log_4 n$.
+
+Suppose we read off the first 6 letters of a random genome the length of phiX174 ($n=5386$). We'd expect about $5386/4^6\approx1.3$ more copies of that word in the rest of the genome. For the first 9 letters we'd expect only $5386/4^9\approx0.02$. For small $k$, even unrelated positions often share the same $(k-1)$-mer, so we merge them into one node.
+
+Of course, genomes have repeats of their own. About half of the human genome consists of repeats, including roughly a million copies of the 300-base Alu element, similar enough that an assembler can't tell many of them apart [@compeau2015]. Increasing $k$ helps us tell more positions apart, but we need longer stretches of error-free coverage, as we saw when we dropped `ACGA`.
 
 :::: {.callout-note collapse="true" title="Going deeper: repeated words in phiX174"}
 To compare the random-genome calculation with a real sequence, count the distinct $k$-mers that occur more than once in the phiX174 sequence `phix` loaded at the start of the lesson.
@@ -401,7 +423,7 @@ for k, count in repeated.items():
 All 64 possible 3-mers occur more than once, but the number of repeated words falls quickly once $k$ passes $\log_4 5386\approx6.2$, and no 13-mer occurs twice. The count treats the circular genome's FASTA sequence as linear, so it omits words that cross the end/start boundary. Larger genomes also contain biological repeats far longer than any practical $k$ [@compeau2015].
 ::::
 
-A repeated $(k-1)$-mer merges distinct genomic positions into one node. That merge can leave several complete edge orders compatible with the data. The next lesson distinguishes finding an order from establishing that only one sequence is possible.
+A repeated $(k-1)$-mer merges distinct genomic positions into one node. If we can leave that node by two different edges, we may be able to spell two different genomes using exactly the same words.
 
 ## Exercises
 

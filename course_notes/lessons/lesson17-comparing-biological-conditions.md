@@ -26,9 +26,11 @@ cf.use_style()
 
 ## One gene in treated and control cultures
 
-Suppose a laboratory wants to know whether a drug switches on a particular stress-response gene in a human cell line. They grow six cultures separately from the same frozen stock, add the drug to three, and leave three as controls. RNA from each culture is then sequenced, and the reads are counted, normalized, and log-transformed as in Lesson 16. The result is an expression matrix $X$ with one row per culture and one column per gene, on the $\log_2(1+\text{CPM})$ scale, together with a metadata table recording each culture's condition.
+Suppose we want to know whether a drug switches on a particular stress-response gene in a human cell line. We grow six cultures separately from the same frozen stock, give the drug to three and leave three as controls.
 
-Lesson 16 used PCA to summarize all genes at once. Here the drug is thought to act on one named gene, so we keep that gene's column and ask about it alone. In this example the column holds the following toy values.
+As in Lesson 16, we sequence RNA from each culture, count the reads, normalize and take logs. We get a matrix $X$ with a row per culture and a column per gene, on the $\log_2(1+\text{CPM})$ scale. A separate table tells us which cultures got the drug.
+
+Even if we see the treated samples off by themselves in a PCA plot, that doesn't tell us how much this particular gene changed. Let's pull out its column. Here are six made-up values.
 
 | culture | condition | expression |
 |---|---|---:|
@@ -48,14 +50,14 @@ culture_values = [2, 3, 4, 5, 6, 7]
 treated_cultures = {3, 4, 5}  # list positions of t1, t2, t3
 ```
 
-Panel A of @fig-conditions-one-gene plots these six numbers, one point per culture. Every treated culture lies above every control, and the treated average exceeds the control average by 3 units. Yet c1 and c3 were treated identically and still differ by 2, and six new cultures would give six different numbers. We want to know whether a 3-unit difference is larger than culture-to-culture variation alone tends to produce, and to answer with a number we can compute by hand.
+Look at panel A of @fig-conditions-one-gene. Every treated culture is above every control. The two groups differ by 3 on average. That looks pretty convincing until you notice that c1 and c3 differ by 2, and we did exactly the same thing to both of them. How often could we get a difference of 3 between the averages just by chance? We have few enough cultures to work this out by hand.
 
 ```{.python .execute}
 #| label: fig-conditions-one-gene
 #| echo: false
 #| fig-width: 6
 #| fig-height: 3.2
-#| fig-cap: "One gene's expression in six cultures; blue circles are labeled control, orange triangles treated, and grey bars mark the labeled means. (A) The experiment's labels: the treated mean is 3 units higher, while the controls alone span 2 units. (B, C) Two relabelings of the same six values used later in the permutation test; moving one culture across the line shrinks the difference."
+#| fig-cap: "One gene's expression in six cultures; blue circles are labeled control, orange triangles treated, and grey bars mark the labeled means. (A) The experiment's labels: the treated mean is 3 units higher, while the controls alone span 2 units. (B, C) Two relabelings of the same six values; moving one culture across the line shrinks the difference."
 #| fig-alt: "Three panels of the same six values 2 to 7 named c1 to c3 and t1 to t3. Panel A labels t1, t2, t3 treated with difference 3; panel B labels c3, t1, t3 treated with difference 5/3; panel C labels c1, c2, c3 treated with difference minus 3."
 labelings = [
     ("A  observed", {3, 4, 5}, "3"),
@@ -89,7 +91,9 @@ Why grow three control cultures rather than measure one control culture three ti
 An *experimental unit* is the smallest entity to which a condition is independently applied; here it is one culture. *Biological replicates* are distinct experimental units in the same condition. *Technical replicates* are repeated measurements of one unit, such as sequencing one culture's RNA several times.
 :::
 
-@fig-conditions-culture-replication contrasts the two designs for the controls. Assaying c1, c2, and c3 once each gives $(2,3,4)$; assaying only c1 three times might give $(1.9,2.0,2.1)$. Both designs produce three rows of data, but the tight spread of the second reflects only the assay's repeatability and says nothing about how far a second culture would fall from c1. Technical replicates help assess an instrument; they cannot show whether a drug effect extends beyond the dishes we grew. For comparing conditions, the count that matters is the number of experimental units: $n_C=3$ control and $n_T=3$ treated cultures, with $n=n_C+n_T=6$.
+In @fig-conditions-culture-replication we get $(2,3,4)$ by measuring c1, c2, and c3 once each. If we measured c1 three times, we might get $(1.9,2.0,2.1)$. That tells us how repeatable the measurement is. It tells us very little about what we'd get if we grew another culture.
+
+Either way we have three rows in a table. To learn whether the drug's effect extends beyond these particular dishes, we count independent cultures. In our experiment that's $n_C=3$ controls and $n_T=3$ treated cultures, so $n=n_C+n_T=6$.
 
 ```{.python .execute}
 #| label: fig-conditions-culture-replication
@@ -108,7 +112,7 @@ plt.show()
 
 ## Effect size and variability
 
-Fix the gene and write $x_i$ for culture $i$'s entry in its column, with condition label $g_i\in\{C,T\}$. The condition means are
+For our stress-response gene, let's compare the average of the three treated cultures to the average of the three controls. Write $x_i$ for culture $i$'s expression measurement and $g_i\in\{C,T\}$ for its condition. The group means are
 $$
 \bar x_C=\frac1{n_C}\sum_{i:\,g_i=C}x_i,
 \qquad
@@ -122,13 +126,17 @@ For our cultures, $\bar x_C=(2+3+4)/3=3$ and $\bar x_T=(5+6+7)/3=6$, so $\wideha
 
 $\widehat\Delta$ estimates an unknown quantity. Imagine every culture this lab could grow and assay under each condition, and let $\mu_C$ and $\mu_T$ be the average measurements over the possible control and treated cultures. The biological question concerns $\Delta=\mu_T-\mu_C$. Our six cultures are a small sample from those populations, and new cultures would give a different $\widehat\Delta$.
 
-The sign says which way the gene moved and the magnitude says by how much, on the log scale. A difference of 3 in $\log_2$ units corresponds to a factor of $2^3=8$: averaging the $\log_2$ values within each condition and exponentiating the difference gives an eightfold ratio of typical $1+\text{CPM}$ values, which is close to an eightfold increase for a gene expressed well above one count per million. A difference of 3 on the raw CPM scale would be negligible for most genes, so an effect is interpretable only together with its scale.
+The sign tells us which way the gene moved. How big an increase is 3? Each step of 1 on the $\log_2$ scale doubles the typical $1+\text{CPM}$ value, so three steps give a factor of $2^3=8$. Undo the log on each group mean to check. We get $2^6=64$ for treated cultures and $2^3=8$ for controls.
+
+Averaging the logs and then undoing the log gives what's called the *geometric mean* of $1+\text{CPM}$. For genes well above one count per million the extra 1 matters little, so we'd call this roughly an eightfold increase in CPM. A difference of 3 *counts per million* could mean very little for an abundant gene.
 
 How far would $\widehat\Delta$ move between repetitions? That depends on how much cultures within one condition vary. Measure the spread in condition $C$ by the sample variance
 $$
 s_C^2=\frac{1}{n_C-1}\sum_{i:\,g_i=C}(x_i-\bar x_C)^2 ,
 $$
-and define $s_T^2$ in the same way. Its square root, the *standard deviation* $s_C$, is the typical distance of a culture from its condition mean; dividing by $n_C-1$ rather than $n_C$ is the convention when the mean is estimated from the same values. For the controls, $s_C^2=\bigl((2-3)^2+0^2+(4-3)^2\bigr)/2=1$, and the treated cultures also give $s_T^2=1$, so the effect is three standard deviations. Had the controls been $(0,3,6)$, with $s_C=3$, the same $\widehat\Delta$ would be far less convincing. We need a comparison that weighs the effect against the spread, using only the six numbers and the way the experiment assigned its labels.
+and define $s_T^2$ the same way. The square root of $s_C^2$, the *standard deviation* $s_C$, tells us roughly how far a control culture falls from the control mean. We divide by $n_C-1$ by convention when we estimate the mean from the same data.
+
+For the controls, $s_C^2=\bigl((2-3)^2+0^2+(4-3)^2\bigr)/2=1$, and the treated cultures also give $s_T^2=1$. Our difference of 3 is three standard deviations. Now suppose the controls were $(0,3,6)$. Same mean, same $\widehat\Delta$, but now $s_C=3$. Would you be as convinced? We'd like a way to weigh the difference against the spread using just the six numbers and how we assigned treatment.
 
 ## A null hypothesis and relabeled cultures
 
@@ -139,9 +147,15 @@ Suppose the lab chose the three treated cultures at random, say by drawing names
 The *null hypothesis* $H_0$ states that the treatment does not change this gene's measured expression in any culture. A *relabeling* $a$ is a choice of $n_T$ of the $n$ cultures to call treated. The set $\mathcal A$ contains every relabeling with the experiment's group sizes, so $|\mathcal A|=\binom{n}{n_T}$.
 :::
 
-Under $H_0$ with randomized treatment, the observed labeling is a uniformly random element of $\mathcal A$; here each of the $\binom63=20$ relabelings has probability $1/20$. Recomputing the effect size $\widehat\Delta(a)$ for each relabeling $a$ gives the 20 differences the hat alone could have produced if the drug did nothing. If the observed $\widehat\Delta$ lies far out among them, either the drug changed the gene or an unusual draw occurred.
+Try putting all six names back in the hat and drawing three again. Under $H_0$ we can leave all six numbers alone and change just the labels.
 
-Some conditions, such as tumor versus normal tissue, cannot be randomized. The null hypothesis then says that all six values were generated the same way, with no condition difference. In that case which three values carry the "treated" label tells us nothing about the values themselves, so every split is equally plausible; the labels are called *exchangeable*. The computation is unchanged, but its justification moves from the design to that assumption.
+There are $6\times5\times4$ ways to draw three names in order. But drawing c1, c2, c3 or c3, c1, c2 gives the same group. Each group comes up in $3\times2\times1$ orders, so
+$$
+|\mathcal A|=\binom63=\frac{6\times5\times4}{3\times2\times1}=20.
+$$
+Each has probability $1/20$. Computing $\widehat\Delta(a)$ for each gives all the differences the hat alone could produce. If our difference is unusually far from zero, either the drug made a difference or we got an unusual draw.
+
+We can't assign some conditions, like tumor versus normal tissue, by drawing names from a hat. To use the same calculation we'd have to assume that under the null, all six measurements were generated the same way and every split into two groups of three is equally plausible. We call such labels *exchangeable*. In this case the assumption does the work that random assignment did for us before.
 
 To measure how far out a difference lies, use the two-sided statistic $S(a)=|\widehat\Delta(a)|$, since a drug could lower expression as well as raise it.
 
@@ -156,7 +170,7 @@ p=\frac{\#\{a\in\mathcal A:\ S(a)\ge S_{\mathrm{obs}}\}}{|\mathcal A|},
 $$
 :::
 
-In words, $p$ is the fraction of allowed relabelings whose absolute difference is at least the observed one. The observed labeling belongs to $\mathcal A$, so $p\ge 1/|\mathcal A|$, and ties count toward the numerator. Because each relabeling has probability $1/|\mathcal A|$ under $H_0$, this fraction is a probability: $p$ is the chance that the hat alone produces a difference at least as large as the observed one.
+We count every relabeling whose absolute difference is at least as large as the one we saw. Ties count. In particular, our original labeling ties itself, so $p\ge 1/|\mathcal A|$. Under $H_0$, each relabeling has probability $1/|\mathcal A|$. Adding up those probabilities gives us the chance that the hat alone produces a difference at least this large in either direction.
 
 ::: {.algorithm}
 **Algorithm: exact permutation test for one gene.**
@@ -219,11 +233,13 @@ print("relabelings:", len(relabeled_differences), "  p-value:", p_value)
 
 ::: {#exm-conditions-permutation}
 ## Twenty relabelings of six cultures
-The six values sum to 27. If a relabeling's treated cultures have values summing to $t$, its control cultures sum to $27-t$, so
+We could compute two averages for each of the twenty ways to label the cultures. There's a shortcut. The six values sum to 27. Once we know the sum $t$ for the three cultures we call treated, the controls must sum to $27-t$. So
 $$
 \widehat\Delta(a)=\frac{t}{3}-\frac{27-t}{3}=\frac{2t-27}{3}.
 $$
-For example, calling c3, t1, and t3 treated gives $t=4+5+7=16$ and $\widehat\Delta(a)=5/3$, so moving one culture across the line already pulls the difference well below 3 (@fig-conditions-one-gene, panel B). The condition $|\widehat\Delta(a)|\ge3$ holds exactly when $t\ge18$ or $t\le9$. The largest possible treated sum is $5+6+7=18$, reached only by the observed labeling, and the smallest is $2+3+4=9$, reached only by the reversed labeling that calls c1, c2, and c3 treated. Two of the twenty relabelings qualify, so
+Try swapping c3 and t2 (@fig-conditions-one-gene, panel B). Now c3, t1, and t3 count as treated, so $t=4+5+7=16$. The difference drops to $(2\cdot16-27)/3=5/3$.
+
+Which draws give us a difference at least as large as 3 in either direction? We need $2t-27\ge9$ or $2t-27\le-9$, so $t\ge18$ or $t\le9$. The three largest numbers give $5+6+7=18$, our original labeling. The three smallest give $2+3+4=9$, the reversed labeling in panel C. Those are the only two possibilities, so
 $$
 p=\frac{2}{20}=0.1 .
 $$
@@ -268,7 +284,7 @@ A permutation p-value ranks the observed difference among the differences produc
 
 ## Why the permutation p-value is calibrated
 
-A p-value is useful only if small values are rare when nothing is happening; a test that reported $p\le0.05$ in a third of experiments with an inactive drug would flag inactive drugs constantly. For the permutation p-value, this property follows from a counting argument.
+Suppose the drug does nothing. How often would we report $p\le0.1$? In our example just two of the twenty equally likely draws give a p-value that small. That's $2/20=0.1$. At a cutoff of $0.05$, none do. We'd like to know that whatever cutoff we pick in advance, the chance of a false alarm is at most that cutoff.
 
 ::: {#thm-permutation-calibration}
 ## Permutation p-values are calibrated
@@ -301,7 +317,9 @@ Exact enumeration costs $\mathcal O(n)$ work for each of the $\binom{n}{n_T}$ re
 
 ## Variability and the number of cultures
 
-The six-culture experiment cannot show how replicate spread enters the test, because it already sits at the floor $p_{\min}=0.1$. Consider instead two experiments with five cultures per condition, so that $p_{\min}=2/252$. Both have $\bar x_C=4$, $\bar x_T=5$, and $\widehat\Delta=1$, but the within-condition standard deviation is about 0.3 in the first and about 1.1 in the second.
+We saw two sets of controls with the same mean but different spreads. How much does that spread matter for the p-value? In our six-culture example, $p=0.1$ was already as small as it could get. With five cultures per condition we have $\binom{10}{5}=252$ labelings, so the smallest possible two-sided p-value is $2/252$.
+
+In both experiments below, $\bar x_C=4$, $\bar x_T=5$, and $\widehat\Delta=1$. The within-condition standard deviation is about 0.3 in the first and about 1.1 in the second.
 
 ```{.python .execute}
 #| label: code-conditions-compare-spread
@@ -349,11 +367,13 @@ axes[1, 0].set_ylabel("Relabelings")
 plt.show()
 ```
 
-@fig-conditions-spread shows the permutation test making the comparison that the effect size alone could not. When cultures are tightly clustered, any relabeling that moves a culture across the line pulls the two means together, so the observed difference of 1 is matched only by itself and its reversal: $p=2/252\approx0.008$. When cultures overlap, swapping a high control with a low treated culture barely changes the means, many relabelings reach $\pm1$, and $p=52/252\approx0.21$. The relabeling distribution widens with the within-condition spread, and the observed difference is judged against that width. More cultures help in two ways: they lower $p_{\min}$, and they make each condition mean less sensitive to one unusual culture.
+Compare the two experiments in @fig-conditions-spread. When cultures cluster tightly, swapping even one pair pulls the means closer together. Only the observed labeling and its reversal give a difference as large as 1 in absolute value, so $p=2/252\approx0.008$.
+
+Now let the two groups overlap. Swapping a high control with a low treated culture barely changes the means if their measurements are close. Here 52 relabelings give differences of at least 1 in absolute value, so $p=52/252\approx0.21$. As the within-condition spread grows, the relabeling distribution widens. Growing more cultures helps twice over. It lowers $p_{\min}$ and makes each mean less sensitive to one unusual culture.
 
 ## When relabeling is not justified
 
-Which relabelings are allowed is where the test can go wrong. Suppose each of the six cultures had been sequenced three times, with technical deviations of $-0.1$, $0$, and $+0.1$, and an analyst treated the eighteen assays as eighteen replicates.
+Could we get a smaller p-value by sequencing the same six cultures three times each? Suppose the technical deviations are $-0.1$, $0$, and $+0.1$. Let's see what goes wrong if we count all eighteen assays as independent replicates.
 
 ```{.python .execute}
 #| label: code-conditions-pseudoreplication
@@ -371,11 +391,13 @@ print("observed difference:", round(mean_difference(assay_values, treated_assays
 print("relabelings:", len(assay_differences), "  p-value:", round(assay_p, 6))
 ```
 
-The effect estimate is still 3, because nothing about the cultures changed, yet the p-value falls from $0.1$ to $2/48620\approx0.00004$. The new relabelings split one culture's three assays between conditions, which the experiment could never have done, since the drug was applied to whole cultures. Assays of one culture differ by about $0.1$, far less than cultures differ from one another, so the relabeling distribution is too narrow and the observed difference looks far more unusual than it is [@holmeshuber2019]. This mistake is called *pseudoreplication*. The remedy is to relabel exactly the units to which the condition was assigned, averaging any technical replicates within each unit first.
+Our estimate of the change is still 3. Somehow we've gone from $p=0.1$ to $p=2/48620\approx0.00004$ without growing a single new culture. Where did all those extra relabelings come from?
 
-The same principle governs processing batches. If all treated cultures were sequenced on one day and all controls on another, the test still returns $p=0.1$, but every relabeling moves treatment and processing day together, so the data cannot separate a drug effect from a day effect (@thm-pca-confounding). Paired designs restrict the relabelings in yet another way (@exr-conditions-paired).
+We're allowing one assay of c1 to be treated and another assay of the *same culture* to be a control. We could never have done that in the experiment. The drug went into the whole dish.
 
-For one gene we now have an effect estimate and a calibrated p-value; the expression matrix has thousands of columns, and an experiment usually asks which of them changed. Lesson 18 starts from the resulting list of p-values and asks how to choose genes for follow-up when many comparisons are made at once.
+Measurements of that dish differ by about $0.1$, much less than measurements of different cultures. Treating them as independent makes the relabeling distribution too narrow and the observed difference look unusually large [@holmeshuber2019]. This is called *pseudoreplication*. Relabel whatever we assigned to treatment. Here we assigned whole cultures, so we can average the measurements of each culture first, then relabel the six cultures.
+
+What if we sequenced all treated cultures on one day and all controls on another? We'd still calculate $p=0.1$ for these six values. But the same calculation could just as well be testing for a difference between days. We can't separate the two effects (@thm-pca-confounding). In a paired experiment, we also need to restrict which labels we swap (@exr-conditions-paired).
 
 ## Exercises
 

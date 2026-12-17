@@ -26,7 +26,11 @@ cf.use_style()
 
 ## Why compare sequences
 
-Two strains of the same bacterial species can differ at only a handful of DNA positions, and those few differences can matter: they can explain why an infection no longer responds to an antibiotic, or show which patient's strain infected which during an outbreak. The differences arise when DNA is copied or repaired imperfectly, and they come in three kinds. A *substitution* replaces one base with another, an *insertion* adds bases, and a *deletion* removes them. Suppose, then, that we want to find the DNA differences between a bacterial sample and a previously studied strain. *DNA sequencing* estimates the order of bases in DNA, but not in one piece. The sample's DNA is broken into many fragments, an instrument measures a signal along each fragment (light as a copied strand grows, or electrical current as DNA passes through a pore), and *basecalling* software converts that signal into a string of A, C, G, and T called a *read* [@illumina-sbs; @nanopore-technology]. A short-read instrument reports millions of reads, each a few hundred letters or fewer, and no read says where in the genome it came from (@fig-first-problem-sequencing). What we do have is a *reference sequence*: the previously assembled genome of the studied strain.
+Two strains of the same bacterial species can differ at just a handful of DNA positions, and those few changes can explain why an infection stops responding to an antibiotic or help trace how an infection spread during an outbreak. When DNA is copied or repaired imperfectly, we can get several kinds of changes. A *substitution* swaps one base for another, an *insertion* adds bases, and a *deletion* removes them.
+
+Suppose we want to find those differences between a bacterial sample and a previously studied strain. *DNA sequencing* estimates the order of bases, though we don't get the genome in one piece. The sample's DNA is broken into fragments. An instrument measures a signal along each one (light as a copied strand grows, or electrical current as DNA moves through a pore). Then *basecalling* software turns that signal into a string of A, C, G, and T called a *read* [@illumina-sbs; @nanopore-technology].
+
+A short-read instrument produces millions of reads, each a few hundred letters or fewer, and none comes labeled with where in the genome it belongs (@fig-first-problem-sequencing). What we do have is a *reference sequence*, the previously assembled genome of the studied strain.
 
 ```{.python .execute}
 #| label: fig-first-problem-sequencing
@@ -42,7 +46,9 @@ cf.sequencing_run(ax, reference, reads)
 plt.show()
 ```
 
-The plan is to place each read at the stretch of reference it resembles most and then read down each column. @fig-first-problem-pileup shows the result for a few made-up reads. Where every read covering a position disagrees with the reference in the same way, the sample probably carries a real difference. A disagreement that appears in one read and is contradicted by its neighbors is more likely a measurement error. Both conclusions rest on a step the figure takes for granted: deciding where each read belongs and which of its letters correspond to which reference letters. That correspondence is an *alignment*. Computing a good one is the mathematical problem behind this picture, and the next four lessons develop it.
+Suppose we've figured out where to put each read. Look down the red column in @fig-first-problem-pileup. All four reads say T where the reference says C, so the sample probably does differ there. What about the lone G in the last read? The read just above it agrees with the reference, so we'd be more inclined to suspect a measurement error.
+
+Of course, I've already lined up the reads in that picture. Where along the reference does each read fit best, and which letters should we line up with one another? That correspondence is an *alignment*.
 
 ```{.python .execute}
 #| label: fig-first-problem-pileup
@@ -72,7 +78,7 @@ cf.alignment(ax, "ACGTT", "AC-TT", labels=("read", "ref"))
 plt.show()
 ```
 
-The gap proposes an extra G in this read relative to the candidate segment. Whether the sample really carries that G is the column-by-column question of @fig-first-problem-pileup, answered with many reads. First we need to make the comparison of one read with one segment precise.
+It looks like the read has an extra G. I'd want to see what the other reads say before deciding the sample really has that extra base (@fig-first-problem-pileup). For now, let's see how well we can line up just one read.
 
 ## Sequences as strings
 
@@ -87,7 +93,12 @@ A read can come from either strand, so read mapping also tries its *reverse comp
 
 ## Hamming distance
 
-To compare one read with one candidate segment, start with the simplest rule. Let $x=\texttt{ACGTT}$ be a read, and consider two candidate reference segments in the same orientation. The first, $y=\texttt{ACGCT}$, differs from $x$ at one base, as a true variant or a basecalling error would make it. The second, $z=\texttt{CGTTA}$, shares the four letters CGTT with $x$ but has them one position earlier, as happens when the read carries an extra base at its start relative to this segment. Which segment is closer to the read? The answer depends on which differences we allow. If the bases are already known to correspond position by position, counting disagreeing positions gives a first comparison.
+Which of these two stretches of reference is closer to the read $x=\texttt{ACGTT}$?
+
+- $y=\texttt{ACGCT}$ differs in one position, as we'd expect from a single substitution or a basecalling error.
+- $z=\texttt{CGTTA}$ has the same four letters CGTT as $x$, shifted one position to the left.
+
+For now, suppose we know that the first letter goes with the first letter, the second with the second, and so on. Then we can just count the positions where the letters disagree.
 
 ::: {#def-hamming-distance}
 ## Hamming distance
@@ -97,7 +108,9 @@ d_H(x, y) = \bigl|\{\, i \in \{1, \ldots, n\} : x_i \ne y_i \,\}\bigr| .
 $$
 :::
 
-$d_H(x, y)$ is the number of substitutions that turn $x$ into $y$ when substitution is the only allowed change. In the pseudocode below, $\leftarrow$ assigns a value. For example, $d\leftarrow d+1$ replaces the mismatch count $d$ with its previous value plus one.
+What do the vertical bars mean here? Inside them we've listed the positions where the letters disagree. The bars tell us to count those positions. If we're only allowed substitutions, we need one at each of them to turn $x$ into $y$.
+
+In the pseudocode below, $\leftarrow$ assigns a value. For example, $d\leftarrow d+1$ adds one to the mismatch count $d$.
 
 ::: {.algorithm}
 **Algorithm: count fixed-position mismatches.**
@@ -146,7 +159,9 @@ $$
 $d_H(x, y) = 1$ and $d_H(x, z) = 4$.
 :::
 
-Hamming distance already gives a way to place the reads of @fig-first-problem-pileup. For a read $r$ of length $\ell\geq1$ and a reference $R$ of length $n$, scan starts $i=1,\ldots,n-\ell+1$ and record the distance from $r$ to each window $R_i\ldots R_{i+\ell-1}$. A start with the smallest distance proposes a placement. The Python scan uses the pileup's reference `TTGACGTTAGCCATGCAAGTCA` and calls `hamming_distance` from the preceding listing.
+Let's try placing a read from @fig-first-problem-pileup. The read has 9 letters and the reference has 22. We can compare the read with letters 1 through 9, then 2 through 10, and so on up to 14 through 22. That gives us 14 possible starts. Which has the fewest mismatches?
+
+In general, for a read $r$ of length $\ell\geq1$ and a reference $R$ of length $n$, we compare $r$ with each window $R_i\ldots R_{i+\ell-1}$ for $i=1,\ldots,n-\ell+1$. The Python scan uses the reference `TTGACGTTAGCCATGCAAGTCA` and calls `hamming_distance` from the preceding listing.
 
 ```{.python .execute}
 #| label: code-first-problem-hamming-scan
@@ -168,7 +183,9 @@ deletion_read = "ACGTAGCCA"       # reference from position 4 with one T deleted
 hamming_scan(substitution_read, reference), hamming_scan(deletion_read, reference)
 ```
 
-For the second read, `ACGTTAGTC`, the scan has a sharp minimum: one mismatch at position 4, where @fig-first-problem-pileup places it, and at least three everywhere else. Now delete one T from the reference segment that begins at position 4. The result, `ACGTAGCCA`, is the read a sample with a one-base deletion would produce. Its best Hamming score is 3, at position 5, one place to the right of where the read belongs; the correct start scores 4 (@fig-first-problem-offset-scan). One deletion explains this read completely, but fixed-position comparison cannot see it.
+For the second read, `ACGTTAGTC`, starting at position 4 gives just one mismatch. Every other start gives at least three, so we choose position 4, just as in @fig-first-problem-pileup.
+
+Now take the ten letters starting at position 4, `ACGTTAGCCA`, and delete one T. We know exactly where the resulting read `ACGTAGCCA` came from. Can we find it again? We get four mismatches at the correct start and only three at position 5 (@fig-first-problem-offset-scan). One deletion was enough to make us pick the wrong start.
 
 ```{.python .execute}
 #| label: fig-first-problem-offset-scan
@@ -206,7 +223,9 @@ plt.show()
 
 ## Edit distance
 
-To compare strings whose corresponding bases may have shifted, we allow insertions and deletions as well as substitutions, the same three kinds of change that occur in genomes. We then minimize over possible transformations, because the observed strings do not tell us which changes produced their differences.
+How many changes did it take to turn `ACGTT` into `CGTTA`? We counted four mismatches, but we just did it in two steps. Delete the A at the beginning and put an A at the end.
+
+We don't know what actually happened to the DNA. We can ask how few changes would do the job if we're allowed to insert, delete or substitute one letter at a time.
 
 ::: {#def-edit-distance}
 ## Edit distance
@@ -238,17 +257,19 @@ $$
 One edit cannot suffice: a substitution changes one position and would leave at least three mismatches, while an insertion or deletion changes the length. Zero edits would require $x=z$. Hence $d_E(x,z)=2<4$.
 :::
 
-The sketch uses a two-part pattern for establishing a minimum: exhibit a solution (upper bound), then rule out anything smaller (lower bound). One lower bound comes free. Every insertion or deletion changes the length by one and a substitution does not, so
+Take $x$ and $z$ in the table. Deleting the first letter and appending A works, so we need at most two edits (an *upper bound*). Could one do it? A substitution would fix only one of the four mismatches. An insertion or deletion would leave us with the wrong length. So we need at least two (a *lower bound*).
+
+For strings of different lengths we can get a lower bound just by counting letters. Every insertion or deletion changes the length by one and a substitution does not, so
 $$
 d_E(x,y)\geq\bigl||x|-|y|\bigr|.
 $$
-Changing $\texttt{ACGTT}$ to $\texttt{ACT}$ therefore needs at least two edits, and deleting G and one T achieves two, so the distance is exactly two. For equal-length strings this bound is zero, which is why the sketch above needed its own argument to exclude a single edit.
+Changing $\texttt{ACGTT}$ to $\texttt{ACT}$ therefore needs at least two edits, and deleting G and one T achieves two, so the distance is exactly two. For equal-length strings this bound is zero. That's why we had to look at the mismatches for $x$ and $z$.
 
-Unit costs treat every change alike: a likely substitution and an unlikely one, a sequencing error and a true variant. Lesson 2 asks how much a particular pair of letters should count.
+A substitution costs us one edit whether it's common or rare. A sequencing error and a real difference between the samples can both give us a distance of one.
 
 ## Counting alignments
 
-Because $d_H$ fixes the correspondence in advance, it needs only $n$ comparisons. Edit distance instead ranges over every correspondence, and an alignment is the record of one of them, with its cost visible as mismatched letter pairs and gap columns.
+For Hamming distance we had $n$ pairs of letters to check. For edit distance we have to decide which letters to pair up in the first place. We could try every way of putting in gaps, count the edits for each one and take the smallest count. How many alignments would we have to try?
 
 ::: {#def-alignment}
 ## Alignment
@@ -274,7 +295,11 @@ a/a & a/b & a/- & -/b\\
 \text{keep} & \text{substitute }a\to b & \text{delete }a & \text{insert }b
 \end{array}
 $$
-Every alignment therefore yields an edit sequence of the same cost, so $d_E(x,y)\le\min_{\mathcal A}\operatorname{cost}(\mathcal A)$. Conversely, a shortest edit sequence touches no letter twice; otherwise an operation could be removed. Surviving letters keep their order, so pairing each with its final form and placing deleted and inserted letters opposite gaps gives an alignment with one costly column per edit:
+Every alignment therefore yields an edit sequence of the same cost, so $d_E(x,y)\le\min_{\mathcal A}\operatorname{cost}(\mathcal A)$.
+
+Now go the other way. In a shortest edit sequence we never need to edit the same letter twice. If we insert a letter and then change it, we could insert the right letter to begin with. Two substitutions on one letter can be done in at most one step. If we delete the letter, we could have skipped a previous substitution, or skipped both edits if we just inserted it.
+
+Surviving letters keep their order, so pairing each with its final form and placing deleted and inserted letters opposite gaps gives an alignment with one costly column per edit:
 $$
 \min_{\mathcal A}\operatorname{cost}(\mathcal A)\le d_E(x,y).
 $$
@@ -295,12 +320,18 @@ $$
 
 Edit distance is therefore a search over alignments, and the size of that search decides whether we can carry it out directly. How many alignments are there? If the number were small, we could simply try them all.
 
-Let $A(n, m)$ count alignments of strings of lengths $n$ and $m$, with $n,m\geq0$. This counts gap placements, regardless of whether the letters match. For $n,m\geq1$, partition the alignments by their last column. A letter pair consumes one letter from each string; a letter over a gap consumes only a letter from $x$; a gap over a letter consumes only a letter from $y$. Removing the last column leaves an alignment of the corresponding shorter prefixes. Conversely, appending that column extends every such shorter alignment in exactly one way. The three cases are disjoint and exhaustive, giving
+Let $A(n,m)$ count alignments of strings of lengths $n$ and $m$, with $n,m\geq0$. We're counting gap placements, so the letters themselves don't matter.
+
+For $n,m\geq1$, try covering up the last column. If it paired two letters, what's left is an alignment of the first $n-1$ letters of $x$ and the first $m-1$ of $y$. We call these shorter strings *prefixes*. There are $A(n-1,m-1)$ ways to align them, and we can put that last column back onto any one of them.
+
+If the column was a letter over a gap, we still have all $m$ letters of $y$, giving $A(n-1,m)$ possibilities. A gap over a letter gives $A(n,m-1)$. Every alignment falls into exactly one of these three groups. Adding their counts gives
 $$
 A(n, m) = A(n-1, m-1) + A(n-1, m) + A(n, m-1), \qquad A(n, 0) = A(0, m) = 1 .
 $$
 
-If one string is empty, there is exactly one alignment: every letter of the other string is paired with a gap. In particular, $A(0,0)=1$ counts the empty alignment. For two one-letter strings, the recurrence gives $A(1,1)=1+1+1=3$: pair the letters, put the $x$ letter before the $y$ letter in separate gap columns, or reverse that order. At the shaded cell in @fig-first-problem-count-table, $A(2,2)=3+5+5=13$.
+When one string is empty, every letter of the other string has to sit opposite a gap, so there's only one alignment. In particular, $A(0,0)=1$ counts the empty alignment.
+
+We can check this rule (called a *recurrence*) on two one-letter strings. It gives $A(1,1)=1+1+1=3$, and we can list all three. Either we pair the letters, put the $x$ letter before the $y$ letter in separate gap columns, or reverse that order. At the shaded cell in @fig-first-problem-count-table, adding the three neighboring cells gives $A(2,2)=3+5+5=13$.
 
 ::: {.callout-note title="Key idea"}
 Every alignment ends in one of three kinds of column, and removing that column leaves an alignment of shorter prefixes. A table indexed by prefix lengths can therefore summarize all alignments without listing any of them.
@@ -344,7 +375,7 @@ The three required entries have already been filled in this order. Storing their
 ```{.python .execute}
 #| label: fig-first-problem-count-table
 #| echo: false
-#| fig-cap: "The table `count_alignments` fills for two three-letter strings. Each entry counts the alignments of the prefixes ending at that row and column; the arrows show the three entries the shaded cell is computed from. Lesson 3 fills a table of this shape with a different rule."
+#| fig-cap: "The table `count_alignments` fills for two three-letter strings. Each entry counts the alignments of the prefixes ending at that row and column; the arrows show the three entries the shaded cell is computed from."
 #| fig-alt: "A four-by-four grid of integers with a boundary row and column of ones; three red arrows point into the shaded middle cell from its upper, left, and upper-left neighbors."
 #| fig-width: 4
 #| fig-height: 4
@@ -357,7 +388,7 @@ cf.dp_table(ax, ["$x_1$", "$x_2$", "$x_3$"], ["$y_1$", "$y_2$", "$y_3$"], table,
 plt.show()
 ```
 
-The one-letter check gives 3, agreeing with our enumeration. Two five-letter strings already have $1{,}683$ alignments; two of length 20 have more than $10^{14}$. Computing a count does not enumerate those objects: the table has only $(n+1)(m+1)$ entries and uses three previous counts per interior entry. @fig-first-problem-count-growth puts the two numbers side by side.
+For two one-letter strings we get 3, just as we did by hand. Two five-letter strings already have $1{,}683$ alignments. At length 20 we have more than $10^{14}$, and we counted them all by filling in just $21\times21=441$ entries (@fig-first-problem-count-growth).
 
 ```{.python .execute}
 #| label: fig-first-problem-count-growth
@@ -375,18 +406,22 @@ ax.legend(frameon=False)
 plt.show()
 ```
 
-Lesson 3 uses the same prefix decomposition to maximize an alignment score, adding a score for each final column instead of counting each extension. It computes that optimum in $\mathcal{O}(nm)$ time under a unit-cost arithmetic assumption; an optional extension applies the table to edit distance.
+For lengths $n$ and $m$ we fill $nm$ interior cells, plus $n+m+1$ along the top and left borders. Each interior cell adds three earlier counts. If each addition takes constant time, we do a fixed amount of work per cell. We write $\mathcal{O}(nm)$ (read “big O of $nm$”) to say the time grows at most as fast as a constant times $nm$ as the strings get longer.
 
 ## k-mer composition
 
-Suppose a long reference contains many possible places for a read. Before computing an alignment at each place, we can ask which segments contain short words also present in the read. A preserved word can move to a new position after an insertion or deletion, so comparing words offers a different notion of similarity. This comparison is useful for selecting candidates; it does not yet identify which individual bases correspond.
+When I asked you where the read `ACGTT` came from, I gave you two places to try. If the reference is millions of letters long, how would we decide where to start looking?
+
+Look at `ACGTT` and `CGTTA` again. Both contain `CGT`. In the read it starts at the second letter, and in `CGTTA` it starts at the first. We can still pick it out even though it shifted over by one. So let's look for places in the reference that have several of these short words in common with our read.
 
 ::: {#def-kmer}
 ## $k$-mer and $k$-mer spectrum
-For an integer $1\leq k\leq n$, a *$k$-mer* of $x$ is a substring $x_i x_{i+1} \ldots x_{i+k-1}$ of length $k$. The *$k$-mer spectrum* of $x$ is the multiset of its $n - k + 1$ $k$-mers, usually stored as a table of counts.
+A *$k$-mer* is a word of $k$ consecutive letters. In a string $x$ of length $n$, the one starting at position $i$ is $x_i x_{i+1}\ldots x_{i+k-1}$. For $1\le k\le n$ there are $n-k+1$ places to start. The *$k$-mer spectrum* of $x$ is the *multiset* of those words. That means we keep track of repeats but ignore the order.
 :::
 
-For $k=3$, the windows of $x=\texttt{ACGTT}$ start at positions 1, 2, and 3: ACG, CGT, and GTT. They overlap because advancing a window by one preserves its last two letters. The code stores multiplicities, then compares only the distinct words present in both strings.
+Slide a window of length 3 along `ACGTT` one letter at a time. We get ACG, CGT, and GTT. Each window keeps the last two letters of the previous one. If we saw ACG twice we'd put a 2 next to it in our table.
+
+For now let's ask how many *different* words the two strings have in common. So if both have ACG, that's one word they share, however many times we saw it.
 
 ::: {.algorithm}
 **Algorithm: count and compare short words.**
@@ -439,16 +474,18 @@ shared_kmers(x, y, 3), shared_kmers(x, z, 3)
 By shared 3-mers, $z$ is closer to $x$ than $y$ is. Hamming distance and edit distance said the opposite.
 :::
 
-The three definitions disagree because they measure different things: $d_H$ counts mismatched positions, $d_E$ minimizes the number of allowed edits, and shared $k$-mers count preserved words wherever they sit. In $y$, changing position 4 destroys CGT and GTT, leaving only ACG shared with $x$. In $z$, the shift preserves CGT and GTT, although ACG is lost and TTA is gained at the boundaries. Thus a shift can preserve most words without preserving their positions. A substitution affects up to $k$ windows, depending on its position; choosing $k$ changes how much local agreement a shared word demands.
+Look at position 4 in $y$. That one substitution breaks both CGT and GTT, leaving only ACG shared with $x$. In $z$, the shift keeps CGT and GTT intact. We lose ACG and gain TTA at the ends.
 
-For fixed $k$, with constant-time dictionary operations, the comparison takes $\mathcal{O}(n+m)$ time: one pass over each string. That is cheap enough to screen a long reference for candidate places before computing any alignment.
+So if you ask how similar two strings are, it helps to say what you want to keep track of. Hamming distance counts mismatched positions, edit distance counts the fewest changes needed, and shared $k$-mers count matching words wherever they occur. A substitution can affect up to $k$ overlapping windows, depending on its position. The larger we make $k$, the longer a stretch has to agree.
 
-The spectrum discards the order of its words, so distinct strings can have identical spectra (@exr-first-problem-kmers). Counting only distinct shared words also discards multiplicities. These losses matter when reconstructing a sequence from its pieces: the available words need not specify one unique reconstruction.
+We only went through each string once. For fixed $k$ and constant-time dictionary operations, that's $\mathcal O(n+m)$ work. But the counts alone won't tell us *where* to look. For that we'd also save the positions where each word occurs in the reference. We could then try lining up the read in places where several of its words turned up.
+
+Could we go the other way and put the string back together from its words? Even if we keep the counts, we've forgotten the order. Two different strings can give us the very same table (@exr-first-problem-kmers). If we only list the distinct words, we lose the counts too.
 
 ## Exercises
 
 ::: {#exr-first-problem-distances}
-Let $u = GATTACA$ and $v = ATTACAG$. Compute $d_H(u, v)$ and $d_E(u, v)$ by hand, and prove your value of $d_E$ is minimal using the upper-bound, lower-bound pattern from the comparison of $d_E$ with $d_H$.
+Let $u = GATTACA$ and $v = ATTACAG$. Compute $d_H(u, v)$ and $d_E(u, v)$ by hand. Give a sequence of edits that works. Could you get away with one fewer? Sketch why or why not.
 :::
 
 ::: {#exr-first-problem-construct}
@@ -456,7 +493,7 @@ Construct two strings of length 6 with $d_H = 6$ and $d_E = 2$. State in one sen
 :::
 
 ::: {#exr-first-problem-count}
-Show from the recurrence that $A(n, 1) = 2n + 1$, and describe the $2n + 1$ alignments.
+Use the recurrence to find $A(1,1)$, $A(2,1)$ and $A(3,1)$. Sketch why $A(n,1)=2n+1$ by describing the possible alignments.
 :::
 
 ::: {#exr-first-problem-kmers}

@@ -23,9 +23,21 @@ cf.use_style()
 
 ## Alignment as a grid path
 
-Suppose we sequence two bacterial isolates, assemble their reads into longer DNA strings, and extract the same gene from each assembly. We want to identify which bases correspond and where the gene sequences differ. Locating those differences gives us specific DNA changes to test for effects on the gene's activity. Because both records cover the complete gene, we expect a comparison from beginning to end. An insertion or deletion can shift the internal positions, so equal-numbered bases need not be the corresponding ones.
+Suppose we sequence two bacterial isolates, assemble their reads into longer DNA strings, and extract the same gene from each assembly. We'd like to know where the copies differ so we can test whether any of those changes affect the gene's activity. We have the whole gene in each case, so we want to line them up from beginning to end.
 
-For a toy version, take $x=\texttt{ACGT}$ and $y=\texttt{AGT}$: pairing C with a gap lets the later G and T bases match. Longer strings admit many competing gap placements, and their number grows exponentially with length. Given scores for paired letters and gaps, we seek the highest-scoring correspondence that uses every letter of both records, called a *global alignment*. Because many correspondences share their beginnings, trying each one separately would repeat much of the same work; a dynamic program instead stores the best score for each pair of prefixes and then recovers an alignment attaining the full score.
+Try it with $x=\texttt{ACGT}$ and $y=\texttt{AGT}$. We could line up the first letters, then the second letters and so on. Compare that with leaving a gap opposite C.
+$$
+\begin{array}{c}\texttt{ACGT}\\\texttt{AGT-}\end{array}
+\qquad\qquad
+\begin{array}{c}\texttt{ACGT}\\\texttt{A-GT}\end{array}.
+$$
+On the right, both G and T line up. A single insertion or deletion could account for what looked like two mismatches and an extra letter.
+
+Both are *global alignments*, meaning we used every letter of both strings. The counting table from Lesson 1 gives $A(4,3)=129$. We'd get 129 for *any* strings of lengths 4 and 3. It doesn't even look at the letters!
+
+To choose among those 129 alignments, we need to score the pairs of letters. We also need to charge something for gaps. If gaps were free, we could get out of paying for any mismatch by putting each letter opposite a gap.
+
+The number of alignments grows exponentially as both strings get longer. If we score them one at a time, we keep scoring the same beginnings over and over. In *dynamic programming*, we save the answer to each smaller problem as we go. Here we'll save the best score for each pair of prefixes, then work backwards to find an alignment that gives us the best overall score.
 
 Let $x=x_1\cdots x_n$ and $y=y_1\cdots y_m$. After reading some alignment columns, record $(i,j)$, the number of letters consumed from $x$ and $y$. An alignment consumes letters in order. A letter over a letter consumes one symbol from each string; a gap column consumes a symbol from one string. These counts turn a correspondence between letters into a path on a grid.
 
@@ -34,7 +46,9 @@ Let $x=x_1\cdots x_n$ and $y=y_1\cdots y_m$. After reading some alignment column
 An *alignment path* runs from $(0,0)$ to $(n,m)$ using three moves: diagonal $(i-1,j-1)\to(i,j)$ for $x_i/y_j$, vertical $(i-1,j)\to(i,j)$ for $x_i/-$, and horizontal $(i,j-1)\to(i,j)$ for $-/y_j$.
 :::
 
-Start at $(0,0)$ and read the columns to obtain the path. Conversely, read the moves and emit the indicated letters or gap to recover the alignment. Thus the correspondence is one to one. In our tables, $i$ increases down the rows and $j$ across the columns; the empty prefixes supply row zero and column zero.
+For instance, suppose we're at $(1,1)$ and the next column is C/-. We've used one more letter of $x$, so we go to $(2,1)$. That's a step *down* on our grid because $i$ counts rows. Increasing $j$ moves us to the right. Row zero and column zero correspond to empty prefixes.
+
+We can go either way between an alignment and its path. Reading the columns gives the moves, and reading the moves tells us exactly which letters or gaps to write.
 
 ::: {#exm-alignment-path}
 ## A path for ACGT and AGT
@@ -64,11 +78,15 @@ cf.dp_table(axes[1], list("ACGT"), list("AGT"), empty_grid, path=path_cells)
 plt.show()
 ```
 
-Different paths can reach the same prefix pair, and from there they face the same unused suffixes. A table indexed by prefix pairs can therefore keep one summary per cell, computed from smaller prefixes by a *recurrence*. Here the summary will be the best score.
+Suppose we get to $(2,1)$ some other way. What do we have left to align? Still GT in both strings. If we can decide which way of getting to $(2,1)$ was best, we only have to solve the rest of the problem once. We'll keep that best score in a table and give a rule (a *recurrence*) for computing it from earlier entries.
 
 ## The global alignment objective
 
-The grid represents every allowed correspondence, but the biological comparison calls for a preferred one. Let $s(a,b)$ score a letter pair, and let $g<0$ score a letter paired with a gap. For an alignment $\mathcal A$ with rows $u,v$ of common length $L$, define the column score $c(a,b)=s(a,b)$ when both symbols are letters and $c(a,b)=g$ when exactly one is a gap. Thus
+Take the path we just drew. We need a score for A/A, one for C/-, and so on. Write $s(a,b)$ for the score of pairing two letters and $g<0$ for the score of pairing a letter with a gap. Our path scores
+$$
+s(A,A)+g+s(G,G)+s(T,T).
+$$
+In general, suppose alignment $\mathcal A$ has rows $u,v$ and $L$ columns. Let $c(a,b)$ be the score for one column, either $s(a,b)$ for two letters or $g$ for a gap. Adding up the columns gives
 $$
 \operatorname{score}(\mathcal A)=\sum_{\ell=1}^{L}c(u_\ell,v_\ell).
 $$
@@ -117,7 +135,9 @@ cf.path_bundle(ax, list("ACGT"), list("AGT"), paths_into_cell, keep=0,
 plt.show()
 ```
 
-An optimal alignment ending at $(i,j)$ must use one of the three final columns from @def-alignment-path. Remove that column. If the remaining prefix were worse than another path to the same predecessor, replacing it would improve the whole alignment. Conversely, appending the indicated column to an optimal predecessor gives a valid candidate. For $i,j\geq1$, compare all three:
+An optimal alignment ending at $(i,j)$ must use one of the three final columns from @def-alignment-path. Remove that column. Where do we land? The cell we just came from is called a *predecessor*. If we knew a better path to that cell, we could use it and put the same final column back. That would improve an alignment we said was optimal. So the path to the predecessor must already be optimal.
+
+Take the best path to each predecessor, add the corresponding column, and compare the three scores. For $i,j\geq1$ we get
 $$
 F(i,j)=\max\begin{cases}
 F(i-1,j-1)+s(x_i,y_j), & \text{pair the final letters},\\
@@ -130,7 +150,7 @@ Read the recurrence as three lookups and a comparison: take the best scores alre
 $$
 F(0,0)=0,\qquad F(i,0)=ig,\qquad F(0,j)=jg.
 $$
-A nonempty prefix aligned to an empty string needs one gap per letter. A zero border makes end letters free and answers a different problem.
+For instance, at $(2,0)$ we have AC from $x$ and nothing from $y$. Both A and C have to face gaps, so we enter $2g$. Putting zeros along the borders would let us skip letters at the beginning for free.
 
 Filling the table row by row works because every predecessor lies in an earlier row or earlier in the same row.
 
@@ -175,13 +195,15 @@ $$
 Thus $F(i,j)=R(i,j)$. Row order computes every predecessor before the cell that reads it, so by induction each table entry equals $F(i,j)$.
 :::
 
-The proof uses two facts: the final-column cases are exhaustive, and an optimal solution cannot contain a suboptimal prefix. The second fact is called *optimal substructure*.
+We've used every possible last column. We've also used the fact that a best path to the end must be a best path to each cell it visits along the way. That's called *optimal substructure*.
 
 ## A complete table
 
 Use $x=\texttt{ACGT}$, $y=\texttt{AGT}$, match $+1$, mismatch $-1$, and gap $-2$. On a uniform background, match $+1$ and mismatch $-1$ are log-odds scores for related sequences about 75% identical; the gap score $-2$ is a separate modeling choice. The recurrence works for any additive scores.
 
-The earlier path placed C opposite a gap, which costs more at that step than pairing C with G. A greedy rule that always appends the best-scoring next column takes the cheaper step and pays later: it pairs C/G and then G/T for $-1$ each and must end with T opposite a gap, so ACGT/AGT- scores $1-1-1-2=-3$. A tourist on a street grid who always picks the more interesting next block can miss the best route in the same way [@compeau2015]. The table instead keeps an optimum for each prefix pair; a choice that wins for AC/AG may lose in the complete comparison.
+Putting C opposite a gap costs more right away than pairing C with G. What happens if we use a greedy rule that always picks the best-scoring next column? We'd choose C/G for $-1$, then G/T for another $-1$. We still have to put T opposite a gap at the end, so ACGT/AGT- scores $1-1-1-2=-3$.
+
+A tourist on a street grid who always picks the more interesting next block can miss the best route the same way [@compeau2015]. We'll keep a best score for every prefix pair. Even if C/G wins for AC/AG, we still have the score for AC/A, where we put C opposite a gap. We can follow it with G/G and T/T.
 
 ::: {#exm-global-cell}
 ## Computing one cell
@@ -236,11 +258,11 @@ plt.show()
 
 In @fig-global-table, the borders decrease by two each step and the final entry is $F(4,3)=1$. At $(3,2)$, pairing G/G extends the prefix AC/A, whose best alignment puts C opposite a gap. The winning full path therefore bypasses the shaded cell $(2,2)$: its mismatch was optimal for AC/AG, but those are not the prefixes used by the full optimum.
 
-A short bound confirms this value: no alignment has more than three letter pairs, each worth at most $+1$, and the length difference forces at least one $-2$ gap. The score is at most $3-2=1$, attained by ACGT/A-GT. For the gene comparison, this optimum proposes a correspondence under our chosen scores.
+We can check $F(4,3)=1$ quickly without redoing the table. Since $y$ has only three letters, no alignment can make more than three letter pairs, worth at most $+1$ each, and the length difference forces at least one $-2$ gap. So the most we can get is $3-2=1$, exactly what ACGT/A-GT gives us. For the gene comparison, this optimum proposes a correspondence under our chosen scores.
 
 ## Traceback
 
-The best score does not yet identify which bases correspond. Record the maximizing predecessor for each cell so that its final column can be recovered.
+Suppose I gave you just the 1 in the bottom right corner. Where did we put the gap? To answer that, we can work backwards. Which of the three choices gave us the 1? That tells us the last column and which cell to go to next. We can save that choice as we fill in each cell.
 
 ::: {#def-backpointer}
 ## Backpointer
@@ -288,7 +310,7 @@ $$
 
 At $(4,3)$ in the ACGT/AGT table, T meets T. The diagonal candidate is $F(3,2)+1=1$; the vertical and horizontal candidates are $-3$ and $-4$. We move diagonally and emit T/T. The same calculation at $(3,2)$ emits G/G.
 
-At $(2,1)$, C meets A. The candidates are $F(1,0)-1=-3$, $F(1,1)-2=-1$, and $F(2,0)-2=-6$. The vertical pointer wins, so we emit C/-. The remaining diagonal emits A/A. Traceback generates columns from right to left, so an implementation must reverse both collected rows.
+At $(2,1)$, C meets A, so pairing them is a mismatch while stepping up to $(1,1)$ keeps A/A and pays for a gap. The three candidates are $F(1,0)-1=-3$, $F(1,1)-2=-1$, and $F(2,0)-2=-6$. We go up and write C/-, then diagonally and write A/A. Because traceback builds columns from right to left, an implementation has to reverse both collected rows.
 
 Every move decreases $i$, $j$, or both, so the process reaches $(0,0)$ after at most $n+m$ moves.
 
@@ -343,7 +365,9 @@ global_alignment("ACGT", "AGT")
 
 ### Cost of the table
 
-Here $\mathcal O(nm)$ means that work or storage grows at most proportionally to the product of the sequence lengths, apart from a fixed constant. For $n,m\geq1$ and constant-time score lookup and arithmetic, filling the score table takes $\mathcal O(nm)$ time and $\mathcal O(nm)$ memory.
+For `ACGT` and `AGT` we filled $5\times4=20$ cells even though we had 129 alignments to choose from. For lengths $n$ and $m$ we fill $(n+1)(m+1)$ cells. Each interior cell compares just three scores.
+
+For $n,m\geq1$ and constant-time score lookup and arithmetic, that takes $\mathcal O(nm)$ time and $\mathcal O(nm)$ memory. In other words, the work and storage grow at most as fast as a constant times $nm$.
 
 ::: {.proof}
 Sketch. There are $(n+1)(m+1)$ cells; each interior cell compares three candidates and each boundary cell is set once. Since $n+1\leq2n$ and $m+1\leq2m$,
@@ -355,7 +379,7 @@ $$
 Each entry reads only the previous row and the current row. If only the score is needed, keeping these two rows reduces storage to $\mathcal O(m)$; reconstructing an alignment also requires retaining or recomputing the choices.
 
 
-The table and traceback give an exact optimum for the supplied additive scores. For our gene comparison, the gap proposes a difference between the records; without an ancestor, it cannot establish which lineage gained or lost C. Lesson 4 changes the end-to-end requirement to find a shared region. Lesson 5 changes the per-character gap model.
+With these scores, the best alignment puts the gap opposite C. Did one copy of the gene gain a C, or did the other lose one? We'd get the same two sequences either way. The alignment alone can't tell us which happened.
 
 :::: {.callout-note collapse="true" title="Going deeper: other summaries of the alignment grid"}
 
@@ -374,11 +398,11 @@ Here $[x_i\ne y_j]$ is 1 when the letters differ and 0 when they match. The boun
 For ACGT/AGT, the path with A/A, C/-, G/G, T/T has global score $1-2+1+1=1$ and edit cost $0+1+0+0=1$. For the exact match ACG/ACG, the best global score is 3 and the edit distance is 0. The two numerical scales have different meanings even when the chosen alignment agrees.
 :::
 
-Negating every column score converts maximization to an equivalent minimization problem. Changing the relative costs of substitutions and gaps changes the model. In either case, the proof considers the same exhaustive final-column cases.
+Negating every column score converts maximization to an equivalent minimization problem. Changing the relative costs of substitutions and gaps changes the model. Either way we still have the same three choices for the final column.
 
 ### Counting paths
 
-Lesson 1 counted all ways of reaching each prefix pair using $A(i,j)$; we now interpret those counts as numbers of grid paths.
+Where did the 129 come from? Each path from $(0,0)$ to $(4,3)$ gives us one alignment. So we can use the counting table $A(i,j)$ from Lesson 1 to count paths to each cell.
 
 For $i,j\geq1$, the counts satisfy
 $$
@@ -388,7 +412,11 @@ with $A(i,0)=A(0,j)=1$. Removing the final move leaves a path to one of the thre
 
 ::: {#exm-delannoy-count}
 ## Counting before optimizing
-The recurrence gives $A(2,2)=13$, $A(3,3)=63$, and $A(10,10)=8{,}097{,}453$. Two length-10 strings have more than eight million alignments, but their table has only $11\times11=121$ cells.
+For our two strings we get
+$$
+A(4,3)=A(3,2)+A(3,3)+A(4,2)=25+63+41=129.
+$$
+The same recurrence gives $A(2,2)=13$ and $A(10,10)=8{,}097{,}453$. Two length-10 strings have more than eight million alignments, but their table has only $11\times11=121$ cells.
 :::
 
 The counting table also has $(n+1)(m+1)$ cells, though its integers grow large. A direct recursive program repeatedly requests the same prefix count; storing each count once avoids that repetition.
@@ -469,7 +497,7 @@ A tie policy, a deterministic rule for choosing among maximizing predecessors, p
 
 ### Sensitivity to score parameters
 
-An optimality proof applies to the specified scores. We can inspect how a conclusion depends on them by scoring a few competing alignments symbolically.
+Suppose we thought a gap should cost more than a mismatch. Would the best alignment of `ACGT` and `AGCT` still use gaps? We can work out where the answer changes without filling in the table again.
 
 For ACGT and AGCT, keep the match reward at 1, write the mismatch penalty as $p>0$, and the per-character gap penalty as $d>0$. The ungapped alignment has two matches and two mismatches, giving $2-2p$. Either displayed gapped alignment has three matches and two gap characters, giving $3-2d$. The gapped candidates beat the ungapped candidate exactly when
 $$
@@ -486,7 +514,7 @@ $$
 C(i,j)=\sum_{(i',j')\in\operatorname{Pred}^*(i,j)}C(i',j'),\qquad
 C(i,0)=C(0,j)=1.
 $$
-The boundary rule includes $C(0,0)=1$, counting the empty alignment. By induction on $i+j$, $C(i,j)$ is exactly the number of optimal paths to $(i,j)$.
+The boundary rule includes $C(0,0)=1$, counting the empty alignment. Each path has just one last step, so adding the counts from tied predecessors counts each optimal path once.
 
 ::: {.proof}
 Sketch. An optimal path to $(i,j)$ arrives from one maximizing predecessor, and its part up to that predecessor is optimal there. Conversely, extending any optimal path to a maximizing predecessor by the final move gives an optimal path to $(i,j)$. Grouping paths by their final predecessor gives disjoint groups, so
@@ -526,7 +554,7 @@ In the Python traceback, change `while i > 0 or j > 0` to `while i > 0 and j > 0
 :::
 
 ::: {#exr-correctness-template}
-Suppose diagonal moves are forbidden. Write the recurrence and adapt the proof of @thm-global-correctness. Which step changes?
+Suppose diagonal moves are forbidden. Write the recurrence. Which final columns from @thm-global-correctness are still possible? Sketch why your recurrence covers both.
 :::
 
 ::::

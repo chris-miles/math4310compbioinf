@@ -23,9 +23,11 @@ cf.use_style()
 
 ## The decoding problem
 
-An assembled DNA sequence supplies letters and positions, but no island labels. Suppose the observed stretch is `CGAC`. Under the model from Lesson 10, one possible annotation puts its first two bases in an island and the last two in background; another puts all four in an island. Either region can produce any base, so no annotation is certain, but we can ask which one is most probable under the model [@compeau2015]. Deciding each label from its base alone would ignore the model's preference for regions that continue across neighboring positions, so we must compare whole paths, including the changes of region that each one requires.
+Suppose the assembled DNA reads `CGAC`. Do we put the first two bases in an island and the last two in background? Or could all four be in the same island? Either region can produce any of these bases. What we can ask is which annotation is most probable under our model [@compeau2015].
 
-We retain the model from Lesson 10: observations are $S$ for C or G and $W$ for A or T, so `CGAC` becomes $x=\texttt{SSWS}$, and hidden labels are background $B$ and island-like $I$, so $Q=\{B,I\}$ and $K=2$. *Viterbi decoding* chooses the most probable complete path, balancing emissions against state transitions, and computes it with the same kind of table-filling dynamic program that found optimal alignments. Its output is an annotation under this model, not a confidence value for each base.
+As in Lesson 10, write S for C or G and W for A or T. Our observations are $x=\texttt{SSWS}$. Our two possible states are background $B$ and island-like $I$, so $Q=\{B,I\}$ and $K=2$.
+
+You might be tempted to label every S as I and every W as B. Then we'd have to leave the island for a single W and come right back. How likely are those two switches? *Viterbi decoding* takes both the transitions and the emissions into account to find a most probable complete path. We'll use much the same dynamic programming idea we used for alignment.
 
 Recall the fixed illustrative parameters:
 $$
@@ -50,11 +52,15 @@ $$
 $$
 :::
 
-Because $P(x)$ is fixed once $x$ is observed, this also maximizes $P(\pi\mid x)=P(x,\pi)/P(x)$. With $K$ states, direct enumeration evaluates $K^n$ paths, more than a million for the B/I model at $n=20$.
+Here $Q^n$ means all length-$n$ paths. Read $\operatorname{argmax}$ as “which path gives us the largest value?” For instance, with `SSW` in Lesson 10 the maximum was $0.05376$ and the argmax was `IIB`.
+
+Dividing every path's joint probability by the same $P(x)$ leaves the winner unchanged, so this also maximizes $P(\pi\mid x)=P(x,\pi)/P(x)$. With $K$ states we'd have $K^n$ paths to try, more than a million for the B/I model at $n=20$.
 
 ## Best prefixes
 
-Decoding is an alignment problem in a new setting. Draw a grid, called a *trellis*, with one row per state and one column per position. A hidden path picks one node in each column, so it is a left-to-right route through the grid, just as a global alignment was a route through the alignment table $F(i,j)$. The wiring differs: an alignment cell had three predecessors, one for each kind of final column, whereas every trellis node is joined to every node in the previous column, because any region can follow any other [@compeau2015]. Taking logarithms turns the path probability into a sum of node and edge scores:
+Remember how we drew an alignment as a path through the table $F(i,j)$? Let's draw a hidden path too. Make a grid, called a *trellis*, with one row per state and one column per position. For `SSWS` we have two rows and four columns. To draw `IIBB`, pick the I node in each of the first two columns and the B node in each of the last two.
+
+An interior alignment cell had three possible predecessors, one for each kind of final column. Here we move one column to the right at every step and allow a transition from any state to any state [@compeau2015]. Taking logs lets us add up scores for the nodes and edges along the way, giving
 $$
 \ln P(x,\pi)=
 \underbrace{\ln p_{\pi_1}+\ln e_{\pi_1}(x_1)}_{\text{first node}}
@@ -63,9 +69,11 @@ $$
 +\underbrace{\ln e_{\pi_i}(x_i)}_{\text{node in column } i}
 \Bigr].
 $$
-Read from left to right, the sum starts at a node in column 1 and then, at each later column, adds the score of the edge taken and the emission score of the node reached. Decoding therefore asks for the highest-scoring route through the trellis, as global alignment asked for the highest-scoring route through its table, and we solve it the same way: one best score per cell, filled column by column.
+We start with the score of the first node. Each time we move right, we add the score of the edge we took and the emission score of the node we reached. As in global alignment, we'd like to find the highest-scoring route by keeping just one best score per cell.
 
-The alignment program kept one best score for each pair of consumed prefixes. Here the subproblem is a sequence prefix ending in a specified hidden state, which is one node of the trellis. Different histories can reach the same node. Once there, the HMM assigns both histories the same probability factors for any continuation, because future transitions depend only on the current state and each future emission depends only on its own state. Multiplying two prefix probabilities by the same nonnegative factors preserves which one is larger, so we keep only one best score per state and position.
+Why can we throw away the others? Suppose two paths, `BI` and `II`, have both gotten us to I at position 2. If we continue with B and emit W, both probabilities get multiplied by the very same number, $a_{IB}e_B(W)=0.4(0.7)$. The model has already forgotten how we got to I.
+
+The same argument works for any continuation. Each transition depends only on the current state and each emission depends only on its own state. Multiplying by the same nonnegative factors can't put the worse prefix ahead. We can keep just the best prefix ending at each state and position.
 
 ::: {#def-viterbi-score}
 ## Viterbi score
@@ -87,7 +95,7 @@ $$
 v_k(i)=e_k(x_i)\max_{\ell\in Q}
 \left[v_\ell(i-1)a_{\ell k}\right].
 $$
-For each previous state, multiply its best prefix probability by the transition into $k$. The current symbol is emitted from the destination state $k$, so $e_k(x_i)$ is common to every predecessor candidate and can sit outside the maximum. This step keeps the best history ending at $k$; it does not choose one best state for the whole column.
+For each previous state $\ell$, multiply its best prefix probability by the transition probability into $k$. Why does $e_k(x_i)$ sit outside the maximum? Every candidate route arrives at the same state $k$, so they all share that emission factor. We save the best history ending at $k$ and repeat this for every row. We haven't picked a single winner for the whole column.
 
 A backpointer $\mathrm{ptr}_k(i)$ records which previous state $\ell$ attained the maximum for state $k$ at position $i$. The final maximum gives the best score, and following pointers backward reconstructs the path.
 
@@ -112,7 +120,7 @@ A backpointer $\mathrm{ptr}_k(i)$ records which previous state $\ell$ attained t
 
 ## A four-position trellis
 
-Use the unchanged B/I model from Lesson 10 and observation $x=\texttt{SSWS}$.
+For `SSWS`, is it worth leaving the island for that one W and then coming right back? Let's fill in the table with the B/I model from Lesson 10.
 
 ::: {#exm-viterbi-table}
 ## Filling the Viterbi table
@@ -132,7 +140,11 @@ At the W observation, the best route into background is
 $$
 v_B(3)=0.7\max\{0.048(0.8),0.192(0.4)\}=0.05376.
 $$
-The winning predecessor is I: its stronger earlier prefix outweighs the smaller I-to-B transition probability. Continuing gives
+It's twice as likely to stay in B as to switch from I to B. So why did I win? At position 2 the best path ending in I was already four times as likely as the best one ending in B. Including the transition gives
+$$
+\frac{0.192(0.4)}{0.048(0.8)}=4\left(\frac12\right)=2.
+$$
+Both paths emit W from B, so multiplying by $0.7$ leaves that ratio alone. Filling in the remaining entries gives
 
 | state | $S$, $i=1$ | $S$, $i=2$ | $W$, $i=3$ | $S$, $i=4$ |
 |---|---:|---:|---:|---:|
@@ -149,7 +161,7 @@ $$
 The best route into B stays in B; the best route into I stays in I, giving the competing path IIII. The final maximum is in B. Following backpointers visits the state and position pairs $(B,4)$, $(B,3)$, $(I,2)$, and $(I,1)$, so $\pi^*=\texttt{IIBB}$. Direct multiplication gives $P(\texttt{SSWS},\texttt{IIBB})=0.0129024$.
 :::
 
-The last S is assigned to background even though $e_I(S)>e_B(S)$. Comparing the complete histories favors IIBB over IIII.
+Once we've left the island for W, why don't we go back for the last S, even though $e_I(S)>e_B(S)$? Staying in B and emitting S gives a factor of $0.8(0.3)=0.24$. Switching back gives only $0.2(0.8)=0.16$.
 
 ```{.python .execute}
 #| label: fig-viterbi-trellis
@@ -217,7 +229,9 @@ $$
 \left(\frac{0.8}{0.3}\right)^r
 =\frac{2^{r-1}}{3}.
 $$
-The numerator pays for entering I, staying there, and returning to B. Each S favors I through the emission ratio $0.8/0.3$. For run lengths 1, 2, and 3, the combined ratios are $1/3$, $2/3$, and $4/3$: roughly three S symbols are needed to pay for entering an island and leaving it again. This comparison explains how several individually ambiguous bases can support a region together. It assumes fixed flanking labels; Viterbi also compares paths with different boundaries.
+For example, with three S's, the two candidate paths are `BIIIB` and `BBBBB`. The first takes one step into I, stays twice, then leaves. That's where the $0.2(0.6)^2(0.4)$ comes from. The second stays in B four times. Each S favors I by a factor of $0.8/0.3$.
+
+For one, two and three S's the ratios are $1/3$, $2/3$ and $4/3$. Three S's together make the two switches worthwhile. We fixed both flanking labels here. Viterbi also tries different boundaries.
 
 The same accounting runs in reverse inside an island. Put $r$ W symbols between two positions fixed to I, and compare keeping the whole run in I with dropping it into B:
 $$
@@ -229,7 +243,7 @@ For one W the ratio is $(0.36/0.08)(2/7)\approx1.29$, so the island continues th
 
 ## Log-space implementation
 
-Long products underflow. For example, $0.25^{1000}$ is smaller than the representable positive range of a standard Python float. Use natural logarithms and define $V_k(i)=\ln v_k(i)$. The recurrence becomes
+Multiplying probabilities worked fine for `SSWS`. Try it on a thousand bases. Even $0.25^{1000}$ is so small that a standard Python float rounds it to zero. This is called *underflow*. We'd lose the ability to compare paths if all their scores came out zero. Instead, store $V_k(i)=\ln v_k(i)$. The recurrence becomes
 $$
 V_k(i)=\ln e_k(x_i)+
 \max_{\ell\in Q}\left[V_\ell(i-1)+\ln a_{\ell k}\right].
@@ -314,6 +328,8 @@ path, math.exp(log_probability)
 
 ## Correctness and cost
 
+For `SSWS` we filled eight entries instead of scoring sixteen paths. For a hundred bases we'd fill just 200 entries instead of trying $2^{100}$ paths. Why is it safe to skip so many? Once two paths meet in the same state at the same position, following the same route from there multiplies both probabilities by the same factor.
+
 ::: {#thm-viterbi-correctness}
 ## Viterbi recurrence
 For every position $i$ and state $k$, the recurrence computes the largest joint probability among all partial paths ending at $k$. Therefore
@@ -339,7 +355,7 @@ There are $nK$ table entries. Each entry considers $K$ previous states, one per 
 
 ### Validation by enumeration
 
-For short observations, compare the algorithm against all paths. On $\texttt{SSWS}$ there are 16 paths. The three largest joint probabilities are
+Even with the right recurrence, we could have made a mistake in the code. On $\texttt{SSWS}$ we can check by scoring all 16 paths directly. The three largest joint probabilities are
 $$
 P(x,\texttt{IIBB})=0.0129024,\quad
 P(x,\texttt{IIII})=0.0110592,\quad
@@ -491,15 +507,21 @@ ax.set(xlim=(0.5, 300.5), ylim=(-0.5, 5.6), xlabel="Position")
 plt.show()
 ```
 
-@fig-viterbi-simulated compares the three answers with the truth. Viterbi recovers the six longer islands, usually within a few positions of their true boundaries, and every island it calls overlaps a true one. It misses the two-position island at the start, and it extends the last island 11 positions into background that happened to emit S at 7 of them. Both behaviors follow from the price of switching: under the sticky transitions, the fixed-flank comparison for a run of $r$ S symbols becomes
+@fig-viterbi-simulated lines up all three answers with the true islands. Viterbi catches the six longer islands, usually within a few positions of their true endpoints, and every island it calls overlaps a real one. It misses the two-position island at the start and stretches the last island 11 positions into background, where 7 of those positions happened to emit S.
+
+To see how reluctant the model is to switch, put the sticky transitions into our earlier comparison. For a run of $r$ S's with B on both sides, the ratio becomes
 $$
 \frac{0.02\,(0.95)^{r-1}(0.05)}{(0.98)^{r+1}}\left(\frac{0.8}{0.3}\right)^r,
 $$
 which first exceeds one at $r=8$. A short burst of S therefore cannot pay to open an island, while a long S-rich run can.
 
-The windows have no switching price, only a width. Width 5 reacts quickly but flickers, splitting one island in two and calling seven short false islands where a few S symbols cluster in background. Width 31 removes the flicker but dilutes shorter islands with surrounding background, missing those near positions 100 and 220 and nearly all of the one at 183 to 202. The HMM replaces the window width by transition probabilities, which state how long regions are expected to last, and lets each boundary fall wherever the whole sequence supports it best.
+In the window method there's no penalty for switching labels. A window of width 5 reacts quickly to a few S symbols in a row. It splits one island in two and reports seven short islands in the background. At width 31 we avoid those extra switches, but the surrounding background now hides shorter islands. We miss the ones near positions 100 and 220 and almost all of the one at 183 to 202.
 
-Merging consecutive equal labels turns a decoded path into intervals: for IIBB, positions 1 and 2 form the predicted island, and the Viterbi row of @fig-viterbi-simulated lists six intervals. A single path cannot say how firmly each label is supported. It draws a boundary as sharply as an island's interior, although letters near a boundary often fit several nearby endpoints almost equally well, and on SSWS the best path holds only $0.0129024/0.060576\approx21.3\%$ of the probability conditional on the observations. Measuring the support for each label requires adding the probabilities of the alternative paths, which is the computation of the next lesson.
+In the HMM, transition probabilities tell us how long we expect regions to last. We can put a boundary wherever the whole sequence supports it best.
+
+Group consecutive equal labels to get intervals. For `IIBB`, positions 1 and 2 form the predicted island. The Viterbi row of @fig-viterbi-simulated gives six such intervals.
+
+How much would you trust the last endpoint? It looks just as definite as a label in the middle of an island, even if several nearby endpoints fit almost equally well. Even for `SSWS`, the best path accounts for only $0.0129024/0.060576\approx21.3\%$ of the probability given the observations. Several of the other paths can agree on a label even if they disagree about where the island ends.
 
 ## Exercises
 

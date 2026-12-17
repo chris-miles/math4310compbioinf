@@ -24,9 +24,13 @@ cf.use_style()
 
 ## CpG islands
 
-Many genes have nearby *promoters*, DNA regions where the cell's machinery can begin copying DNA into RNA. Some promoters lie in *CpG islands*, stretches of DNA that retain many adjacent CG pairs compared with the surrounding genome [@durbin1998]. CpG means C followed by G on the same strand, a neighboring pair rather than a base pair across the two DNA strands. In vertebrate DNA, the C of a CpG often carries a chemical modification called *methylation*, and a methylated C is prone to mutate to T. Over evolutionary time this depletes CG pairs from most of the genome, in human DNA to about a quarter of the frequency that base composition predicts, while many promoter regions escape the depletion [@compeau2015]. Islands are typically a few hundred to a few thousand bases long [@durbin1998]. Because many islands sit at gene starts, they serve as landmarks for where genes may lie in a mammalian genome that has no annotation yet [@compeau2015].
+Suppose someone gives you a mammalian genome with none of the genes marked. Where would you start looking? Many genes have a nearby *promoter*, a stretch of DNA where the cell's machinery can start copying DNA into RNA. Some promoters lie in *CpG islands*, regions with unusually many CG pairs [@durbin1998]. That gives us a clue we can look for in the sequence itself [@compeau2015].
 
-@fig-cpg-island-track shows what an island looks like along a stretch of DNA. The 1,000 bases are simulated from the two models used later in this lesson, with one 300-base island placed around the start of a gene, and each tick marks a CG pair. Outside the shaded island, CG pairs are scattered tens of bases apart; inside it, they occur every few bases, and a count of CG pairs in a sliding 100-base window rises and falls with the island.
+Why are CG pairs so scarce elsewhere? CpG means a C followed by a G along one strand. These two bases are neighbors along the DNA. The G paired with that C on the opposite strand doesn't count.
+
+In vertebrates, the C of a CpG often carries a chemical modification called *methylation*. A methylated C is prone to mutate to T, so over many generations we lose CG pairs. Human DNA has about a quarter as many as we'd expect from the base frequencies. Many promoter regions escape this depletion [@compeau2015]. The islands typically span a few hundred to a few thousand bases [@durbin1998].
+
+@fig-cpg-island-track shows what an island looks like along a stretch of DNA. The 1,000 bases are simulated from an island model and a background model, with one 300-base island placed around the start of a gene, and each tick marks a CG pair. Outside the shaded island, CG pairs are scattered tens of bases apart; inside it, they occur every few bases, and a count of CG pairs in a sliding 100-base window rises and falls with the island.
 
 ```{.python .execute}
 #| label: code-cpg-simulate-track
@@ -92,9 +96,9 @@ plt.show()
 
 The background excerpt contains one CG pair, and the island excerpt contains five. If we have the genome sequence but no map of these regions, where should we look?
 
-Our input is a contiguous interval of assembled genomic DNA, called a *window*, together with its position in the genome. We want to score how closely a window resembles an island rather than surrounding sequence, then mark candidates for further study of gene regulation. The letters record neither methyl groups nor gene activity, so the score predicts a sequence feature; it does not measure methylation or show that a promoter is active.
+Our input is a stretch of consecutive bases in assembled DNA, called a *window*, together with its position in the genome. We want to score how closely a window resembles an island rather than surrounding sequence, then mark candidates for further study of gene regulation. The letters record neither methyl groups nor gene activity, so the score predicts a sequence feature; it does not measure methylation or show that a promoter is active.
 
-A CpG island is not simply a GC-rich string. The order matters: `GCTA` and `CGTA` have the same base composition, but only the second contains `CG`, so an independent-base model gives the two strings the same probability. A first-order Markov chain distinguishes them because each base's probability depends on the base before it. We fit one chain to island sequence and another to background sequence, then ask which chain explains the observed window better.
+Suppose we tried the independent-base model we already know. Look at `GCTA` and `CGTA`. They have the same base counts, so the model gives them the same probability. But only the second contains `CG`. A first-order Markov chain lets us distinguish them by making each base's probability depend on the base right before it. We'll fit one chain to island sequence and another to background sequence, then ask which explains the observed window better.
 
 ## Two models and one window
 
@@ -136,11 +140,13 @@ $$
 Taking $\log_2$ turns the product into the sum.
 :::
 
-This uses the same product-to-sum rule as Lesson 2, but adjacent pairs now overlap. We do not assume the pairs themselves are independent; the Markov assumption supplies the factorization. A CG pair contributes evidence according to how often G follows C in the two fitted classes.
+For instance, in `ACG` the pairs `AC` and `CG` share the C. Why do we get to add their scores? We multiplied the probability of C given A by the probability of G given C in each chain. Taking logs of the ratios turns those products into sums, just as in Lesson 2. The Markov assumption is what lets us use just the preceding letter. We never needed the pairs themselves to be independent.
 
 ## A synthetic CpG classifier
 
-Use the illustrative models below. Both models have neighboring-base dependence: the island model favors G especially after C, while the background model suppresses that transition. The background chain is the CG-depleted chain simulated in Lesson 8. The two models also differ in their overall preferences for C and G. The numbers are chosen for hand calculation, not fitted to a genome. For comparison, chains fitted to about 60,000 bases of labeled human sequence put G after C with probability 0.27 in islands and 0.08 elsewhere, about 1.8 bits of evidence per CG pair [@durbin1998, pp. 51–52].
+Let's use numbers chosen for hand calculation. The background chain is the CG-depleted chain we simulated in Lesson 8. The island chain makes G especially likely after C. The two models also differ in how often they produce C and G overall.
+
+For comparison, chains fitted to about 60,000 bases of labeled human DNA put G after C with probability 0.27 in islands and 0.08 elsewhere. That's $\log_2(0.27/0.08)\approx1.8$ bits of evidence per CG pair [@durbin1998, pp. 51–52].
 
 $$
 A^+=
@@ -220,10 +226,12 @@ plt.show()
 
 ::: {#exm-cpg-threshold}
 ## The threshold changes the decision
-The likelihood ratio for `CGTA` is $2^{1.152}\approx2.22$. Threshold zero calls it an island. Threshold two bits requires the island model to be more than four times as likely, so the same window is classified as background.
+For `CGTA`, the island model gives the window $2^{1.152}\approx2.22$ times the probability the background model gives it. That's enough to call it an island at threshold zero. If we set the threshold at two bits, we'd need a ratio larger than $2^2=4$, so we'd call the same window background.
 :::
 
 ## Scoring windows
+
+For `CGTA` we looked up three scores and added them. A 100-base window takes 99 pair lookups. We can use the same loop for either one, including the first base's contribution in case the two models start with different probabilities.
 
 ::: {.algorithm}
 **Algorithm: score a window by log odds.**
@@ -290,21 +298,28 @@ One length-$w$ window costs $\mathcal{O}(w)$ time: it has one initial-base contr
 
 ## Likelihood ratios and prior odds
 
-Recall the prior-odds calculation from Lesson 2. Here the prior $P(M_+)$ is the fraction of windows expected to be island-like before inspecting their letters, for the window-sampling scheme we plan to use. The posterior $P(M_+\mid x)$ is the class probability after inspecting this window. Bayes' rule gives
+Suppose `CGTA` is about twice as likely under the island model. Would you call it an island if you knew almost all the windows you were looking at came from background?
+
+As in Lesson 2, we need the *prior* $P(M_+)$, the fraction of island windows we'd expect to see given how we sampled them, before we look at their letters. The *posterior* $P(M_+\mid x)$ is the probability after seeing this window. Bayes' rule gives
 $$
 \frac{P(M_+\mid x)}{P(M_-\mid x)}
 =\frac{P(x\mid M_+)}{P(x\mid M_-)}
 \frac{P(M_+)}{P(M_-)}.
 $$
-Both posterior probabilities divide by $P(x)$, the overall probability of the window under either class, so that factor cancels and the sequence likelihood ratio multiplies the starting class odds.
+Both posterior probabilities have the same denominator $P(x)$, so it cancels. If the two kinds of mistake cost us the same, we should pick the more probable class. For an island, that means the posterior odds have to exceed one. Substituting $2^{S(x)}$ for the likelihood ratio gives
+$$
+2^{S(x)}\frac{P(M_+)}{P(M_-)}>1
+\quad\Longleftrightarrow\quad
+2^{S(x)}>\frac{P(M_-)}{P(M_+)}.
+$$
 
-A threshold also allows unequal class prevalence. Under equal costs for the two kinds of classification error, choosing the more probable class by Bayes' rule favors the island class when
+Taking $\log_2$ of both sides gives us the threshold in bits,
 $$
 S(x)>\log_2\frac{P(M_-)}{P(M_+)}.
 $$
 If islands are rare, the right side is positive, and a window needs stronger sequence evidence to overcome the prior odds. In practice, the threshold can instead be selected on validation data to meet a desired false-positive rate.
 
-For example, if the prior island probability is 0.1, the prior odds are $1/9$. The exact likelihood ratio $20/9$ for `CGTA` changes the odds to $20/81$, giving posterior probability $20/101\approx0.198$. The letters nearly double the island probability, but background remains the more probable class.
+For example, suppose one window in ten comes from an island. We start with odds of 1 to 9. For `CGTA`, the exact likelihood ratio is $20/9$, so the new odds are $(1/9)(20/9)=20/81$. That's 20 island windows for every 81 background windows, or an island probability of $20/(20+81)\approx0.198$. The letters nearly doubled the probability, and we'd still choose background.
 
 ## Evidence accumulates along the sequence
 
@@ -371,7 +386,26 @@ $$
 =\sum_{b}a^-_{ab}\log_2\frac{a^+_{ab}}{a^-_{ab}}
 \leq 0 .
 $$
-This is the inequality of @thm-background-log-odds applied to two rows instead of two pair tables: a log ratio averaged under the distribution in its denominator cannot be positive, and it equals zero only when the two rows agree. Exchanging the roles of the chains shows that the average is nonnegative when the next base comes from the island row. For our tables, the background averages are $-0.117$ bit after A, G, or T and $-0.719$ bit after C; the island averages are $+0.117$ and $+0.844$. Most of the evidence therefore arrives right after a C, where the two chains disagree most about what comes next. Weighting these averages by how often each base occurs over a long stretch gives slopes of about $-0.25$ bit per base in background and $+0.34$ in the island, close to what we observe in the simulation. In the two background stretches the slopes are $-0.285$ and $-0.275$ bit per base. Across the island the slope is $+0.392$ bit per base.
+This is @thm-background-log-odds again, applied to two rows of our tables. Averaging a log ratio under the distribution in its denominator gives at most zero, with equality only when the rows agree. Swapping the two chains reverses the sign, so the average step in an island is nonnegative.
+
+Try the C row by hand. In background, A, C, G and T follow C with probabilities $0.3,0.3,0.1,0.3$. Weight each pair's score by how often we'd see it,
+$$
+0.3(-1.585)+0.3(0)+0.1(2.322)+0.3(-1.585)\approx-0.719.
+$$
+So on average we lose $0.719$ bit after C, compared with just $0.117$ bit after A, G or T. In an island we gain $0.844$ bit after C and $0.117$ bit otherwise.
+
+To get the average slope, we need to know how often we start a step at C. In an island every row gives C probability $0.3$. In background we get C with probability $0.3$ after C and $0.2$ otherwise. If the long-run fraction of C's is $f$, the next base has to be C that same fraction of the time. So
+$$
+f=0.3f+0.2(1-f),\qquad 0.9f=0.2,\qquad f=2/9.
+$$
+Weighting the steps gives us the slopes in bits per base,
+$$
+\begin{aligned}
+\text{background:}\quad &\tfrac29(-0.719)+\tfrac79(-0.117)\approx-0.25,\\
+\text{island:}\quad &0.3(0.844)+0.7(0.117)\approx+0.34.
+\end{aligned}
+$$
+Compare that with our simulation. The two background stretches have slopes $-0.285$ and $-0.275$, and the island has slope $+0.392$ bit per base.
 
 ::: {.callout-note title="Key idea"}
 The log-likelihood ratio of two Markov chains is a walk with one step per adjacent pair. It drifts upward where the island chain explains the pairs better and downward where the background chain does, and a window's score is the walk's rise across that window.
@@ -381,13 +415,15 @@ The height $S_i$ scores the whole prefix $x_1\ldots x_i$, which may span several
 
 ### Window length
 
-A window score is a difference of two heights of the walk. The pairs inside a window $x_i\ldots x_j$ are exactly the steps taken between positions $i$ and $j$, so, with our equal initial distributions,
+To decide whether to call a window an island, we want to know how far the walk climbed *within that window*. For bases 2 through 4, subtracting $S_2$ from $S_4$ keeps the steps for pairs $(2,3)$ and $(3,4)$ and drops $(1,2)$. In general, with equal initial distributions,
 $$
 S(x_i\ldots x_j)=S_j-S_i .
 $$
-A window is called island when the walk climbs more than $c$ bits across it. A window of $w$ bases inside one region contains $w-1$ steps, so its expected score is about $w-1$ times that region's slope: roughly $+0.34(w-1)$ bits in an island and $-0.25(w-1)$ in background. The expected separation therefore grows in proportion to $w$. Individual steps, however, range from $-1.585$ to $+2.322$ bits, so a short window can land on the wrong side of the threshold by chance.
+We call a window an island if the walk climbs more than $c$ bits across it. A window of $w$ bases contains $w-1$ adjacent pairs, so it takes $w-1$ steps. Inside a single region, that puts the expected score near $+0.34(w-1)$ bits in an island and $-0.25(w-1)$ in background. The gap grows in proportion to $w$. Individual steps range from $-1.585$ to $+2.322$ bits, so a short window can land on the wrong side of the threshold by chance.
 
-@fig-cpg-window-calls applies the threshold $c=0$ to every window of the simulated stretch, drawing each call at its window's center. With $w=20$, calls flicker: 47 background windows, each containing at least one CG, are called island, and 18 island windows are called background. With $w=100$, the chance calls disappear and the six background windows called island and the ten island windows called background are all centered within ten bases of a boundary. These errors come from mixing: every window centered within 50 bases of a boundary contains bases from both regions, so where the called interval begins and ends depends on how the evidence in a mixed window happens to balance.
+@fig-cpg-window-calls shows the label at the center of each window for $c=0$. At $w=20$ we mistakenly call 47 background windows islands, each with at least one CG. We also miss 18 island windows.
+
+What happens if we use 100 bases? We still get six false island calls and miss ten island windows. But look where we make all 16 mistakes. Every misclassified window is centered within ten bases of a boundary. A window centered that close to the boundary includes a good bit of both regions, so the label depends on which side contributes more evidence.
 
 ```{.python .execute}
 #| label: code-cpg-window-calls
@@ -441,11 +477,13 @@ ax.tick_params(axis="y", length=0)
 plt.show()
 ```
 
-Window length is therefore a compromise between noise and resolution. A window must be long enough that the expected separation outgrows the pair-to-pair variation; for these synthetic chains, a few dozen bases suffice. It must also be shorter than the islands we hope to find, and near a boundary it mixes the two regimes: a 100-base window straddling a boundary may contain 50 background and 50 island bases, and either whole-window label assigns one class to bases from the other. Real islands range from a few hundred to a few thousand bases, so no single width serves every island. Overlapping windows can also give one base both labels [@compeau2015]. Assigning a label to each base, one that may change inside the sequence, is the problem taken up by hidden Markov models.
+Our short windows are sensitive to chance clusters of CG pairs. As we add bases, the average scores for the two kinds of windows pull apart faster than the spread in each score grows. But a 100-base window can include 50 bases of each kind, and whichever label we pick for the whole window will be wrong for half the bases. Overlapping windows can even give one base both labels [@compeau2015].
+
+We'd like windows short enough to fit inside the islands we're looking for, which vary from a few hundred to a few thousand bases. No single width works well everywhere.
 
 ## Estimation and evaluation
 
-Training counts must be kept separate by class. With pseudocount $\alpha>0$,
+So far we've picked the numbers in the two tables by hand. Given labeled DNA, we'd estimate them separately. For instance, to fill in the C row of the island table, count what follows C *inside the labeled islands*. Adding a pseudocount $\alpha>0$ to each entry gives
 $$
 \widehat a^{+}_{ab}
 =\frac{n^{+}_{ab}+\alpha}
@@ -453,7 +491,9 @@ $$
 $$
 and similarly for the background. Here $n^+_{ab}$ counts occurrences of adjacent pair $ab$ in island-labeled training fragments; the denominator counts all departures from $a$. Do not count pairs across separate fragments, where adjacency is unknown. Pseudocounts give unseen transitions positive probability; initial distributions likewise need positive estimates to keep the full score finite.
 
-Evaluate the full procedure on held-out chromosomes or long held-out genomic regions. Randomly splitting overlapping windows leaks nearly identical sequence into training and test sets and makes accuracy look better than it is. A confusion matrix counts true positives, false positives, true negatives, and false negatives. Sensitivity is the fraction of labeled islands detected, $TP/(TP+FN)$; specificity is the fraction of labeled background windows rejected, $TN/(TN+FP)$. Report both at the chosen threshold. If the threshold was selected on the test set, the test set is no longer an independent evaluation.
+Suppose we slide a 100-base window over by one base. The two windows share 99 letters. If we put one in the training set and the other in the test set, we're testing on almost exactly what we trained on. This can make accuracy look better than it is. Set aside entire chromosomes or long genomic regions for testing, and choose the threshold before looking at the test set.
+
+At that threshold, a *confusion matrix* counts true positives (TP), false positives (FP), true negatives (TN) and false negatives (FN). *Sensitivity* is the fraction of island windows we found, $TP/(TP+FN)$. *Specificity* is the fraction of background windows we correctly called background, $TN/(TN+FP)$. Report both.
 
 ::: {#exm-cpg-confusion}
 ## Evaluating a chosen threshold

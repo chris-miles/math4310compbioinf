@@ -23,11 +23,17 @@ cf.use_style()
 
 ## From RNA reads to a measurement matrix
 
-Lessons 13 and 14 used inherited DNA differences to infer ancestry. Within one organism that comparison finds almost nothing: the cells of one person carry essentially the same genome, yet a T cell that has never met an infection behaves very differently from one that is killing infected cells. Much of the difference lies in which genes each cell uses. Cells copy portions of DNA into RNA molecules called *transcripts*; the abundance of a gene's transcripts, its *expression*, differs across cell types and after treatments. Studies of immune memory have sorted T cells into naive, memory, and effector populations and measured the expression of thousands of genes in each sample [@holmeshuber2019, sec. 7.2].
+Suppose you sequenced the DNA of two T cells from the same person. One has never encountered its target and the other is busy killing infected cells. Would the comparison we did in Lessons 13 and 14 tell you which was which? The two cells have essentially the same genome. What differs is which genes they're using.
 
-@fig-expression-heatmap shows what such data look like, with synthetic values for twelve named genes: one row per sample, one column per gene, and color for the log-scale level. We want to know which samples resemble each other and which genes make them alike. Here the eye can answer. CCR7 and SELL, which help naive T cells enter lymph nodes, are bright in the naive rows and dim in the effector rows; GZMB and PRF1, which encode the granzyme and perforin that effector cells use to kill, show the reverse; memory samples mostly sit in between. Because whole groups of genes rise and fall together, one contrast describes most of the picture.
+Cells copy portions of DNA into RNA molecules called *transcripts*. We can measure a gene's *expression* by how abundant its transcripts are. Expression varies across cell types and can change with treatment. For example, researchers studying immune memory have sorted T cells into naive, memory, and effector populations and measured the expression of thousands of genes in each sample [@holmeshuber2019, sec. 7.2].
 
-The same coordination appeared in one of the first genome-wide expression experiments, in which yeast cultures were sampled at seven times as they ran out of glucose and switched to consuming the ethanol they had made; only a few hundred of the roughly 6,400 genes changed appreciably, and those moved together in a few shared patterns [@derisi1997; @compeau2015]. Genes that move together are often controlled by the same regulators, so a shared pattern can point to a coordinated cellular program and suggest roles for uncharacterized genes. A real experiment measures about 20,000 genes, far too many columns to scan, so we want a few coordinates per sample that retain most of the measured variation, together with gene weights saying which genes produce it.
+Try reading down the CCR7 column of @fig-expression-heatmap. Each row is a sample, and the color gives expression on a log scale. These are made-up values for twelve named genes. CCR7 and SELL, which help naive T cells enter lymph nodes, are bright in the naive rows and dim in the effector rows.
+
+GZMB and PRF1 show the reverse pattern. They encode granzyme and perforin, which effector cells use to kill infected cells. Memory samples mostly fall in between. We can tell by eye which samples look alike and which genes make them look alike, since whole groups of genes rise and fall together.
+
+One of the first genome-wide expression experiments found a similar pattern in yeast. Researchers sampled cultures at seven times as the yeast ran out of glucose and switched to consuming the ethanol they'd made. Only a few hundred of the roughly 6,400 genes changed appreciably, and those followed a few shared patterns [@derisi1997; @compeau2015]. Genes that move together often share regulators, so we might learn what an unfamiliar gene does by looking at which genes it moves with.
+
+How would you pick out a pattern like that in a human experiment with 20,000 columns? We'd like to keep just a few numbers per sample that capture most of the variation, and still be able to tell which genes contributed to each number.
 
 ```{.python .execute}
 #| label: code-expression-synthetic-t-cells
@@ -85,25 +91,27 @@ cf.read_assignment(ax, gene_segments, read_records, assigned_genes)
 plt.show()
 ```
 
-We use **samples as rows and genes as columns**, as in @fig-expression-heatmap; many RNA-seq files use the opposite orientation, so check the row and column names before transposing. Raw counts depend on *sequencing depth*, the number of reads recorded per sample, and genes differ enormously in scale, so counts are first normalized and log-transformed. Here we hold those steps fixed to understand the mathematical summary. The input is a transformed numerical matrix $X\in\mathbb R^{n\times p}$, with $n\ge2$ samples and $p$ genes, like the log-scale values in the heat map.
+We use **samples as rows and genes as columns**, as in @fig-expression-heatmap; many RNA-seq files use the opposite orientation, so check the row and column names before transposing (swapping rows and columns).
+
+Raw counts depend on *sequencing depth*, the number of reads recorded per sample, and genes differ enormously in scale, so we first adjust for depth and take logarithms. We'll keep those choices fixed here. The input is a transformed numerical matrix $X\in\mathbb R^{n\times p}$, with $n\ge2$ samples and $p$ genes, like the log-scale values in the heat map.
 
 Because groups of genes move together, a weighted combination of genes can describe a sample contrast better than any single gene. *Principal component analysis* (PCA) builds sample coordinates from such combinations, choosing the weights to preserve as much of the samples' spread as possible.
 
 ## Centering and a direction in gene space
 
-Different genes have different baseline levels. To summarize differences among samples, remove each gene's mean:
+If a gene has high expression in *every* sample, that doesn't help us tell the samples apart. We care about how much higher or lower it is in a particular sample than usual for that gene. So we subtract its mean,
 $$
 \bar x_j=\frac1n\sum_{i=1}^n X_{ij},
 \qquad Z_{ij}=X_{ij}-\bar x_j.
 $$
-Thus each column of $Z$ sums to zero. A row $z_i$ describes how sample i differs from the mean expression profile. We center genes across samples, rather than subtracting a separate mean from each sample.
+Each column of $Z$ now sums to zero. For instance, gene 1 in @exm-pca-four-samples has values $4,5,7,8$. Subtract its mean, 6, from all four and we get $-2,-1,1,2$. Do this separately for each *gene*. Reading across row $z_i$ now tells us how sample $i$ differs from the mean expression profile.
 
 Choose a unit vector $v\in\mathbb R^p$, so $\|v\|_2^2=\sum_jv_j^2=1$. Its entries weight the genes. The projected coordinate of sample i is
 $$
 t_i=z_i v=\sum_{j=1}^p Z_{ij}v_j,
 \qquad t=Zv\in\mathbb R^n.
 $$
-The gene weights $v$ are *loadings*; the sample coordinates $t$ are *scores*. For example, positive weights on two genes combine their departures from their means into one score. A loading has one entry per gene, while a score vector has one entry per sample [@holmeshuber2019, secs. 7.4, 7.6.4].
+The weights in $v$ are *loadings*, one per gene. The entries of $t$ are *scores*, one per sample [@holmeshuber2019, secs. 7.4, 7.6.4]. For instance, choosing $v=(1,0,\ldots,0)^\top$ gives us just the centered values of gene 1. Can we spread the scores out more by using several genes together?
 
 ::: {#def-pca-first-direction}
 ## First principal component
@@ -117,17 +125,34 @@ $$
 and its scores $t_1=Zv_1$.
 :::
 
-The objective is the sample variance of the scores: because they have mean zero, it is their sum of squared values divided by $n-1$. The unit-length constraint is essential: multiplying $v$ by ten would otherwise multiply the objective by one hundred without choosing a better direction.
+We measure spread by the *sample variance*. Subtract the mean from each score, square the differences so they don't cancel, add them up and divide by $n-1$. Here the scores already have mean zero because we centered each gene, so we get $\|Zv\|_2^2/(n-1)$. The conventional divisor $n-1$ accounts for estimating the mean from the data. It's the same for every direction, so it doesn't affect which one wins.
+
+Why require $\|v\|_2=1$? Try multiplying all the weights by ten. We've multiplied every score by ten and the variance by a hundred, and we're still looking along exactly the same line.
 
 ### Why large spread also gives a good reconstruction
 
-A score tells us where a sample lies along a line, but discards its position perpendicular to that line. To reconstruct the sample from its score, multiply the coordinate $t_i$ by the direction: $\hat z_i=t_i v^\top$. The residual $z_i-\hat z_i$ is perpendicular to $v$, since $(z_i-t_i v^\top)v=t_i-t_i=0$. Each sample therefore forms a right triangle with the centered origin and its projection. Adding Pythagoras over the samples gives
+Suppose I give you just the score $t_i$ and the direction $v$. How much of sample $i$ can you get back? Go $t_i$ units along the line to get $\hat z_i=t_i v^\top$. What's missing is the *residual*, $z_i-\hat z_i$.
+
+To check that the residual is perpendicular to the line, take its dot product with $v$. We know $z_i v=t_i$ and $v^\top v=1$, so
+$$
+(z_i-t_i v^\top)v=z_i v-t_i(v^\top v)=t_i-t_i=0.
+$$
+Now we have a right triangle for each sample. By Pythagoras, $\|z_i\|^2=t_i^2+\|z_i-\hat z_i\|^2$. Adding over samples gives
 $$
 \|Z\|_F^2=\|Zv\|_2^2+\|Z-(Zv)v^\top\|_F^2,
 $$
 where $\|M\|_F^2=\sum_{i,j}M_{ij}^2$ is the squared Frobenius norm. Rotating the line redistributes a fixed total: a direction with more spread along it has less squared distance left perpendicular to it. Thus the line that maximizes score variance also minimizes reconstruction error [@holmeshuber2019, sec. 7.3.2].
 
-For a preview, take the first two genes of the four-sample matrix in @exm-pca-four-samples. Their centered measurements are $(-2,-1)$, $(-1,-2)$, $(1,2)$, and $(2,1)$. Both genes tend to be below their means in s1 and s2 and above their means in s3 and s4. @fig-pca-score-projection compares two ways to summarize that coordinated variation: using gene 1 alone or combining the genes along their shared direction. The retained sum of squares rises from 10 to 18 while the residual falls from 10 to 2, keeping the total at 20.
+Try the first two genes in @exm-pca-four-samples. The centered rows are $(-2,-1)$, $(-1,-2)$, $(1,2)$, and $(2,1)$. Both genes are below their means in s1 and s2 and above in s3 and s4.
+
+In @fig-pca-score-projection, compare keeping gene 1 alone with taking both genes along the diagonal. The diagonal has unit direction $(1,1)^\top/\sqrt2$, so we add the two measurements and divide by $\sqrt2$. Squaring and adding the scores gives
+$$
+\begin{aligned}
+\text{Gene 1 alone}\quad &(-2)^2+(-1)^2+1^2+2^2=10,\\
+\text{Diagonal}\quad &\frac{(-3)^2+(-3)^2+3^2+3^2}{2}=18.
+\end{aligned}
+$$
+The total is 20 either way, so the squared error drops from $20-10=10$ to $20-18=2$.
 
 ```{.python .execute}
 #| label: fig-pca-score-projection
@@ -151,11 +176,13 @@ plt.show()
 
 ## Why an eigenvector solves the problem
 
-Define the sample covariance matrix
+Combining two genes that vary together raised the sum of squared scores from 10 to 18. With thousands of genes, how do we know which ones vary together? We can check all pairs in one multiplication. The *sample covariance matrix* is
 $$
 S=\frac{Z^\top Z}{n-1}\in\mathbb R^{p\times p}.
 $$
-Its entry $S_{jk}$ averages products of the centered measurements for genes j and k. Positive values indicate that their departures tend to have the same sign; negative values indicate opposite signs. The diagonal $S_{jj}$ is the variance of gene j.
+Take genes 1 and 2 in @fig-pca-score-projection. Multiply their centered values sample by sample, then add and divide by $n-1$. We get $S_{12}=(2+2+2+2)/3=8/3$. Each product is positive because in each sample the genes are both above their means or both below.
+
+More generally, a positive covariance $S_{jk}$ means departures in the same direction outweigh opposite ones. A negative covariance means the reverse. Pair a gene with itself and $S_{jj}$ is its variance.
 
 The PCA objective can be written with $S$. Squaring and adding the scores gives
 $$
@@ -163,9 +190,15 @@ $$
 =v^\top\Bigl(\frac{Z^\top Z}{n-1}\Bigr)v=v^\top Sv
 =\sum_{j=1}^p\sum_{k=1}^p v_j\,S_{jk}\,v_k .
 $$
-Read from the right, the variance along $v$ takes every pair of genes, multiplies their covariance by the product of their weights, and adds. Two genes that rise together ($S_{jk}>0$) contribute extra variance when they receive weights of the same sign, which is why combining genes 1 and 2 retained more spread in @fig-pca-score-projection. Recall that an eigenvector satisfies $Sv_k=\lambda_kv_k$: multiplication by $S$ leaves its direction unchanged. A real symmetric matrix such as $S$ has an orthonormal basis of eigenvectors $v_1,\ldots,v_p$. Its eigenvalues are nonnegative, since $v^\top Sv=\|Zv\|^2/(n-1)\ge0$. Order them as $\lambda_1\ge\cdots\ge\lambda_p\ge0$.
+Read the double sum one pair at a time. Each pair contributes $v_j S_{jk}v_k$, its covariance times both gene weights. When two genes rise together ($S_{jk}>0$) and get weights of the same sign, that product is positive. That's why combining genes 1 and 2 kept more spread in @fig-pca-score-projection.
 
-Along eigenvector $v_k$, the score variance is exactly $v_k^\top Sv_k=\lambda_k$; a general unit direction mixes these perpendicular directions, and its variance is a weighted average of their eigenvalues, with weights equal to its squared coefficients. For genes 1 and 2 of @exm-pca-four-samples, whose eigenvalues are 6 and $2/3$, the unit vector $v=(\cos\theta,\sin\theta)$ gives
+To choose all the weights at once, recall that an eigenvector satisfies $Sv_k=\lambda_kv_k$. Here $v_k$ labels a whole direction, whereas $v_k$ in the double sum was the weight on gene $k$. Multiplication by $S$ just scales this direction.
+
+Since $S$ is real and symmetric, we can choose a basis of mutually perpendicular unit eigenvectors $v_1,\ldots,v_p$ (an *orthonormal* basis). The eigenvalues are nonnegative since $v^\top Sv=\|Zv\|^2/(n-1)\ge0$. Order them as $\lambda_1\ge\cdots\ge\lambda_p\ge0$.
+
+Try one of those eigenvectors as our loading direction. Its score variance is $v_k^\top Sv_k=v_k^\top(\lambda_kv_k)=\lambda_k$, since $v_k^\top v_k=1$. Could we do better by mixing directions?
+
+Take just genes 1 and 2 of @exm-pca-four-samples, with eigenvalues 6 and $2/3$. The first eigenvector points along the diagonal, at $45^\circ$. A unit vector $v=(\cos\theta,\sin\theta)$ makes an angle $\theta-45^\circ$ with it, so its components along the two perpendicular directions give
 $$
 v^\top Sv=6\cos^2(\theta-45^\circ)+\tfrac23\sin^2(\theta-45^\circ),
 $$
@@ -214,7 +247,7 @@ A unit eigenvector of S with largest eigenvalue maximizes the PCA objective, and
 :::
 
 ::: {.proof}
-Write a unit $v$ in the orthonormal eigenbasis as $v=\sum_k\alpha_kv_k$, with $\sum_k\alpha_k^2=1$. Orthogonality removes the cross terms, giving
+Write a unit vector $v$ in the orthonormal eigenbasis as $v=\sum_k\alpha_kv_k$, with $\sum_k\alpha_k^2=1$. Multiplying by $S$ gives $Sv=\sum_k\alpha_k\lambda_kv_k$. Now multiply on the left by $v^\top$. Terms with two different eigenvectors drop out because $v_j^\top v_k=0$ for $j\ne k$. Each remaining term has $v_k^\top v_k=1$, so
 $$
 v^\top Sv=\sum_k\lambda_k\alpha_k^2
 \le\lambda_1\sum_k\alpha_k^2=\lambda_1.
@@ -274,7 +307,9 @@ $$
 t_1=(-3,-3,3,3)^\top/\sqrt2,
 \qquad t_2=(1,-1,-1,1)^\top.
 $$
-For instance, sample s1 has score $(-2-1)/\sqrt2=-3/\sqrt2$ on PC1. Its reconstruction is $(-3/2,-3/2,0)$, so its residual is $(-1/2,1/2,1)$, with squared length $3/2$. PC1 separates s1 and s2 from s3 and s4 through the coordinated shift in genes 1 and 2. It loses both the gene-3 contrast and the smaller gene-1 versus gene-2 differences.
+Try sample s1 by hand. Genes 1 and 2 are both below their means ($-2$ and $-1$), so we expect a negative PC1 score. We get $(-2-1)/\sqrt2=-3/\sqrt2$. Multiplying by $v_1^\top$ gives $(-3/2,-3/2,0)$, with zero for gene 3 because $v_1$ puts no weight there. Subtracting from $(-2,-1,1)$ leaves the residual $(-1/2,1/2,1)$, with squared length $1/4+1/4+1=3/2$.
+
+PC1 separates s1 and s2 from s3 and s4 through the shared shift in genes 1 and 2. We lose the differences in gene 3 and the smaller disagreements between genes 1 and 2.
 
 The first component's fraction of explained variance is
 $$
@@ -287,21 +322,27 @@ $$
 
 ## SVD computes scores and loadings together
 
-The covariance matrix has one entry for every gene pair, which is costly to store when there are many more genes than samples. We can compute scores and loadings directly from the centered expression matrix instead. The singular value decomposition (SVD) writes an $n\times p$ matrix as
+For 20,000 genes, $S$ has $20{,}000^2=400{,}000{,}000$ entries, even with only a handful of samples. We can get the scores and loadings without ever building $S$. The *singular value decomposition* (SVD) writes our centered $n\times p$ matrix as
 $$
 Z=UDV^\top=\sum_{j=1}^{q}d_j u_jv_j^\top,
 \qquad q=\min(n,p).
 $$
-In this reduced form, $U$ is $n\times q$, $V$ is $p\times q$, and $D$ is a $q\times q$ diagonal matrix. The columns $u_k$ of $U$ are orthonormal, as are the columns $v_k$ of $V$, and the singular values satisfy $d_1\ge\cdots\ge d_q\ge0$. Each term is a rank-one pattern: entry $(i,j)$ is $d_k u_{ik}v_{jk}$. Samples differ in how strongly they express that pattern, while the same gene weights are used for every sample [@holmeshuber2019, secs. 7.6.1, 7.6.3].
+In this reduced form, $U$ is $n\times q$, $V$ is $p\times q$, and $D$ is $q\times q$ and diagonal. Both $U$ and $V$ have orthonormal columns $u_k$ and $v_k$, respectively, and the singular values satisfy $d_1\ge\cdots\ge d_q\ge0$.
+
+Look at entry $(i,j)$ of the $k$th rank-one term, $d_k u_{ik}v_{jk}$. The gene weights $v_{jk}$ define one shared expression pattern, $u_{ik}$ says how strongly sample $i$ shows that pattern, and $d_k$ sets its overall scale [@holmeshuber2019, secs. 7.6.1, 7.6.3].
 
 Rank counts independent directions. Centering makes the $n$ sample row vectors add to the zero vector (each column sums to zero), so at most $\min(n-1,p)$ singular values are positive. Even a matrix with thousands of genes cannot have more than $n-1$ independent centered sample contrasts.
 
-Multiplying out connects the SVD to PCA:
+Substitute the SVD into $Z^\top Z$ to get $VDU^\top UDV^\top$. The middle two factors give $U^\top U=I$ since the columns are orthonormal. In the same way, $ZV=UDV^\top V$ simplifies because $V^\top V=I$. So
 $$
 S=\frac1{n-1}VD^2V^\top,
 \qquad ZV=UD.
 $$
-The columns of $V$ are loading directions; the score matrix is $T=ZV=UD$, with $T_{ij}$ the coordinate of sample i on component j. For each nonzero component, $\lambda_j=d_j^2/(n-1)$. The explained-variance fraction is therefore $d_j^2/\sum_kd_k^2$.
+Multiply the first equation on the right by $V$. Since $V^\top V=I$, we get $SV=VD^2/(n-1)$. Read off column $j$,
+$$
+Sv_j=\frac{d_j^2}{n-1}v_j.
+$$
+So the columns of $V$ are loading directions with $\lambda_j=d_j^2/(n-1)$. The score matrix is $T=ZV=UD$, with $T_{ij}$ the coordinate of sample i on component j. The explained-variance fraction is therefore $d_j^2/\sum_kd_k^2$.
 
 The columns of $U$ are normalized sample-score patterns: $Zv_k=d_ku_k$. For our example, $d_1=\sqrt{18}$, $d_2=2$, $d_3=\sqrt2$, and $u_1=(-1,-1,1,1)^\top/2$. The first rank-one term is therefore
 $$
@@ -369,7 +410,7 @@ For the four-sample matrix, the component variances are $(6,1.333,0.667)$, with 
 
 ## Best low-rank reconstruction
 
-For $0\le r\le q$ retained directions define $Z_r=\sum_{j=1}^r d_j u_jv_j^\top$. This solves a second explicit optimization problem:
+Keeping just PC1 gave us a squared error of 6. How much better could we do with two directions? More generally, keep the first $r$ pieces of the SVD, $Z_r=\sum_{j=1}^r d_j u_jv_j^\top$, where $0\le r\le q$. Of all the matrices we could build with at most $r$ independent directions, this one gives the least squared error,
 $$
 \min_{\operatorname{rank}(A)\le r}\|Z-A\|_F^2
 =\|Z-Z_r\|_F^2
@@ -401,7 +442,7 @@ Adding the means back yields $X_r=Z_r+\mathbf1\bar x^\top$. The rank guarantee c
 
 ## What the summary can and cannot establish
 
-Return to the T-cell question of @fig-expression-heatmap. The same steps, applied to its nine-by-twelve synthetic matrix, answer both parts at once:
+Back to the T cells in @fig-expression-heatmap. Can one number per sample tell us which samples look alike? Which genes contribute the most to that number? Let's run PCA on the nine samples and twelve genes in our synthetic heat map.
 
 ```{.python .execute}
 #| label: code-pca-t-cells
@@ -422,9 +463,9 @@ print("PC1 scores:", np.round(centered @ t_cell_loadings, 1))
 
 One component retains about 97% of the squared spread. Its loadings are negative for the five naive-cell genes, positive for the five effector genes, and near zero for ACTB and GAPDH. The scores range from $-10.8$ to $-9.7$ for naive samples, $-2.4$ to $-1.6$ for memory samples, and $12.0$ to $13.2$ for effector samples. A single coordinate orders the groups, and its loadings show which genes contribute to that ordering.
 
-The optimality guarantees concern the matrix supplied to PCA: without centering, the squared spread includes the common mean profile, and rescaling genes changes which differences count most. Lesson 16 examines these choices along with sequencing depth and sample metadata.
+That 97% depends on what we put in the matrix. If we don't center the columns, the common mean profile counts toward the sum of squares. If we change the scale of a gene, we change how much its variation counts.
 
-PCA retains directions with large squared spread; a technical batch or an outlier can supply that spread. Genes with large loadings of the same sign move together across these samples, which makes them candidates for a shared regulatory program, although the loadings alone show neither that they share one nor that they cause the contrast. The biological inference comes from relating these gene patterns and sample coordinates to the experiment.
+The five genes with large positive loadings move together across these samples. They might be regulated together, but the loadings alone can't tell us that or whether any of the genes caused the cells to change. I'd also want to know how the samples were processed. Two groups of samples run on different days, or even one unusual sample, can give us a lot of spread too.
 
 ## Exercises
 
@@ -441,7 +482,7 @@ Add 100 to gene 3 in every row of $X$. Show that centered PCA is unchanged. Expl
 :::
 
 ::: {#exr-pca-score-covariance}
-Using orthonormal loading eigenvectors, prove that different score columns have sample covariance zero. Why is that insufficient to establish independence of biological mechanisms?
+Write the sample covariance of the first two score columns as $v_1^\top S v_2$. Substitute $Sv_2=\lambda_2 v_2$. Why do we get zero for any two different columns? Why is that insufficient to establish independence of biological mechanisms?
 :::
 
 ::: {#refs}

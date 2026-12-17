@@ -27,7 +27,11 @@ cf.use_style()
 
 The expression matrices of the previous lessons record each sample at one collection time. Many biological questions are about timing instead: when a bacterium meets a new sugar and switches on a gene, does the protein reach a useful level before conditions change again? Answering that requires measuring the same cell repeatedly.
 
-A *fluorescent reporter* makes this possible. Biologists place the coding sequence of a fluorescent protein, such as green fluorescent protein (GFP), under the control of the promoter they want to study, so the cell makes the reporter whenever it would make the gene's own product. A microscope photographs growing cells every few minutes, and image software outlines each cell and records its mean fluorescence intensity over the cell's area. That reading tracks concentration rather than molecule number, so a division does not halve it; this is why the model below describes a concentration. One record is a cell identifier, an observation time $t_k$, and a measured intensity $y_k$ in arbitrary units. The records below are simulated to resemble such an experiment in *E. coli*. A chemical inducer switches on reporter production at time zero; images are taken every ten minutes, following one daughter after each division (@fig-regulation-reporter-setting). The first records for one simulated cell are below.
+A *fluorescent reporter* lets us follow one cell over time. Biologists place the coding sequence of a fluorescent protein, such as green fluorescent protein (GFP), under the control of the promoter they want to study, so the cell makes the reporter whenever it would make the gene's own product. A microscope photographs growing cells every few minutes, and image software outlines each cell to record its mean fluorescence intensity over the cell's area.
+
+Suppose the cell divides and each daughter gets half the protein and half the volume. The concentration stays the same. That's the quantity we're trying to track with the average intensity.
+
+Each record holds a cell identifier, an observation time $t_k$, and a measured intensity $y_k$ in arbitrary units. We simulated an experiment like this in *E. coli*, where a chemical inducer switches on reporter production at time zero and images are taken every ten minutes, following one daughter after each division (@fig-regulation-reporter-setting). Here are the first records for one simulated cell.
 
 | Cell | Time after induction (min) | Reporter fluorescence (a.u.) |
 |---|---:|---:|
@@ -97,11 +101,13 @@ ax.legend(loc="lower right")
 plt.show()
 ```
 
-Two features of each trace in @fig-regulation-reporter-data carry biological meaning. The *level* at which it settles says how much protein the cell maintains, and the *response time*, for instance the time to cover half the rise, says how quickly the cell adapts. The three cells settle at different levels, yet cover half their rise at about the same time. We want a model that says which cellular process controls each feature, and why measurements of an unregulated reporter in *E. coli* found a response time of about one cell generation [@rosenfeld2002].
+Look at the three cells in @fig-regulation-reporter-data. They settle at different *levels*, but each takes about the same time to get halfway there. Why would that be?
+
+The level tells us how much protein the cell maintains. The *response time*, here the time to cover half the rise, tells us how quickly the cell adapts. We'd like to know what controls each and why an unregulated reporter in *E. coli* took about one cell generation to get halfway there [@rosenfeld2002].
 
 This is a different kind of model from the ones in earlier lessons. The Markov chains and hidden Markov models there were *statistical* models: they describe patterns in the data, and their parameters are estimated from it without reference to the process that produced them. A *mechanistic* model is built from the processes themselves, here the making and removal of a protein, so each parameter is a rate that could be measured separately.
 
-The intensity $y_k$ is a measurement; the model describes the protein concentration $x(t)$, which changes continuously between images. For now, assume calibration has removed the background and converted intensity to concentration, and ignore measurement error and the time a new GFP molecule needs to become fluorescent. The forward problem is then the following.
+The intensity $y_k$ is a measurement; the model describes the protein concentration $x(t)$, which changes continuously between images. For now, assume calibration has removed the background and converted intensity to concentration, and ignore measurement error and the time a new GFP molecule needs to become fluorescent. Predicting the concentration at each time from the rates is the *forward problem*.
 
 ::: {#def-induction-response}
 ## Response to induction
@@ -110,17 +116,24 @@ The intensity $y_k$ is a measurement; the model describes the protein concentrat
 **Output:** the concentration $x(t)$ for all $t\geq0$, with its steady level and half-time as functions of the two rates.
 :::
 
-The biological inference runs in reverse. Once the forward problem is solved, a measured trace becomes a two-number readout: the removal rate from the half-time and the production rate from the plateau.
+In the lab we'd usually like to go the other way. We have the curve and want the rates. We'll use the time to reach half the final level to estimate removal, then use that rate and the final level to estimate production.
 
 ## A balance of production and removal
 
-A protein's concentration changes for two reasons: ribosomes make new molecules from the gene's messenger RNA, and existing molecules are removed. Suppose the inducer keeps the promoter fully on, so production proceeds at a constant rate $\beta\geq0$, in concentration per unit time. Removal is different: twice as many molecules lose about twice as many per minute, because each faces the same chance of being degraded. We therefore model removal as proportional to the current concentration, with a rate constant $\alpha>0$ in units of inverse time.
+To see how those two rates show up in the curve, let's account for what happens over a short time. Ribosomes make new protein molecules from the gene's messenger RNA, and existing molecules get removed. If the inducer keeps the promoter fully on, production runs at a constant rate $\beta\geq0$, in concentration per unit time.
+
+Removal depends on how many molecules we have. Each molecule faces the same chance of being degraded, so a cell with twice as many molecules loses about twice as many per minute. That's why the removal term carries a factor of the current concentration, with a rate constant $\alpha>0$ in units of inverse time.
 
 Over a short interval $\Delta t$, production adds about $\beta\,\Delta t$ and removal subtracts about $\alpha x(t)\,\Delta t$:
 $$
 x(t+\Delta t)-x(t)\approx\bigl(\beta-\alpha x(t)\bigr)\Delta t.
 $$
-The approximation treats $x$ as nearly constant during the interval, which becomes accurate as $\Delta t$ shrinks. Dividing by $\Delta t$ and letting $\Delta t\to0$ turns the left side into a derivative.
+We've treated $x$ as nearly constant over this interval. Divide by $\Delta t$ and look at the left side as we shorten the interval.
+$$
+\frac{x(t+\Delta t)-x(t)}{\Delta t}\longrightarrow\frac{dx}{dt}
+\qquad\text{as }\Delta t\to0.
+$$
+On the right we're left with the rate of production minus the rate of removal.
 
 ::: {#def-production-removal-model}
 ## Production-removal model
@@ -133,12 +146,18 @@ The dot denotes the derivative with respect to time, $\dot x = dx/dt$. The model
 
 The ODE does not hand us $x(t)$. It gives the slope of the unknown curve at each height, production minus removal, and solving it means finding the curve with those slopes that starts at $x_0$.
 
-In a growing cell, $\alpha$ has a second contribution that is easy to miss. Concentration is a number of molecules $N(t)$ per cell volume $V(t)$, and a growing cell dilutes its contents even if no molecule is destroyed. Suppose molecules are degraded at rate $\gamma N$ and the volume grows exponentially, $V(t)=V_0e^{\mu t}$, so that $\dot V/V=\mu$ and the cell doubles in time $T_d=\ln2/\mu$. The cell makes $\beta V$ molecules per unit time, proportional to its volume, because its numbers of ribosomes and RNA polymerases grow with the cell. The quotient rule then gives
+There's another way for concentration to drop. Suppose the cell doubles in volume and the number of protein molecules stays the same. What happens to $x=N/V$? It drops by half, even though we haven't destroyed a single molecule.
+
+Let $N(t)$ be the number of molecules and $V(t)=V_0 e^{\mu t}$ the cell volume, so $\dot V/V=\mu$ and setting $V(T_d)=2V_0$ gives the doubling time $T_d=\ln 2/\mu$. As the cell grows, so do its numbers of ribosomes and RNA polymerases. We'll take production proportional to volume and degradation proportional to molecule count,
+$$
+\dot N=\beta V-\gamma N.
+$$
+To see what this does to concentration, use the quotient rule
 $$
 \dot x=\frac{d}{dt}\frac{N}{V}=\frac{\dot N}{V}-\frac{N}{V}\cdot\frac{\dot V}{V}
 =\frac{\beta V-\gamma N}{V}-\mu x=\beta-(\gamma+\mu)\,x .
 $$
-The result has the form of @eq-production-removal with $\alpha=\gamma+\mu$. Many bacterial proteins are stable, with $\gamma$ much smaller than $\mu$, so for them $\alpha\approx\mu=\ln2/T_d$: cell growth, not degradation, removes the protein.
+The result has the form of @eq-production-removal with $\alpha=\gamma+\mu$. Many bacterial proteins are stable, with $\gamma$ much smaller than $\mu$, so for them $\alpha\approx\mu=\ln2/T_d$. Most of the drop in concentration we attribute to removal is actually dilution.
 
 ## The steady state and the flow toward it
 
@@ -181,7 +200,9 @@ plt.show()
 
 ## Solving the linear model
 
-The flow picture says where the concentration goes but not how fast; for that we solve the equation. The algebra is simplest in terms of the distance from the steady level. Define the *deviation* $e(t)=x(t)-x^*$. Because $x^*$ is constant, $\dot e=\dot x$, and replacing $\beta$ by $\alpha x^*$ gives
+We know where $x(t)$ is headed. How long does it take to get there? Let's subtract off the part we already know, the steady level $x^*$. What's left is the *deviation* $e(t)=x(t)-x^*$.
+
+Since $x^*$ is constant, $\dot e=\dot x$. Use the fact that production and removal balance at $x^*$, so $\beta=\alpha x^*$. Then
 $$
 \dot e=\beta-\alpha x=\alpha x^*-\alpha x=-\alpha e .
 $$
@@ -196,13 +217,13 @@ $$ {#eq-linear-response}
 :::
 
 ::: {.proof}
-Let $x$ be any solution and $e=x-x^*$, so $\dot e=-\alpha e$. Multiply the deviation by $e^{\alpha t}$ and differentiate with the product rule:
+Let $x$ be any solution and $e(t)=x(t)-x^*$. We know $\dot e=-\alpha e$. Write $\exp(\alpha t)$ for $e^{\alpha t}$ so we don't confuse the exponential with the deviation. Can we get a term $+\alpha e$ to cancel it? The derivative of $\exp(\alpha t)$ brings down just that factor of $\alpha$. Try the product rule,
 $$
-\frac{d}{dt}\bigl(e^{\alpha t}e(t)\bigr)=e^{\alpha t}\bigl(\dot e(t)+\alpha e(t)\bigr)=0 .
+\frac{d}{dt}\bigl(\exp(\alpha t)e(t)\bigr)=\exp(\alpha t)\bigl(\dot e(t)+\alpha e(t)\bigr)=0 .
 $$
 A function with zero derivative is constant, so
 $$
-e^{\alpha t}e(t)=e(0)=x_0-x^*\quad\Longrightarrow\quad e(t)=(x_0-x^*)\,e^{-\alpha t},
+\exp(\alpha t)e(t)=e(0)=x_0-x^*\quad\Longrightarrow\quad e(t)=(x_0-x^*)\,e^{-\alpha t},
 $$
 which is @eq-linear-response. The argument applies to every solution, so there is only one.
 :::
@@ -245,11 +266,17 @@ plt.show()
 
 The dilution calculation turns @fig-regulation-response-times into a biological constraint. For a stable protein $\alpha\approx\ln2/T_d$, so @eq-half-time gives $t_{1/2}\approx T_d$: the cell needs about one generation to reach half its new level, however strongly the promoter is induced. That is the 30-minute half-time shared by all three cells in @fig-regulation-reporter-data.
 
-A cell that must respond faster than it divides therefore cannot do so by making more protein. Active degradation raises $\alpha$, but holding the same level then requires proportionally more production, which costs energy. A transcription factor is a protein that binds DNA to regulate RNA production. One that represses its own promoter can instead start with a strong promoter and shut production down near its target; in *E. coli*, this negative autoregulation cut the time to reach half the final level to about one fifth of a cell cycle [@rosenfeld2002]. Its production depends on $x$, so it lies outside the constant-$\beta$ model; @exr-regulation-autoregulation works out an idealized version.
+So if a cell needs to respond faster than it divides, increasing the constant production rate won't help. Actively degrading the protein raises $\alpha$, which speeds things up, but holding the same steady level then takes proportionally more production and costs the cell energy.
+
+What if we change one piece of our model and let production depend on $x$ itself? A transcription factor is a protein that binds DNA to regulate RNA production. If it represses its own promoter, production can start out high and slow down as the protein accumulates. This is called *negative autoregulation*.
+
+In *E. coli*, this feedback cut the time to reach half the final level to about one fifth of a cell cycle [@rosenfeld2002]. Because production now depends on $x$, we've stepped outside the constant-$\beta$ model, and @exr-regulation-autoregulation works out an idealized version.
 
 ## Simulating the model: forward Euler
 
-Regulated models, in which production depends on the protein concentration itself, generally have no solution formula. We then simulate the time course in small time steps, and before trusting a simulation on a model we cannot solve, we test it on one we can. The idea reverses the derivation of @eq-production-removal: over a short step of length $h$ the slope barely changes, so we use the slope at the start of the step for the whole step.
+Why bother simulating an equation we just solved? Once we let production depend on the concentration, we often can't write down a solution. This is a chance to check our simulation on a case where we know the answer.
+
+Go back to the short interval we used to derive @eq-production-removal. If the step $h$ is short enough that the slope barely changes, let's use the slope at the beginning for the whole step. The change is approximately slope times step length, so $x(t+h)\approx x(t)+h\dot x(t)$.
 
 ::: {#def-forward-euler}
 ## Forward Euler method
@@ -276,7 +303,9 @@ where $x_k$ approximates $x(kh)$. For the production-removal model, $f(x)=\beta-
 
 ::: {#exm-regulation-euler-hand}
 ## Four Euler steps by hand
-Take $\beta=2$, $\alpha=1$, $x_0=0$, and $h=1/2$. The first step uses the rate at zero: $x_1=0+\tfrac12(2-0)=1$. The second uses the rate at $x_1=1$, only $2-1=1$, so $x_2=1+\tfrac12\cdot1=1.5$. Continuing, $x_3=1.75$ and $x_4=1.875$ at $t=2$, against the exact $x(2)=2(1-e^{-2})\approx1.729$. Euler overestimates by about $0.15$ because each step uses the rate at its starting concentration, the largest rate in the step.
+Let's try $\beta=2$, $\alpha=1$, $x_0=0$, and $h=1/2$. The first step starts at zero, where the rate is $2-0=2$, giving $x_1=0+\tfrac12(2-0)=1$. At $x_1=1$ the rate has already dropped to $2-1=1$, so $x_2=1+\tfrac12\cdot1=1.5$.
+
+Should we expect to overshoot or undershoot? The actual slope decreases during each step, and Euler uses the largest slope for the whole step. So we'd expect an overestimate. Two more steps give $x_3=1.75$ and $x_4=1.875$ at $t=2$. Checking against the exact solution $x(2)=2(1-e^{-2})\approx1.729$ confirms it, with Euler overshooting by about $0.15$.
 :::
 
 ```{.python .execute}
@@ -313,7 +342,9 @@ Halving the step to $h=1/4$ and taking eight steps gives $x_8\approx1.800$ at $t
 
 ## When the time step is too large
 
-A large step saves work, so how large can $h$ be? The deviation argument answers this for the Euler sequence too. For the production-removal model, forward Euler gives
+A large step saves work. Try $h=3/2$ with $\beta=2$, $\alpha=1$ and $x_0=0$. In just one step we get $x_1=0+(3/2)(2)=3$. We've already gone past the steady state $x^*=2$. One more step gives $x_2=3+(3/2)(2-3)=1.5$. We're getting closer to 2 even though we keep overshooting it.
+
+To see how large a step we can get away with, keep track of the difference $x_k-x^*$. Each Euler step multiplies it by $1-\alpha h$, so after $k$ steps we have
 $$
 x_k=x^*+\lambda^k\,(x_0-x^*),\qquad \lambda=1-\alpha h.
 $$ {#eq-euler-closed-form}
@@ -333,9 +364,9 @@ $$
 $$
 :::
 
-Euler's factor keeps only the first two terms of the Taylor series $e^{-\alpha h}=1-\alpha h+(\alpha h)^2/2-\cdots$, which is accurate when $\alpha h$ is small, but unlike the exact factor it can be negative when $\alpha h$ is not.
+Each step multiplies the distance from steady state by $|1-\alpha h|$. A factor below one shrinks the distance. If $1-\alpha h$ is negative, we also switch sides. The exact solution multiplies the deviation by $e^{-\alpha h}$, which is always positive. Euler keeps just the first two terms of $e^{-\alpha h}=1-\alpha h+(\alpha h)^2/2-\cdots$. That's a good approximation when $\alpha h$ is small.
 
-With $\beta=2$ and $\alpha=1$, the step $h=3/2$ gives $\lambda=-1/2$, and @eq-euler-closed-form yields $3,\ 1.5,\ 2.25,\ 1.875,\ \ldots$, overshooting $x^*=2$ and oscillating around it with shrinking amplitude. The step $h=3$ gives $\lambda=-2$ and the sequence $6,\ -6,\ 18,\ -30$. @fig-regulation-euler-steps compares these with the exact response.
+Keep $\beta=2$ and $\alpha=1$, and push the step up to $h=3/2$. Now $\lambda=-1/2$, so each step flips the deviation's sign and halves its size. By @eq-euler-closed-form we get $3,\ 1.5,\ 2.25,\ 1.875,\ \ldots$, overshooting $x^*=2$ and oscillating around it with shrinking amplitude. With $h=3$, $\lambda=-2$ doubles the deviation at every flip, giving $6,\ -6,\ 18,\ -30$. @fig-regulation-euler-steps compares both runs with the exact response.
 
 ```{.python .execute}
 #| label: fig-regulation-euler-steps
@@ -366,11 +397,15 @@ axes[0].set_ylabel("Protein concentration, $x$")
 plt.show()
 ```
 
-Unlike the negative concentrations in panel B, the oscillation in panel A looks plausible, because damped oscillations in protein levels do occur in circuits with delayed negative feedback. Here it is purely an artifact: every exact solution approaches $x^*$ monotonically, and reducing the step to $h\leq1/\alpha$ removes the oscillation, whereas a feature of the model would persist.
+The negative concentrations in panel B give away the problem. Panel A is trickier. Damped oscillations really do occur in circuits with delayed negative feedback. How can we tell these are numerical?
+
+Our exact solution approaches $x^*$ without ever crossing it. In Euler's method the deviation gets multiplied by $1-\alpha h$, so it changes sign whenever $h>1/\alpha$. Reduce the step to $h\leq1/\alpha$ and the oscillations disappear. Even without an exact solution we can try smaller and smaller steps. If the model predicts oscillations, we should still see them as we shrink the step.
 
 ## What the linear model leaves out
 
-The model holds production constant, while real promoters respond to transcription factors whose concentrations change, including the gene's own product. When production is a curved function of $x$, the production curve in @fig-regulation-rate-balance can cross the removal line more than once, and which steady state a cell reaches then depends on its history; Lesson 22 develops such feedback. The model is also deterministic and treats $y_k$ as equal to $x(t_k)$, yet a cell may hold only tens of copies of a regulatory protein, made in bursts, and real readings carry background and measurement error, as the scatter in @fig-regulation-reporter-data suggests. Lesson 23 separates fluctuations in the cell's concentration from errors in the recorded values.
+The model holds production constant, while real promoters respond to transcription factors whose concentrations change, including the gene's own product. When production is a curved function of $x$, the production curve in @fig-regulation-rate-balance can cross the removal line more than once, and which steady state a cell reaches then depends on its history.
+
+The model is also *deterministic*. Starting it twice with the same inputs gives exactly the same curve. It treats $y_k$ as equal to $x(t_k)$, yet a cell may hold only tens of copies of a regulatory protein, made in bursts, and real readings carry background and measurement error, as the scatter in @fig-regulation-reporter-data suggests.
 
 ## Exercises
 

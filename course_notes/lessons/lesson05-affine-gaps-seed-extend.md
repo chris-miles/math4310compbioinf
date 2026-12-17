@@ -28,7 +28,9 @@ cf.use_style()
 
 Platelet-derived growth factor (PDGF) is a human protein that signals cells to divide. In 1983 two research groups determined partial amino-acid sequences of PDGF and searched the protein records of the day. The closest match was the product of *v-sis*, the gene that lets a monkey virus cause tumors, which suggested that the virus causes cancer by supplying a growth signal that never switches off [@doolittle1983; @waterfield1983; @compeau2015]. Such a search needs a scoring rule for each proposed correspondence and a strategy for finding useful candidates among many records.
 
-First consider the scoring rule. A single slip during DNA replication or repair can remove or duplicate several consecutive bases, so one run of missing letters often records one event rather than several [@compeau2015]. The linear gap score from earlier lessons charges by the number of missing letters alone: one length-$\ell$ gap and $\ell$ separate one-letter gaps both score $\ell g$. It cannot express a preference for one longer event over several separate events. An *affine* gap score gives starting a gap a different cost from continuing it.
+Suppose two letters are missing. Were they next to one another? A single slip during DNA replication or repair can remove or duplicate several consecutive bases [@compeau2015]. So we might prefer an alignment with one gap of length two over one with two separate gaps.
+
+Our linear score can't tell them apart. Either way we add $2g$. In general, one length-$\ell$ gap and $\ell$ separate one-letter gaps both score $\ell g$. An *affine* gap score lets us charge more for starting a gap than for continuing it.
 
 Once that score is defined, the database creates a second problem. We do not know which record contains a useful match, and filling a complete local-alignment table against every record repeats expensive work. A *seed* is a short matching word that selects a location for closer comparison. The gap model determines how we rank candidate alignments; the seed rule determines which candidates reach that comparison.
 
@@ -58,9 +60,13 @@ cf.alignment(axes[1], "AAAA", "-A-A")
 plt.show()
 ```
 
-The cost of the next column now depends on the preceding column. Appending `C/-` after a paired-letter column costs $d_o$, while appending it after another letter/gap column costs only $d_e$. Two prefix alignments can therefore have different continuation costs even when they end at the same $(i,j)$. Keeping only their overall maximum can discard a lower-scoring prefix whose next extension is cheaper. One remedy lets a single move cross a whole gap of any length $\ell$ at cost $G(\ell)$, but then cell $(i,j)$ compares $i+j$ possible gaps and the table costs $\mathcal O(nm(n+m))$ [@compeau2015]. Instead, we retain a best score for each possible ending type [@durbin1998].
+In Lesson 3 we could tell you how much a column was worth without seeing the rest of the alignment. What does `C/-` cost us now? If the previous column paired two letters, we pay $d_o$. If we already had a gap in the bottom row, we pay just $d_e$. So even at the same $(i,j)$, the prefix that's behind by a point or two may be about to win.
+
+One way around this is to try a whole gap of length $\ell$ in one move, at cost $G(\ell)$. At $(i,j)$ a gap in $y$ could have length 1 through $i$, and a gap in $x$ could have length 1 through $j$. Trying all $i+j$ possibilities at each cell takes $\mathcal O(nm(n+m))$ time in all [@compeau2015]. Instead, we'll keep a separate best score for each way the alignment can end [@durbin1998].
 
 ## Three alignment states
+
+Suppose the gap in the bottom row is already open. Does it matter whether we've skipped two letters or ten? Either way one more costs $d_e$. We can forget how long the gap is if we remember which row it's in.
 
 ::: {#def-affine-states}
 ## Affine alignment states
@@ -80,7 +86,9 @@ I_y(i,j)&=\max\{M(i,j-1)-d_o,\ I_y(i,j-1)-d_e\}.
 \end{aligned}
 $$ {#eq-affine-recurrence}
 
-The first candidate in a gap state opens a gap; the second extends one. Entering $I_x$ consumes the next letter of $x$ but none of $y$, so its predecessors lie at $(i-1,j)$. Entering $I_y$ consumes only a letter of $y$, and entering $M$ consumes one from each. These index changes are the vertical, horizontal, and diagonal moves from Lesson 3, with the ending type now recorded as well.
+In each gap recurrence, the first choice opens a gap from $M$ and the second extends an existing one.
+
+You can check the index shifts by asking which letters the new column uses. Entering $I_x$ consumes the next letter of $x$ and none of $y$, so its predecessors sit at $(i-1,j)$. Entering $I_y$ consumes only a letter of $y$, and $M$ consumes one from each. These are the same vertical, horizontal, and diagonal moves from Lesson 3, with the ending type recorded too.
 
 This version forbids immediate switches between $I_x$ and $I_y$; other formulations allow them, and the convention determines which alignments are admissible. The name $M$ denotes any paired-letter column, match or mismatch.
 
@@ -112,7 +120,7 @@ For global alignment, set $M(0,0)=0$,
 $$
 I_x(i,0)=-d_o-(i-1)d_e,\qquad I_y(0,j)=-d_o-(j-1)d_e,
 $$
-for $i,j\geq1$, and set every other border state except $M(0,0)$ to $-\infty$. The final global score is $\max\{M(n,m),I_x(n,m),I_y(n,m)\}$.
+for $i,j\geq1$. For example, along the left edge, we have $i$ letters of $x$ and none of $y$. That's one opening and $i-1$ extensions. We set the remaining border states to $-\infty$ so we can't choose an impossible alignment. At $(n,m)$ any ending is allowed, so the global score is $\max\{M(n,m),I_x(n,m),I_y(n,m)\}$.
 
 ::: {#exm-affine-gap}
 ## A worse prefix with a better continuation
@@ -153,7 +161,9 @@ For every state and cell, the recurrence in @eq-affine-recurrence gives the best
 :::
 
 ::: {.proof}
-Induct on $i+j$; the border values cover the only alignments available there. Remove the final column of an optimal alignment that ends in a given state at $(i,j)$. What that column adds depends only on how the remaining prefix ends:
+The border values cover the only alignments available there. Work in order of increasing $i+j$ as in Lesson 4. Each predecessor has a smaller sum, so we can use the optimal scores we've already checked.
+
+Remove the final column of an optimal alignment that ends in a given state at $(i,j)$. What that column adds depends only on how the remaining prefix ends:
 $$
 x_i/y_j\text{ adds }s(x_i,y_j)\text{ after any state};\qquad
 x_i/-\text{ adds }\begin{cases}-d_o&\text{after }M,\\-d_e&\text{after }I_x,\\\text{not allowed}&\text{after }I_y.\end{cases}
@@ -231,7 +241,9 @@ The function returns a score. Recovering the alignment would require traceback t
 
 ## Database search and seeds
 
-If a query has length $n$ and a database contains total length $N$, exact dynamic programming takes $\mathcal O(nN)$ time. For one query this may already mean billions of cell updates. Database search tools first look for short promising matches and run expensive alignment only near those locations.
+Suppose our protein has 100 amino acids and the sequences in the database add up to 10 million amino acids. We'd fill $100\times10^7=10^9$ interior cells just to look up this one protein. In general, a query of length $n$ against a database of total length $N$ takes $\mathcal O(nN)$ time with exact dynamic programming.
+
+Database search tools first look for short promising matches and run expensive alignment only near those locations.
 
 ::: {#def-seed}
 ## Seed
@@ -294,13 +306,19 @@ exact_seed_hits("ACGTAC", "AGGTTC", 3), exact_seed_hits("ACGTAC", "AGGTTC", 2)
 
 The function returns pairs of zero-based start positions `(query_start, target_start)`, not alignments. The difference `target_start - query_start` identifies a candidate ungapped offset, along which extension is cheap because the base pairing is fixed. An insertion or deletion changes the offset, so gapped extension must be able to leave that diagonal; a window or band limits the cells examined, and an alignment that leaves it can still be missed.
 
-To see one extension, take the query `TGATACGTAC` and the target `CCATACGTTCAG` with $k=4$, scores $+1$ and $-1$, and a rule that stops when the running score falls 2 below its best. The word ACGT hits at `(4, 4)`. Extending right pairs A/T (running score $-1$) and C/C (running 0) before the query ends, so the right side adds nothing. Extending left pairs T/T and A/A (running 1, then 2), then G/C and T/C (running 1, then 0); the score is now 2 below its best, so extension stops and keeps the two matched letters. The result is ATACGT over ATACGT with score $4+2+0=6$. The hits of TACG at `(3, 3)` and ATAC at `(2, 2)` lie on the same offset and extend to the same alignment, so a search reports it once.
+Let's extend one hit by hand. Take the query `TGATACGTAC` and the target `CCATACGTTCAG` with $k=4$ and scores $+1$ and $-1$. Stop in either direction when the running score falls 2 below its best. Our seed ACGT starts at `(4, 4)` and earns 4 points.
+
+To the right we get A/T and C/C. The running score on this side goes from 0 to $-1$ and back to 0. We gain nothing by including those letters.
+
+To the left we get T/T and A/A, then G/C and T/C. Our score goes from 0 to 1, 2, 1 and back to 0. That's 2 below our best, so we stop and keep just the two matches. We get ATACGT over ATACGT with score $4+2+0=6$. TACG at `(3, 3)` and ATAC at `(2, 2)` extend to the same alignment, so we report it once.
 
 The original BLAST algorithm also admits high-scoring protein words that need not match exactly, then extends its word hits in the same way [@altschul1990; @durbin1998].
 
 ## Seed sensitivity
 
-The ungapped ACGTAC/AGGTTC comparison has four matches and two mismatches, scoring 2 under $+1/-1$. In @fig-affine-seed-interruptions, the mismatches split those matches into runs of lengths 1, 2, and 1, so no 3-mer is shared at this offset (and checking all the words shows none at any other). The 3-mer index finds no candidate while the 2-mer index finds GT: a promising final score cannot help if the seed stage never sends the location to extension.
+Could we miss a good alignment by insisting on three matches in a row? Line up `ACGTAC` and `AGGTTC` without gaps. We have four matches and two mismatches, for a score of $4-2=2$ under $+1/-1$.
+
+Now look at where the mismatches fall in @fig-affine-seed-interruptions. They break up the matches into runs of 1, 2, and 1. We never get three in a row. In fact the two strings share no 3-mer at any offset, so a 3-mer search would never try this alignment. A 2-mer search would pick up `GT`.
 
 ```{.python .execute}
 #| label: fig-affine-seed-interruptions
@@ -325,7 +343,9 @@ Shorter seeds improve sensitivity, but they also produce more chance hits, and e
 $$
 \mathbb E[h]=(n-k+1)(N-k+1)\,4^{-k}.
 $$
-The first two factors count the comparisons the index makes implicitly; the last is the chance that any one of them succeeds. Overlapping words make hit events dependent, but an expected count still adds over events. Lengthening the seed by one letter multiplies the expected number of chance hits by $4^{-(k+1)}/4^{-k}=1/4$, while the number of position pairs barely changes. For a length-100 query against a length-1,000 target, $k=4$ gives $97\cdot997/256\approx378$ expected chance hits and $k=8$ gives $93\cdot993/65536\approx1.4$.
+The first two factors count how many pairs of words we could compare. The last gives the chance of a match for each pair. Even though overlapping words make the hits dependent, we can still add their expected counts.
+
+Making the seed one letter longer cuts the chance of a match by a factor of four, since $4^{-(k+1)}/4^{-k}=1/4$. The number of position pairs changes very little for long strings. For a length-100 query against a length-1,000 target, $k=4$ gives $97\cdot997/256\approx378$ expected chance hits and $k=8$ gives $93\cdot993/65536\approx1.4$.
 
 ```{.python .execute}
 #| label: code-affine-seed-demo
@@ -374,7 +394,11 @@ axes[1].legend(loc="lower right", markerscale=2)
 plt.show()
 ```
 
-@fig-affine-seed-dotplot runs `exact_seed_hits` on such a pair, with one planted region of 80% identity. At $k=4$ the 376 chance hits agree with the predicted 378, since off the true diagonal the two sequences are still unrelated, and each would send the search to an extension that finds nothing. At $k=8$ one chance hit remains, but the true diagonal has lost its seeds wherever substitutions fall closer together than eight letters. A region with slightly lower identity could lose all of them, and an alignment containing no accepted seed is never proposed; unlike full dynamic programming, the search can miss the best alignment. Doolittle's search compared one protein against every record then known; against a modern database, the seed stage rather than the alignment table decides which matches can be found at all. Spaced seeds, which require matches only at selected positions within a longer window, are one way to keep the low chance-hit rate of a long seed while tolerating some substitutions.
+@fig-affine-seed-dotplot checks that prediction by running `exact_seed_hits` on a pair with one planted region of about 80% identity. At $k=4$, we get 376 hits off the true diagonal, close to our estimate of 378 chance hits. Each of those hits gives us more work to do. Raising $k$ to 8 leaves just one chance hit, but look at the true diagonal. Wherever substitutions fall closer than eight letters apart, the 8-mer seeds disappear.
+
+We could lose every seed in a real match and miss the best alignment altogether. Suppose we repeat Doolittle's 1983 search for a match to PDGF. To compare one protein with every record in a modern database, we could fill in a whole alignment table for each record. Using seeds saves us much of that work, but we only try the alignments the seeds lead us to.
+
+One compromise is a *spaced seed*. We look for matches only at selected positions in a longer window. That way we can tolerate substitutions at the other positions and still require enough matches to keep the chance-hit rate low.
 
 :::: {.callout-note collapse="true" title="Going deeper: a bounded-mismatch guarantee"}
 

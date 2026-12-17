@@ -25,11 +25,11 @@ cf.use_style()
 
 ## Which matrix describes the experiment?
 
-Suppose treated samples lie on one side of a PCA plot and controls on the other. That could reflect a shared RNA response to treatment. It could also reflect the experiment: one set of samples may have more sequenced reads, or may have been processed differently. PCA finds the largest variation in the numbers it receives; deciding what produced that variation requires the count table and the sample records [@holmeshuber2019].
+Suppose all the treated samples end up on one side of a PCA plot and the controls on the other. That looks like a treatment effect. But what if we happened to sequence twice as many reads for each treated sample? Or we processed all the controls on a different day? PCA picks out directions of large variation regardless of what caused it [@holmeshuber2019].
 
-In an RNA-sequencing experiment, RNA is sampled, copied into DNA, sequenced in fragments, and the reads are matched to genes. The count $C_{ij}$ records reads assigned to gene $j$ in sample $i$. We retain samples as rows and genes as columns. Lesson 15 held a transformed matrix fixed to study the PCA optimization; here we ask which representation makes the samples comparable and how to interpret the resulting coordinates.
+In Lesson 15 we started PCA with a matrix that someone had already transformed for us. Let's back up to the counts. We copy the RNA into DNA, sequence fragments of that DNA, and match the reads to genes. Entry $C_{ij}$ counts the reads assigned to gene $j$ in sample $i$. As before, samples are rows and genes are columns.
 
-The aim is to learn whether treated samples share a coordinated expression pattern that controls lack. To judge where a separation comes from, we keep a second table of *metadata*, records describing each sample: its identity, its condition, and its processing *batch*, a group of samples handled together on the same day or instrument. A shared processing difference can shift many genes at once and create large variance that has nothing to do with the treatment, so these records let us relate a PCA direction to a possible biological or technical cause [@holmeshuber2019].
+We'd like to know whether the treated samples share an expression pattern the controls lack. We'll need a second table with information about each sample, called *metadata*. Along with the sample ID and condition, we'll keep track of the *batch*, the group of samples processed together on the same day or instrument. A difference in processing can shift many genes at once [@holmeshuber2019].
 
 Write $C\in\mathbb Z_{\geq0}^{n\times p}$ for counts from $n\geq2$ samples and $p$ genes. For a synthetic example, keep metadata separate from the numeric counts:
 
@@ -47,27 +47,31 @@ Write $C\in\mathbb Z_{\geq0}^{n\times p}$ for counts from $n\geq2$ samples and $
 | s3 | 20 | 20 | 60 | 100 |
 | s4 | 40 | 40 | 120 | 200 |
 
-Within each condition, run 2 has exactly twice as many assigned reads in this synthetic example. A PCA plot can separate these samples sharply even though that difference reflects sequencing depth. To investigate treatment-associated expression, we need a representation that compares gene abundances at comparable depths.
+Compare s1 and s2. Gene 1 has twice as many reads in s2. Would you say the cells made twice as much RNA from that gene? Genes 2 and 3 doubled too. We sequenced twice as many reads in run 2, and gene 1 accounts for $10/100=20/200$ of them. The same doubling occurs in the treated samples. PCA on the raw counts can easily pick up that difference in sequencing depth.
 
 ## Sequencing depth, relative abundance, and logarithms
 
-Let $L_i=\sum_j C_{ij}>0$ be the total assigned count for sample $i$. If a sampled read belongs to gene $j$ with probability $\rho_{ij}$, where $\sum_j\rho_{ij}=1$, its mean count at fixed depth is
+Let $L_i=\sum_j C_{ij}>0$ be the total number of reads assigned in sample $i$. Suppose each of them belongs to gene $j$ with probability $\rho_{ij}$, with $\sum_j\rho_{ij}=1$. If we got 100 reads and each had a 10% chance of coming from gene 1, we'd expect $100\times0.1=10$ for that gene. In general the average count at a given depth is
 $$
 \mathbb E[C_{ij}\mid L_i]=L_i\rho_{ij}.
 $$
-Here $\rho_{ij}$ is the fraction of sampled reads expected to belong to that gene. Doubling the number of reads doubles the expected count without changing that fraction [@holmeshuber2019]. A simple normalization is counts per million:
+The vertical bar means we're holding $L_i$ fixed. Doubling the number of reads doubles the expected count without changing the fraction $\rho_{ij}$ [@holmeshuber2019]. To compare samples, divide by the total and report the result as *counts per million* (CPM),
 $$
 R_{ij}=10^6\frac{C_{ij}}{L_i}.
 $$
 Each row sums to one million. In the table, s1 and s2 both become $(100000,200000,700000)$, while s3 and s4 become $(200000,200000,600000)$. The representation removes their depth difference and keeps their different composition.
 
-This representation measures composition: the share of reads assigned to each gene. If every RNA abundance doubles, those shares remain the same. If one highly abundant gene increases, other shares can decrease even when their absolute abundances are unchanged. Interpreting relative changes as absolute changes therefore requires additional information. Other normalization methods use assumptions about a stable reference set or the majority of genes [@holmeshuber2019]. Compute row totals before filtering genes, so removing a column does not silently redefine the reference total.
+We're measuring composition, each gene's share of the reads. Suppose a gene accounts for 10 out of every 100 RNA molecules. If *all* RNA abundances double, its share stays at $20/200=10/100$. If a different gene alone adds 100 molecules, the first gene's share falls to $10/200$ even though it still has all 10 molecules.
+
+We'd need more information to infer absolute changes. Other normalization methods make assumptions about a stable reference set or the majority of genes [@holmeshuber2019]. For CPM we compute $L_i$ before filtering genes. Otherwise dropping a column can change the denominator for every gene we keep.
 
 Counts also span a wide range. On the original scale, changing a value from 1000 to 2000 contributes a much larger squared difference than changing it from 10 to 20. For this illustration, choose
 $$
 X_{ij}=\log_2(1+R_{ij}).
 $$
-For large $R_{ij}$, doubling it adds approximately one to $X_{ij}$ and halving it subtracts one, so multiplicative differences become approximately additive and a rise and a fall by the same factor become symmetric about zero change. A twofold change in an abundant gene and a twofold change in a less abundant gene then make comparable contributions. The offset of one count per million makes zeros finite; near zero, it also strongly affects the difference being measured.
+Why base 2? For positive $R$, $\log_2(2R)-\log_2 R=1$. When $R_{ij}$ is large enough that the extra 1 hardly matters, a doubling adds about 1 to $X_{ij}$ and a halving subtracts about 1. So the two doublings above now count about equally.
+
+We add 1 so a gene with no reads gives $\log_2(1)=0$. Near zero, though, that choice matters. Going from 1 to 2 counts per million adds only $\log_2(3)-\log_2(2)\approx0.58$.
 
 ::: {.algorithm}
 **Algorithm: compare PCA of raw counts and log-CPM.**
@@ -141,7 +145,16 @@ print("log-CPM fractions:",
       np.round(normalized_variances / normalized_variances.sum(), 3))
 ```
 
-Raw PC1 explains 93.3% of the spread and separates the two sequencing depths. The log-CPM rows for s1 and s2 both round to $(16.610,17.610,19.417)$, and the rows for s3 and s4 both round to $(17.610,17.610,19.195)$. Log-CPM PCA has one nonzero component, accounting for 100% of its spread. That remaining contrast is a difference in composition between the conditions. The exact coincidences arise from the table's noiseless ratios; real replicates vary. These PCA percentages describe different input matrices, so a larger percentage does not validate a representation.
+On raw counts PC1 explains 93.3% of the spread and separates the two sequencing depths. Now compare the four rows after converting to log-CPM (rounded here).
+$$
+\begin{aligned}
+\text{s1 and s2}\quad &(16.610,17.610,19.417),\\
+\text{s3 and s4}\quad &(17.610,17.610,19.195).
+\end{aligned}
+$$
+All four samples now sit at just two points, and one line goes right through both. So we have one nonzero component explaining 100% of the spread, all of it a difference in composition between conditions. Our made-up ratios match exactly within each condition. Real replicates vary.
+
+Does 100% make log-CPM better? No. The percentages tell us how well one line fits each of two different matrices. They can't tell us which matrix better represents the biology.
 
 ```{.python .execute}
 #| label: fig-pca-depth-comparison
@@ -182,14 +195,16 @@ plt.show()
 
 ## Scaling changes the optimization problem
 
+To account for sequencing depth we rescaled whole rows. What happens if we rescale one column instead, say by multiplying all the measurements of gene 3 by ten?
+
 For $n\geq2$ samples and $p$ retained genes, recall the centered matrix $Z_{ij}=X_{ij}-\bar x_j$ and covariance $S=Z^\top Z/(n-1)$. Unscaled PCA chooses a unit loading $v\in\mathbb R^p$ to maximize
 $$
 \frac{\|Zv\|^2}{n-1}=v^\top Sv
 =\sum_{j=1}^p S_{jj}\,v_j^2+\sum_{j\ne k}S_{jk}\,v_jv_k .
 $$
-The first sum weights each gene's variance by its squared loading. If gene $j$ is recorded in units $c$ times larger, its column of $Z$ is multiplied by $c$, so $S_{jj}$ grows by $c^2$ and each covariance $S_{jk}$ by $c$. The objective then gains most by loading on that gene, although no sample's standing on any gene has changed.
+The first sum weights each gene's variance by its squared loading. What if we change units so each measurement for gene $j$ gets multiplied by $c>0$? Its centered column gets multiplied by $c$ too. That column appears twice in $S_{jj}$ and once in each $S_{jk}$ for $k\ne j$. So its variance scales by $c^2$ and those covariances by $c$. For large enough $c$, a single varying gene can dominate PC1 without changing the order of any samples.
 
-For each gene with nonzero sample standard deviation,
+To put genes on a common scale, we can divide each centered column by its *sample standard deviation* $\sigma_j$. That's the square root of its variance, so it's in the same units as the original measurements. For each gene with $\sigma_j>0$, set
 $$
 \sigma_j=\sqrt{\frac{1}{n-1}\sum_i Z_{ij}^2},
 \qquad W_{ij}=\frac{Z_{ij}}{\sigma_j}.
@@ -200,7 +215,9 @@ The change can be read directly from a sample distance. After standardization,
 $$
 \|w_i-w_k\|^2=\sum_j\frac{(X_{ij}-X_{kj})^2}{\sigma_j^2}.
 $$
-Each difference is measured in units of that gene's standard deviation. A change of one standard deviation contributes one to the squared distance, whatever the original units. Thus scaling changes the weighting of gene differences and the directions PCA prefers. It can expose a coordinated pattern or amplify unreliable low-count measurements. Filtering should have a stated measurement-based purpose, such as excluding genes with too little coverage; choosing genes because they already separate the plotted conditions makes that separation partly a selection artifact.
+A difference of one standard deviation adds one to the squared distance whatever the gene's original units. Scaling changes how PCA weights genes and which directions it favors. It can bring out a coordinated pattern or amplify unreliable low-count measurements.
+
+If you filter genes first, give a reason related to the measurements, like dropping genes with too little coverage. If you pick genes because they already separate the conditions, you've built some of that separation into the plot.
 
 The four-sample matrix of Lesson 15 shows how much this choice can change the answer.
 
@@ -218,7 +235,7 @@ S=\frac13\begin{pmatrix}10&8&0\\8&10&0\\0&0&4\end{pmatrix}.
 $$
 The first direction combines genes 1 and 2 equally, with variance 6 and explained fraction $3/4$. Suppose we multiply gene 3 by ten. Its variance becomes $400/3$; it now supplies PC1 and explains $400/(400+20)=20/21$ of the total. We have changed no samples or correlations, but changed which variation the objective favors.
 
-After standardizing all three genes, the covariance is instead
+When we standardize, each covariance gets divided by both genes' standard deviations. The result is called their *correlation*. For genes 1 and 2 we get $(8/3)/(\sqrt{10/3}\sqrt{10/3})=0.8$. Doing this for every pair gives
 $$
 S_W=\begin{pmatrix}1&0.8&0\\0.8&1&0\\0&0&1\end{pmatrix}.
 $$
@@ -244,7 +261,9 @@ for representation in (example_Z, rescaled_Z, W):
     print(np.round(squared_singular / squared_singular.sum(), 3))
 ```
 
-The explained fractions are $(0.750,0.167,0.083)$ in the original units, $(0.952,0.043,0.005)$ after multiplying gene 3 by ten, and $(0.600,0.333,0.067)$ after standardization. @fig-pca-scaling-swing draws the change in the plane of genes 1 and 3, where the two genes are uncorrelated. In the original units gene 1 has the larger variance ($10/3$ against $4/3$) and the best-fitting line lies along it; after gene 3 is multiplied by ten, its variance $400/3$ dominates and the line swings a full right angle. A gene's large contribution can therefore reflect the chosen units. Whether to preserve its original variance or give it equal weight is a scientific choice about which differences to summarize.
+The explained fractions shift from $(0.750,0.167,0.083)$ in the original units to $(0.952,0.043,0.005)$ after multiplying gene 3 by ten, and to $(0.600,0.333,0.067)$ after standardization.
+
+To see what changed, take just genes 1 and 3, which are uncorrelated (@fig-pca-scaling-swing). Gene 1 has the larger variance ($10/3$ versus $4/3$), so the best-fitting line lies along it. Multiplying gene 3 by ten scales its variance by $10^2$ to $400/3$, and the line turns a full right angle. Whether we keep the original variances or give the genes equal weight depends on which differences we want to summarize.
 
 ```{.python .execute}
 #| label: fig-pca-scaling-swing
@@ -270,7 +289,7 @@ plt.show()
 
 ## A dominant component can be a processing batch
 
-To isolate a second issue, use a new synthetic matrix on an already transformed scale. Each batch includes one control and one treated sample:
+Suppose we took care of sequencing depth and the samples still split into two groups. Are we seeing the effect of treatment or the difference between the days we processed the samples? Let's make up a dataset where we know the answer. Each batch includes a control and a treated sample, and the values are already transformed.
 
 | sample | batch sign $b_i$ | condition sign $\tau_i$ | gene 1 | gene 2 | gene 3 |
 |---|---:|---:|---:|---:|---:|
@@ -284,12 +303,20 @@ $$
 x_i=\mu+b_i a+\tau_i c,
 \qquad \mu=(10,10,10),\quad a=(3,3,0),\quad c=(0,0,1).
 $$
-Here $a$ is the per-gene batch shift and $c$ the per-gene condition shift; $x_i$ and these profiles are row vectors. They are orthogonal, $ac^\top=0$. The sample contrasts also satisfy $\sum_i b_i=\sum_i \tau_i=0$ and $\sum_i b_i\tau_i=0$. Thus centering gives $z_i=b_i a+\tau_i c$, and the two effects do not mix in the cross-product matrix:
+Here $a$ describes how batch affects each gene and $c$ does the same for treatment. Try s1. Both signs are negative, so its row is $\mu-a-c=(7,7,9)$. The two effects act on different genes, so the row vectors are perpendicular, $ac^\top=0$.
+
+Both sign columns sum to zero, so the shifts cancel in the sample mean. That leaves $\bar x=\mu$ and $z_i=b_i a+\tau_i c$. Each row contributes a $3\times 3$ matrix to $Z^\top Z$. Multiply out one of them,
+$$
+z_i^\top z_i=b_i^2a^\top a+b_i\tau_i(a^\top c+c^\top a)+\tau_i^2c^\top c.
+$$
+Now add the four matrices. The middle terms cancel since $\sum_i b_i\tau_i=1-1-1+1=0$. The squared signs are all 1, which is where the two 4s come from.
 $$
 Z^\top Z=4a^\top a+4c^\top c
 =\begin{pmatrix}36&36&0\\36&36&0\\0&0&4\end{pmatrix}.
 $$
-The batch direction $(1,1,0)/\sqrt2$ has variance $72/3=24$. The condition direction $(0,0,1)$ has variance $4/3$. Consequently PC1 explains $72/76=18/19\approx94.7\%$ and separates batches, while PC2 explains $1/19\approx5.3\%$ and separates conditions. A rule retaining 90% of variance with one component would discard the planted biological contrast.
+Try multiplying $Z^\top Z$ by the batch direction $(1,1,0)^\top/\sqrt2$. You get $36+36=72$ times that same vector, so dividing by $n-1=3$ gives variance $72/3=24$. The condition direction $(0,0,1)^\top$ has variance $4/3$.
+
+PC1 explains $72/76=18/19\approx94.7\%$ and separates batches. PC2 explains just $1/19\approx5.3\%$ and separates conditions. If we stopped as soon as we had 90% of the variance, we'd throw away the very difference we wanted to find.
 
 Calling `pca_summary` from the count example gives PC1 scores of $-3\sqrt{2}$ for s1 and s2 and $3\sqrt{2}$ for s3 and s4. PC2 scores are $-1$ for controls and $+1$ for treated samples. The function's sign convention determines which side of each plot these groups occupy.
 
@@ -312,12 +339,12 @@ The scores agree with the planted contrasts: the largest spread is technical by 
 
 ## What batch adjustment assumes
 
-In this balanced example, a batch's mean is $\mu+b_i a$ because its two condition signs cancel. Subtracting that mean and restoring the overall mean gives
+We'd like to remove the difference between batches and keep the difference between conditions. Look at s1 and s2. Their mean is $(7,7,10)$, so the $-1$ and $+1$ shifts in gene 3 have canceled. In each batch we have one sample of each kind. This *balanced* design gives a batch mean of $\mu+b_i a$. Subtract that mean and add back the overall mean to get
 $$
 x_i^{\mathrm{adj}}=x_i-\bar x_{\mathrm{batch}(i)}+\bar x
 =\mu+\tau_i c.
 $$
-It removes the known additive batch shift while preserving the condition contrast. The calculation relies on the balanced design and the additive model; the next section shows what happens without balance.
+Under this additive model the batch shift drops out. The treatment difference survives because the two conditions were equally represented in each batch.
 
 ::: {.algorithm}
 **Algorithm: center known batches in the balanced example.**
@@ -418,19 +445,17 @@ Thus even exact measurements cannot determine the two profiles separately.
 
 Subtracting batch means in this design subtracts $\mu+\tau_i(a+c)$, leaving only the restored grand mean. It removes the entire condition-associated contrast, including any true biological contribution. Leaving the contrast untouched can retain a technical contribution. Neither choice resolves the missing comparison.
 
-Recording batch labels is essential, but labels cannot repair a missing comparison. Processing both conditions within each batch, with biological replication, supplies the comparison; adjustment in less balanced data then requires a model and enough design information to separate the effects [@holmeshuber2019].
+We need to make this comparison possible when we design the experiment. Include controls and treated samples in each batch, with biological replication. For less balanced designs, adjustment requires a model and enough overlap to tell the effects apart [@holmeshuber2019].
 
 ::: {.callout-note title="Key idea"}
-PCA reports the largest variation in whatever matrix it receives. Preprocessing decides which differences count, and the experimental design decides whether technical and biological differences can be told apart; adjustment cannot supply a comparison the design never made.
+PCA looks for the direction of greatest spread. Changing how we scale the counts can change that direction. Before adjusting for batch, try to find a treated sample and a control you can compare within a batch. If you can't find even one, what would tell you how much of the difference to subtract?
 :::
 
 ## Reading a PCA result as evidence
 
-The reported component variances describe how the chosen matrix's spread is distributed. A sharp drop can motivate a low-dimensional summary, but a variance cutoff is not a biological criterion: the batch example's condition contrast occupies the smaller component.
+In the balanced batch example we could keep almost 95% of the variance and lose the entire treatment difference. A sharp drop in the variances can help us decide how many components to plot. It can't tell us which ones matter biologically.
 
-Sample labels and metadata help ask whether an unusual score follows treatment, batch, sequencing depth, or another measured feature. Loadings show which genes contribute to that direction. Refit under scientifically plausible preprocessing choices to see which relationships persist; changing an analysis until the desired groups separate is not validation [@holmeshuber2019].
-
-The two central decisions precede the plot: which representation should define sample differences, and which experimental comparisons separate biology from processing. PCA summarizes the resulting variation through scores and loadings. The next lesson asks a different question, comparing biological conditions for one gene, with an effect size and a null model for sampling variation.
+Try coloring the same plot by treatment, then by batch or sequencing depth. Which of those follows the separation you see? The loadings tell you which genes contribute to it. If there are several reasonable ways to scale the data, check whether you see the same pattern each time. It's tempting to keep the one that separates the groups you expected, but then you can't use that separation as evidence [@holmeshuber2019].
 
 ## Exercises
 

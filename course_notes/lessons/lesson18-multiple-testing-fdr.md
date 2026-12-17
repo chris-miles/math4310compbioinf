@@ -25,9 +25,11 @@ cf.use_style()
 
 ## From one comparison to a screen
 
-Lesson 17 asked whether a drug changes the expression of one stress-response gene in a human cell line. Comparing treated and control cultures produced two numbers for that gene: an effect size $\widehat\Delta_j$, the difference in mean expression, and a permutation p-value $p_j$ measuring how unusual that difference is among relabelings of the cultures. The sequencing run behind that comparison measured far more than one gene. RNA sequencing counts reads from every expressed gene in each culture, so the expression matrix $X$ has a column for every measured gene, roughly 20,000 protein-coding genes for human cells, and nothing stops us from repeating the comparison on every column.
+In Lesson 17 we picked out the column for one stress-response gene. We compared treated and control cultures and got an effect estimate $\widehat\Delta_j$ (the difference in mean expression for gene $j$) and a permutation p-value $p_j$ (how unusual that difference was among relabelings).
 
-The result is a table with one row per gene. On the $\log_2(1+\text{CPM})$ scale, $\widehat\Delta_j=1$ means the treated cultures have about twice the typical abundance of the controls. The first five rows of the simulated screen are shown below.
+What about all the other columns? We already have the RNA sequencing data. Our expression matrix $X$ has a column for each gene we measured, and human cells have roughly 20,000 protein-coding genes to choose from. We could repeat the calculation for every column.
+
+Here are the first five rows of a simulated screen with six cultures per condition. Recall that on the $\log_2(1+\text{CPM})$ scale, $\widehat\Delta_j=1$ corresponds to roughly twice the typical abundance in treated cultures when CPM is well above 1.
 
 | Gene | Effect estimate $\widehat\Delta_j$ | p-value $p_j$ |
 |---|---:|---:|
@@ -81,7 +83,9 @@ for j in range(5):
     print(f"gene{j:04d}  {delta_hat[j]:9.2f}  {p_values[j]:8.4f}")
 ```
 
-The biological goal is a *discovery list*: genes that respond to the drug and deserve follow-up, such as a targeted measurement in new cultures or a knockdown experiment. Each follow-up costs weeks of work, so the list should not be dominated by genes whose small p-values arose by chance. With $m$ genes tested, the input is the table $(j,\widehat\Delta_j,p_j)$ for $j=1,\ldots,m$ and the output is a set of selected genes, chosen by a rule that tells us something about the errors the set contains.
+Would you follow up on gene0002? Measuring it again in fresh cultures or reducing its expression to see what changes (a *knockdown* experiment) could take weeks. Before we decide, it would help to know how often we'll see a p-value that small just by chance when we test thousands of genes.
+
+Our goal is a *discovery list* of genes that look worth following up. Given the table $(j,\widehat\Delta_j,p_j)$ for $j=1,\ldots,m$, we'd like a rule for choosing the list that tells us something about how many false leads to expect.
 
 ## What a p-value does when nothing changed
 
@@ -89,7 +93,9 @@ A p-value is useful because we know how it behaves when the gene's null hypothes
 $$
 P(p_j\le a)\le a\qquad\text{for every } 0\le a\le 1 .
 $$
-That proof held the measurements fixed and randomized the labels. The same bound holds when the whole experiment is repeated with fresh cultures, and that is the view we take here: probabilities and averages are over repeated experiments, in which each gene's cultures are measured independently of the other genes'. When equality holds for every $a$, the null p-value is *uniform* on $[0,1]$, as likely to fall in $[0,0.05]$ as in $[0.50,0.55]$. Permutation p-values take a limited set of values, so for them the inequality can be strict.
+In Lesson 17 we kept the measurements fixed and drew labels at random. Suppose we also grow fresh cultures each time. The bound holds for each possible set of measurements under the null, so it holds when we average over those sets too. From here on we'll think about repeating the whole experiment.
+
+When we have equality for every $a$, the null p-value is *uniform* on $[0,1]$. It's just as likely to land in $[0,0.05]$ as in $[0.50,0.55]$. Permutation p-values can take only certain values, so the inequality can be strict.
 
 Suppose we flag every gene with $p_j\le t$ for some threshold $t$. Let $\mathcal N$ be the set of *null genes*, those whose $H_0$ is true, and $m_0=|\mathcal N|$. We do not know which genes these are. The number of falsely flagged genes is
 $$
@@ -100,11 +106,13 @@ $$
 E[V(t)]=\sum_{j\in\mathcal N}P(p_j\le t)\le m_0\,t .
 $$ {#eq-fdr-expected-false}
 
-Each null gene has at most a $t$ chance of slipping under the threshold, and there are $m_0$ of them. If all $m=20{,}000$ genes are null and $t=0.05$, we expect up to $20{,}000\times0.05=1{,}000$ flagged genes, about that many when the p-values are close to uniform, every one a false lead, from an experiment in which the drug did nothing. Each test behaved exactly as designed; the false leads come from asking the same question 20,000 times.
+Suppose the drug does absolutely nothing to any of the 20,000 genes. How many would we flag at $t=0.05$? Each has at most a 5% chance of making the list. That's up to $20{,}000\times0.05=1{,}000$ genes on average, and close to 1,000 if the p-values are nearly uniform. Every one would be a false lead, even though each test worked as intended.
 
 ### A simulated screen with known answers
 
-In a simulated screen we know which genes are null, so we can count false selections. Six control and six treated cultures are measured for $m=5000$ genes; each gene's values are centered at its control level, so they can be negative. For 500 of them the drug shifts mean $\log_2$ expression by between $0.3$ and $2$ in either direction; the other 4500 are null. Each gene gets the exact two-sided permutation p-value of Lesson 17, computed over all $\binom{12}{6}=924$ relabelings. For each relabeling, assign weight $+1/6$ to each treated culture and $-1/6$ to each control. Multiplying these weights by the measurements and summing down each gene's column gives all the relabeled differences for that assignment.
+In our simulation we know which genes changed, so we can check the list. We have six control and six treated cultures for $m=5000$ genes. We center each gene's measurements at its control level, so they can be negative. For 500 genes we shift mean $\log_2$ expression up or down by between $0.3$ and $2$. The other 4500 are null. We simulate the variation across cultures independently for each gene.
+
+For the exact two-sided p-values from Lesson 17 we have $\binom{12}{6}=924$ relabelings to try. For one relabeling, give each treated culture weight $+1/6$ and each control $-1/6$. That's just the treated mean minus the control mean written as a weighted sum. Multiply that row of weights by $X$ to get all 5000 differences at once.
 
 ```{.python .execute}
 #| label: code-fdr-flag-005
@@ -118,7 +126,9 @@ print("p <= 0.05 / m (Bonferroni):", (p_values <= 0.05 / len(p_values)).sum(), "
 
 Flagging every gene with $p_j\le0.05$ selects 634 genes, and 225 of them are null, close to the $4500\times0.05=225$ predicted by @eq-fdr-expected-false. About 35% of this list would be wasted follow-up.
 
-@fig-fdr-screen shows two standard pictures of such a screen. The *volcano plot* places each gene by its effect size and by $-\log_{10}p_j$, so genes with strong evidence rise toward the top. The *p-value histogram* is the more useful diagnostic for multiple testing [@holmeshuber2019]. Because null p-values are close to uniform, the null genes spread nearly evenly across the bars and form a flat floor about $m_0$ times the bar width high, while genes that truly changed pile up near zero. The first bar mixes real responses with its share of the floor, and the floor's height says roughly how many small p-values to distrust.
+@fig-fdr-screen shows two standard pictures of such a screen. The *volcano plot* places each gene by its effect size and by $-\log_{10}p_j$, so genes with strong evidence rise toward the top.
+
+For multiple testing, look at the *p-value histogram* [@holmeshuber2019]. If the null p-values are nearly uniform, a bar of width $w$ should contain about $m_0w$ null genes. That gives us a roughly flat floor across the plot. Genes that respond to the drug tend to pile up near zero. The first bar contains both kinds of genes, and the height of the floor helps us estimate how many are false leads.
 
 ```{.python .execute}
 #| label: fig-fdr-screen
@@ -146,23 +156,27 @@ plt.show()
 
 ## Controlling the chance of any false discovery
 
-A first repair is a threshold strict enough that, with high probability, the list contains no null gene at all. Write $V$ and $R$ for the numbers of false and total selections. The *family-wise error rate* (FWER) is $P(V\ge1)$, and dividing the threshold by the number of tests controls it. If every null p-value is calibrated, the *Bonferroni* rule, which selects the genes with $p_j\le\alpha/m$, satisfies
+Cutting at $0.05$ left 225 false leads on our list of 634 genes. Suppose even *one* false lead would be too costly. How small would we need to make the cutoff?
+
+Write $V$ for the number of false selections and $R$ for the total number selected. The chance of at least one false discovery, $P(V\ge1)$, is called the *family-wise error rate* (FWER). If every null p-value is calibrated, the *Bonferroni* rule, which selects the genes with $p_j\le\alpha/m$, satisfies
 $$
 P(V\ge1)\le\alpha ,
 $$
 whatever the dependence between genes.
 
 ::: {.proof}
-Sketch. A count of at least one is at least one, so $\mathbf 1[V\ge1]\le V$. Averaging over repeated experiments and applying @eq-fdr-expected-false with $t=\alpha/m$,
+Sketch. If we flag three null genes, for instance, that counts as one experiment with a false discovery but three false discoveries. In general $\mathbf 1[V\ge1]\le V$. Average both sides and use @eq-fdr-expected-false with $t=\alpha/m$ to get
 $$
 P(V\ge1)\le E[V]\le m_0\,\frac{\alpha}{m}\le\alpha .
 $$
 Only the average $E[V]$ entered, and averages add whether or not the genes are independent.
 :::
 
+Think of $\alpha$ as the total chance of a false alarm we're willing to allow. Give each gene a share $\alpha/m$. Adding all $m$ shares gives $\alpha$, and if two genes trigger false alarms in the same experiment, we've counted that experiment twice.
+
 For 20,000 genes at $\alpha=0.05$ the threshold is $2.5\times10^{-6}$. With six cultures per condition the smallest possible permutation p-value is $2/924\approx0.0022$, nearly a thousand times larger, so the Bonferroni list is empty however strongly a gene responds. In our screen the threshold is $10^{-5}$, and Bonferroni selects nothing although 500 genes changed, many of them by a factor of two or more.
 
-FWER suits settings where a single false claim is costly. A discovery screen feeds further experiments that retest each selected gene, so a few false leads are tolerable if they are a small share of the list, and that share is what we should control.
+We could live with a few false leads if we plan to retest each gene. Three false leads on a list of 100 would still leave us 97 genes worth following up. Three on a list of four would be pretty discouraging. It's the *fraction* we'd like to keep small.
 
 ## False discovery proportion and rate
 
@@ -172,7 +186,7 @@ A *false discovery* is a selected gene whose null hypothesis is true. If a selec
 $$
 \mathrm{FDP}=\frac{V}{\max(R,1)},
 $$
-and the *false discovery rate* is its expectation, $\mathrm{FDR}=E[\mathrm{FDP}]$. The selection problem is then:
+and the *false discovery rate* is the average of that fraction over repeated experiments, $\mathrm{FDR}=E[\mathrm{FDP}]$. We'd like to keep this average small even though we don't know which genes are false discoveries in any one experiment.
 
 **Input:** p-values $p_1,\ldots,p_m$ and a target $q\in(0,1)$.
 
@@ -187,13 +201,15 @@ A selection rule cannot control the FDP of one list, but it can guarantee someth
 
 ## From the histogram to Benjamini–Hochberg
 
-Although we cannot compute FDP, we can estimate it. Proteomics labs estimate the same quantity by also searching their mass spectra against a *decoy* database of random protein sequences, where every match is false, and dividing decoy hits by real hits [@compeau2015, ch. 11]; here a calibrated p-value plays the decoy's role. Select every gene with $p_j\le t$, and let $R(t)$ be the observed number selected. By @eq-fdr-expected-false, on average at most $m_0t\le mt$ of them are null, which suggests the estimate
+How do we estimate the fraction of false leads when we don't know which genes are null? Proteomics labs face a similar problem. When matching mass spectra to proteins, they also try matching them to a *decoy* database of random sequences. Every decoy match is false, so dividing decoy hits by hits in the real database gives an estimate [@compeau2015, ch. 11].
+
+Here the calibrated p-values tell us how many false hits to expect. Pick a cutoff $t$ and count how many genes have $p_j\le t$. Call that number $R(t)$. By @eq-fdr-expected-false, on average at most $m_0t$ genes will be false leads. We don't know $m_0$, but we do know $m_0t\le mt$. So for a nonempty list we try
 $$
 \widehat{\mathrm{FDP}}(t)=\frac{m\,t}{R(t)} .
 $$
-In the histogram this is the floor's share of everything to the left of $t$, with the floor drawn as if every gene were null. Using $m$ for the unknown $m_0$ overstates the floor and so errs toward caution.
+At $t=0.05$ we get $5000(0.05)/634\approx0.39$. We can check this in the simulation, where the actual fraction was $225/634\approx0.35$. Using $m$ in place of $m_0$ draws the floor in the histogram as if all 5000 genes were null. That gives us a cautious estimate of how much of the area to the left of $t$ comes from null genes.
 
-We want the largest threshold, and hence the longest list, whose estimated false fraction is at most a target $q$. Because $R(t)$ only changes when $t$ passes an observed p-value, it is enough to try thresholds equal to the observed p-values. Sort them as $p_{(1)}\le p_{(2)}\le\cdots\le p_{(m)}$. At $t=p_{(i)}$ exactly $i$ genes are selected (assuming no ties), and $\widehat{\mathrm{FDP}}\le q$ becomes
+We want the longest list whose estimated false fraction is at most $q$. Between two successive p-values, increasing $t$ just raises the numerator without adding any genes. So we only need to try the observed p-values. Sort them as $p_{(1)}\le p_{(2)}\le\cdots\le p_{(m)}$. At $t=p_{(i)}$ we select exactly $i$ genes (assuming no ties), and $\widehat{\mathrm{FDP}}\le q$ becomes
 $$
 \frac{m\,p_{(i)}}{i}\le q
 \qquad\Longleftrightarrow\qquad
@@ -218,7 +234,7 @@ The right side of @eq-fdr-bh-line is a line through the origin with slope $q/m$ 
 6. `Return` $(b_1,\ldots,b_m)$. All entries are zero if $k=0$. `// report in gene order`{.algorithm-comment}
 :::
 
-Why the largest rank, rather than stopping at the first failure? The estimate $mt/R(t)$ does not increase steadily with $t$. A gene whose p-value sits just above its line may be followed closely by several more, and each extra selection divides the same estimated floor among more genes. BH judges the list as a whole, so a gene that fails its own inequality is still selected when a later rank passes. Because it searches for the last crossing, BH is called a *step-up* procedure.
+Don't stop at the first rank that fails. The next p-value might be only slightly larger, and the next cutoff is larger too. If that rank passes, we keep the whole list up to and including that gene. Looking for the last passing rank is why BH is called a *step-up* procedure.
 
 ```{.python .execute}
 #| label: code-fdr-bh
@@ -256,7 +272,14 @@ Suppose a screen of $m=10$ genes returned the values below, sorted by p-value. T
 | 9 | g08 | $-0.10$ | 0.5300 | 0.045 | no |
 | 10 | g06 | 0.05 | 0.8600 | 0.050 | no |
 
-Compare ranks 3 and 4. Stopping after three genes uses $t=0.018$, so the estimated number of null genes on the list is $mt=10\times0.018=0.18$ and the estimated false fraction is $0.18/3=0.060$, above the target. A fourth gene raises the threshold only to $0.019$, and $0.19/4=0.0475\le0.05$. Rank 4 passes and no later rank does, so $k=4$ and BH selects g07, g02, g09, and g04, including g09, which failed its own inequality.
+Look at ranks 3 and 4. Adding the fourth gene barely changes the cutoff, but now we're dividing by 4 instead of 3. Our estimates are
+$$
+\begin{aligned}
+\widehat{\mathrm{FDP}}(0.018)&=\frac{10\times0.018}{3}=\frac{0.18}{3}=0.060,\\
+\widehat{\mathrm{FDP}}(0.019)&=\frac{10\times0.019}{4}=\frac{0.19}{4}=0.0475.
+\end{aligned}
+$$
+The three-gene list misses the target of $0.05$. The four-gene list passes and no longer list does, so $k=4$. BH selects g07, g02, g09, and g04, including g09 even though it failed its own inequality.
 
 The same table gives three different lists: thresholding each gene at $0.05$ selects seven genes, Bonferroni at $0.05/10=0.005$ selects two, and BH at $q=0.05$ selects four.
 :::
@@ -325,7 +348,7 @@ On the screen, BH at $q=0.1$ selects 328 genes, 27 of them null, an FDP of $27/3
 
 ## Why Benjamini–Hochberg controls the FDR
 
-The derivation used an estimate of FDP; the theorem shows that the rule bounds the true FDR.
+We set our target at 10% and got about 8% false leads on one list. We could check that number because we simulated the data. What can we guarantee about the average over repeated experiments?
 
 ::: {#thm-benjamini-hochberg}
 ## Benjamini–Hochberg controls the FDR
@@ -335,22 +358,30 @@ $$
 $$
 :::
 
-The argument rests on a cancellation. When BH makes $R$ selections, it selects exactly the genes with $p_j\le Rq/m$: rank $R$ passes, and if a gene beyond rank $R$ also had $p_j\le Rq/m$, rank $R+1$ would pass too. A null gene $j$ therefore contributes $\mathbf 1[p_j\le Rq/m]/R$ to the FDP. If $R$ were a fixed number $k$, that contribution would average to $(kq/m)/k=q/m$. A longer list makes each null gene more likely to be selected, in exact proportion to how much it dilutes each false selection.
+If BH selects $R>0$ genes, they're exactly the ones with $p_j\le Rq/m$. Rank $R$ passes, and if one more gene met that cutoff, rank $R+1$ would pass too.
+
+Each selected null gene contributes $1/R$ to the FDP. Suppose for a moment we replace $R$ by a fixed number $k>0$ in both the cutoff and the denominator. A null gene has probability at most $kq/m$ of passing that cutoff, so its average contribution would be at most $(kq/m)/k=q/m$. The $k$ cancels.
+
+The tricky part is that the p-values themselves determine the list size. Under the independence assumption above we still get the same bound of $q/m$ per null gene. Adding over the $m_0$ null genes gives the result.
 
 ::: {.proof}
 Sketch. The FDP is a sum over null genes,
 $$
 \mathrm{FDP}=\sum_{j\in\mathcal N}\frac{\mathbf 1[p_j\le Rq/m]}{\max(R,1)},
 $$
-but $R$ depends on $p_j$. Let $R_j\ge1$ be the number of genes BH would select if $p_j$ were replaced by $0$, a number computed from the other p-values alone. If gene $j$ is selected, lowering $p_j$ to $0$ leaves the same genes in the first $R$ ranks and the p-values beyond rank $R$ unchanged, so $R_j=R$; conversely, if $p_j\le R_jq/m$, restoring $p_j$ from $0$ keeps the first $R_j$ ranks passing and cannot make a higher rank pass, so gene $j$ is selected with $R=R_j$. Hence gene $j$'s term is
+but $R$ depends on $p_j$. Let's temporarily replace $p_j$ by $0$ and call the new list size $R_j$. Now $R_j\ge1$ and only the other p-values determine its value.
+
+If gene $j$ was selected to begin with, lowering its p-value rearranges the first $R$ genes but leaves all later ranks alone. So $R_j=R$.
+
+Conversely, suppose $p_j\le R_jq/m$. When we put $p_j$ back, all $R_j$ genes on the new list still meet that cutoff. Rank $R_j$ therefore passes. Increasing a p-value can't make any higher rank pass, so $R=R_j$ and gene $j$ is selected. We can now rewrite its contribution as
 $$
 \frac{\mathbf 1[p_j\le Rq/m]}{\max(R,1)}=\frac{\mathbf 1[p_j\le R_jq/m]}{R_j}.
 $$
-Hold the other p-values fixed, so that $R_j=k$. By independence and calibration, the term averages to at most
+Hold the other p-values fixed. That fixes $R_j$ at some number $k$. Since the null p-value $p_j$ is independent of the others, knowing their values doesn't change its distribution. We can still use calibration, so the term averages to
 $$
 \frac{P(p_j\le kq/m)}{k}\le\frac{kq/m}{k}=\frac qm
 $$
-for every $k$. Summing over the $m_0$ null genes gives $\mathrm{FDR}\le m_0q/m$.
+for every $k$. The same bound holds when we average over the other p-values. Summing over the $m_0$ null genes gives $\mathrm{FDR}\le m_0q/m$.
 :::
 
 The theorem bounds an average over experiments. To see how much an individual list can vary, repeat the simulated screen 200 times with $m=2000$ genes, 200 of them changed, and record the realized FDP of each list.
@@ -387,23 +418,27 @@ ax.legend(loc="upper right")
 plt.show()
 ```
 
-The BH lists average an FDP of 0.084, a little below the bound $m_0q/m=0.09$, partly because permutation p-values are slightly conservative. Individual BH lists range from 0.025 to 0.160, while the lists from the unadjusted rule average 0.357. A lab that runs the experiment once gets one draw from the blue histogram, not its mean.
+The BH lists average an FDP of 0.084, a little below the bound $m_0q/m=0.09$, partly because the permutation p-values are slightly *conservative*. Under the null we get small p-values a little less often than the bound allows. Individual BH lists range from 0.025 to 0.160, while the lists from the unadjusted rule average 0.357. A lab that runs the experiment once gets one draw from the blue histogram, not its mean.
 
 ::: {.callout-note title="Key idea"}
-BH selects the longest list whose estimated false fraction $m\,p_{(k)}/k$ is at most $q$. It guarantees that false discoveries make up at most a fraction $q$ of the list on average over repeated experiments.
+BH selects the longest list whose estimated false fraction $m\,p_{(k)}/k$ is at most $q$. Under the calibration and independence assumptions above, false discoveries make up at most a fraction $q$ of the list on average over repeated experiments.
 :::
 
 ## What a controlled list does and does not say
 
-The FDR describes a list, not a gene. Selecting four genes at $q=0.05$ in @exm-bh-ten-genes does not mean that $0.2$ of them are false, nor that each has a 5% chance of being false: the evidence against the null is far stronger for g07 than for g09, which entered only because g04 followed it. An unselected gene is not shown to be unchanged either. Gene g05 missed the list, yet its estimate $\widehat\Delta=2.10$ is the largest in the table, and more cultures might have put it on the list.
+In @exm-bh-ten-genes we selected four genes at $q=0.05$. What would $4\times0.05=0.2$ tell us? We can't have $0.2$ false discoveries on this list. The FDR describes an average over repeated lists. It doesn't give each gene a 5% chance of being a false lead either. The evidence against the null is much stronger for g07 than for g09, which made it in only because g04 followed it.
 
-A small p-value also does not mean a large change. Gene g07 has the strongest evidence but an estimated change of $0.15$ $\log_2$ units, about 11%; its cultures vary so little that a small shift is easy to detect. Such genes sit high and near the center of the volcano plot in @fig-fdr-screen. Follow-up lists are therefore usually filtered on both axes, requiring evidence that the change is real and a change large enough to matter for the biological question. The FDR guarantee covers the BH list itself; a shortlist filtered afterward by effect size is a further choice that the theorem does not cover.
+Look at g05. It missed the list despite having the largest effect estimate in the table, $\widehat\Delta=2.10$. We can't conclude it's unchanged. With more cultures we might have had enough evidence to include it.
 
-Real screens need care with the theorem's assumptions. BH takes each p-value at face value, so the confounded batches and pseudoreplication of Lesson 17, which make null p-values too small across the board, void the guarantee; no list-level procedure repairs a miscalibrated test. Independence is the second assumption. Co-regulated genes rise and fall together, so their p-values are dependent. BH still controls the FDR under a form of positive dependence that covers many such cases, and a more conservative variant works under any dependence [@benjamini2001], but strong dependence makes the realized FDP vary more from run to run.
+A small p-value also does not mean a large change. Gene g07 has the strongest evidence but an estimated change of $0.15$ $\log_2$ units, about $2^{0.15}-1\approx 11\%$. Its cultures vary so little that we can detect even this small shift. Such genes sit high and near the center of the volcano plot in @fig-fdr-screen.
+
+We'd usually like evidence of a change *and* a change large enough to matter biologically. If we shorten the BH list by keeping only the largest effects, the theorem still applies to the original list. It gives us no such guarantee for the shorter one.
+
+Before trusting a real screen, check the theorem's two assumptions. First, BH takes each p-value at face value. If confounded batches or pseudoreplication from Lesson 17 make null p-values too small, the guarantee is gone. BH can't fix a miscalibrated test.
+
+The second assumption is independence. Co-regulated genes can rise and fall together, so their p-values can move together too. BH still controls the FDR under a form of positive dependence that covers many such cases, and a stricter variant works under any dependence [@benjamini2001]. Even so, strong dependence can make the realized FDP vary more widely from one run to the next.
 
 Finally, the design must be able to produce small p-values: with Lesson 17's three cultures per condition every permutation p-value is at least $0.1$, so BH at $q=0.05$ selects nothing however many genes are tested.
-
-Every comparison so far began from labels we assigned, treated or control. Lesson 19 turns to cells and samples that arrive without labels and asks which of them belong together.
 
 ## Exercises
 

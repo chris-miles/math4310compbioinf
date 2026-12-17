@@ -23,11 +23,13 @@ cf.use_style()
 
 ## From sequences to ancestral changes
 
-Sequencing gives present-day DNA strings, while the ancestral sequences that connect them are usually unknown. Suppose two sampled organisms carry A and two carry G at a corresponding position. Did one change between A and G separate two ancestral groups, or did the same change occur on different branches? The same question arises for whole traits. Compeau and Pevzner recount a 2003 study of winged and wingless stick insects: on the tree built from their DNA sequences, wings had been lost and regained several times, against the long-held view that a lost wing does not return [@compeau2015]. The answer depends on the evolutionary tree and on the states assigned to its ancestors.
+Suppose two organisms have A and two have G at the same position in a gene. Could a single change explain all four letters? Or did the same change happen on different branches? We've sequenced the four organisms, but we don't know which bases their ancestors had.
 
-To compare a gene across organisms, we use a supplied alignment of corresponding sequences: each row belongs to a sampled organism and each column represents a proposed corresponding position. A column is also called a *site*, and its base is a *character state*. Lesson 13 reduced these observations to pairwise distances, which forgets where two sequences differ and says nothing about the ancestral sequences. Here we retain the letters at each site and ask how many changes are needed to explain them on a candidate tree. This keeps the evidence about which sites support a proposed relationship and which require repeated changes, and it proposes a base for every ancestor [@compeau2015].
+You can ask the same question about a trait. For instance, how many times did stick insects lose their wings? A 2003 study described by Compeau and Pevzner used a tree built from DNA sequences. On that tree, stick insects appeared to have lost *and regained* wings several times, contrary to the long-held view that once lost, wings don't come back [@compeau2015]. The answer depends on the tree and on which ancestors we think had wings.
 
-We observe the leaf sequences, not the sequences at ancestral branching points. For a candidate tree, we will assign bases to its internal nodes to minimize the number of changes across edges. This is the *fixed-tree* or *small parsimony* problem. Comparing the best scores across different trees is a second problem. Keeping them separate lets us understand what the algorithm guarantees [@durbin1998, pp. 174–176].
+We'll work with an alignment of the same gene across organisms. Each row is one organism. Each column, or *site*, lines up positions we think correspond. The base we see there is the *character state*. In Lesson 13 we counted differences between pairs of sequences. Once we have just the counts, we've lost track of which sites favor a particular tree and which would require repeated changes. This time we'll keep the letters [@compeau2015].
+
+Let's start with a tree someone gives us. What bases could we put at the internal nodes (the ancestors) to explain the bases at the leaves with as few changes as possible? This is the *fixed-tree* or *small parsimony* problem. Once we know how to score one tree, we can compare different trees [@durbin1998, pp. 174–176].
 
 ## The data and the objective
 
@@ -42,7 +44,7 @@ Use this synthetic two-site alignment throughout:
 
 A *taxon* here is simply one named sampled organism or group. We assume every entry is an unambiguous DNA base; gaps and uncertain bases are excluded from this example.
 
-The candidate tree pairs a with b and c with d. Write it as $ ((a,b),(c,d)) $. Let u join a and b, v join c and d, and r join u and v. This specifies the *topology*, or branching pattern. No numerical evolutionary branch lengths are supplied.
+The candidate tree pairs a with b and c with d. Write it as $((a,b),(c,d))$. Let u join a and b, v join c and d, and r join u and v. This specifies the *topology*, or branching pattern. No numerical evolutionary branch lengths are supplied.
 
 @fig-fitch-competing-ancestors shows why both the tree and the ancestral assignments matter. At site 1, pairing the two A-bearing samples together and the two G-bearing samples together admits one change. Pairing each A-bearing sample with a G-bearing sample requires at least one change in each pair. We first solve the ancestral-assignment problem for a supplied tree, then use its score to compare these arrangements.
 
@@ -111,13 +113,27 @@ Every substitution costs one, regardless of its type or direction. Sites can be 
 
 Fewer changes is a modeling preference, not a law of evolution, and an inferred ancestral base is an optimal explanation under this objective rather than a sequenced ancestor.
 
-The node r gives the algorithm a direction in which to process the tree. Under this symmetric cost, inserting a root on any edge leaves the minimum score unchanged: for edge endpoint states $s$ and $s'$, minimizing $\mathbf1\{s\ne t\}+\mathbf1\{t\ne s'\}$ over an inserted state $t$ gives $\mathbf1\{s\ne s'\}$. Thus this objective alone cannot identify the biological root or date a divergence.
+We put a root at r so we know which way to work through the tree. Does it matter where we put it? Suppose we insert a root with base $t$ on an edge with endpoints $s$ and $s'$. If the endpoints agree, give the root that same base. If they differ, choosing either one costs one change. We can't get zero since the bases at the two ends differ.
+
+In either case the edge contributes
+$$
+\min_t\big(\mathbf1\{s\ne t\}+\mathbf1\{t\ne s'\}\big)
+=\begin{cases}
+0 & s=s',\\
+1 & s\ne s'.
+\end{cases}
+$$
+That's just the original edge cost $\mathbf1\{s\ne s'\}$. We can't use the score to locate the biological root or date a split.
 
 ## Fitch's recurrence
 
-With $N$ leaves, a rooted binary tree has $N-1$ internal nodes, so enumerating ancestral bases tries $4^{N-1}$ assignments at each site. Choosing one base too early can also lose an optimum. If a pair of leaves has A and C, either A or C at their parent costs one change; the rest of the tree may decide which choice is useful. We retain both possibilities until that context is available.
+Our four samples have three ancestors to label. That's $4\times4\times4=64$ choices at just one site. For $N$ leaves, imagine building the tree as we did last time. Each merge creates one internal node and reduces the number of groups by one. Getting from $N$ groups to one takes $N-1$ merges, so we'd have to try $4^{N-1}$ assignments per site.
 
-For each node v, store its subtree minimum $c_v$ and a set $S_v$ of states attaining that minimum *at the root of that subtree*. At a leaf with observed base b, set $S_v=\{b\}$ and $c_v=0$. For an internal node with children u and w, use
+Instead, look at site 2 for c and d. One has C and one has T. Which base should we give their parent? C and T each cost us one change, and we haven't looked at the rest of the tree yet. Let's keep both.
+
+At each node v, look at the *subtree* consisting of v and everything below it. Keep the minimum cost $c_v$ for this subtree and the set $S_v$ of bases we could put at v for that cost. A leaf with observed base b has $S_v=\{b\}$ and $c_v=0$.
+
+For a parent v, first look for bases its children u and w have in common (the intersection $S_u\cap S_w$). If there are none, keep all the bases in either set (the union $S_u\cup S_w$). In symbols,
 $$
 (S_v,c_v)=
 \begin{cases}
@@ -125,9 +141,9 @@ $$
 (S_u\cup S_w,\;c_u+c_w+1),&S_u\cap S_w=\varnothing.
 \end{cases}
 $$
-An intersection means both children can use the same state without adding a change. Disjoint sets require a change; their union records the parent choices that attain the new minimum. Process children before their parent, a *postorder* traversal. The final answer is $c_r$.
+With a shared base, both children and their parent can use it at no extra cost. Otherwise we need one change, as for the C and T above. The symbol $\varnothing$ means the empty set. Work from children to parent (a *postorder* traversal) until we have the score $c_r$ at the root.
 
-Why is a set enough when there are four possible bases and many ancestral assignments? What the parent needs is the cost of attaching to the solved subtree. Suppose a subtree rooted at v has minimum cost $c_v$ and minimizing root states $S_v$. If its parent has fixed state $t$, the minimum cost of the subtree **including its edge to that parent** is
+You might expect to keep a separate cost for each of the four bases at v. Why is one set enough? Suppose the parent has base $t$. If $t\in S_v$, we can use $t$ at v too, for no change on the edge. Otherwise every base in $S_v$ costs one change on that edge. Choosing a base outside $S_v$ already costs at least one extra change inside the subtree. So the minimum cost **including the edge to the parent** is
 $$
 c_v+\mathbf 1\{t\notin S_v\}.
 $$ {#eq-fitch-attachment}
@@ -154,7 +170,7 @@ For a binary tree and the equal-cost objective, the recurrence returns the minim
 :::
 
 ::: {.proof}
-Sketch. Induct on subtrees; a leaf's set and zero cost are correct. Let v have children u and w with correct pairs, and fix a state $t$ at v. The two child subtrees can then be optimized independently, and @eq-fitch-attachment gives the best cost with $z_v=t$:
+Work up from the leaves, where the set contains the observed base and the cost is zero. Suppose we've checked the pairs for both children u and w of v. The only way a choice on one side can affect the other is through the base at v. Fix that base at $t$ and we can minimize the two costs separately. By @eq-fitch-attachment the best cost with $z_v=t$ is
 $$
 c_v(t)=c_u+c_w+\mathbf 1\{t\notin S_u\}+\mathbf 1\{t\notin S_w\}.
 $$
@@ -174,14 +190,18 @@ since a state outside both disjoint sets pays two. This is the recurrence for bo
 ## Fitch sets on $((a,b),(c,d))$
 At site 1, a and b both have A, so $S_u=\{A\}$ and $c_u=0$. Similarly $S_v=\{G\}$ and $c_v=0$. These sets are disjoint, so $S_r=\{A,G\}$ and $c_r=1$. Assigning A to r and u, and G to v, places the one change on r–v; G at the root works equally well.
 
-At site 2, $S_u=\{C\}$ with cost zero. The C/T pair under v gives $S_v=\{C,T\}$ with cost one, and keeping both states now pays off. The root intersection is $\{C\}$, so the total stays at one: assign C to all three internal nodes, and only the edge to d changes. Had we fixed v to T, the best total would be two: one change on v–c and another between v and the C-bearing subtree under u. Adding the two sites gives alignment score two.
+At site 2, $S_u=\{C\}$ with cost zero. Remember the C and T we kept at v? Either one costs us a single change below v. Now we can see why we wanted both. Since $\{C\}\cap\{C,T\}=\{C\}$, we can assign C to all three internal nodes. Only the edge to d changes.
+
+Had we chosen T at v, we'd need two changes, one on the edge to c and another somewhere on the path from v to u. With C we have just one, giving a total score of two for the two sites.
 :::
 
 ### Reconstructing one ancestral assignment
 
-Choose any state in the root set. Move from parent to child: if the parent's chosen state belongs to the child set, reuse it; otherwise choose any state from that set and pay one edge change. Continue to the leaves. By @eq-fitch-attachment, each step adds exactly the change it pays for, so this procedure attains the score.
+At site 1 the root set was $\{A,G\}$. We can pick either base. If we pick A, how do we fill in the rest of the tree? Work back down from the root. At each child, keep the parent's base if it's in the child's set. Otherwise pick any base from that set and count one change. Continue to the leaves. By @eq-fitch-attachment this recovers one assignment with the minimum score.
 
-The sets describe minima for isolated subtrees. To see why this matters, change the leaf bases to $a=A$, $b=C$, $c=G$, $d=G$. Now $S_u=\{A,C\}$ with cost 1, $S_v=\{G\}$ with cost 0, and the full tree costs 2. Choosing $r=v=G$ and $u=A$ pays on the edges u-to-b and r-to-u. Choosing $r=u=v=G$ instead pays on u-to-a and u-to-b, still totaling 2, even though $G\notin S_u$. The extra change inside u's subtree saves a change above it. Fitch reconstruction supplies one optimum; finding all optimal ancestral assignments requires the state-conditioned costs described by weighted parsimony [@durbin1998].
+Does every optimal assignment have to use a base in $S_u$ at u? Change the leaves to $a=A$, $b=C$, $c=G$, and $d=G$. Now $S_u=\{A,C\}$ with cost 1, $S_v=\{G\}$ with cost 0, and the full tree costs 2. Picking $r=v=G$ and $u=A$ gives changes on u-to-b and r-to-u.
+
+Try $r=u=v=G$ anyway, even though $G\notin S_u$. Count the changes. We have one on u-to-a and one on u-to-b, still totaling 2. The extra change inside u's subtree saves a change above it. Each Fitch set describes an isolated subtree, so this reconstruction can miss some optimal assignments. We can find them all by keeping the cost for each possible base as in weighted parsimony [@durbin1998].
 
 ## A runnable scorer and reconstruction
 
@@ -307,7 +327,7 @@ A rooted binary tree with $N$ leaves has $2N-1$ nodes. With the fixed four-base 
 
 ## Scoring trees versus searching for a tree
 
-Four named leaves have three unrooted binary topologies, described by their splits into pairs. Score the same alignment on each:
+We needed two changes across the two sites on our tree. Could we get away with fewer by pairing a with c instead of b? Since moving the root doesn't affect the score, we can try all three unrooted binary trees, one for each choice of a's partner. Each splits the leaves into two pairs. Here are the scores for the same alignment.
 
 | split | site 1 | site 2 | total |
 |---|---:|---:|---:|
@@ -315,7 +335,9 @@ Four named leaves have three unrooted binary topologies, described by their spli
 | ac \| bd | 2 | 1 | 3 |
 | ad \| bc | 2 | 1 | 3 |
 
-For ac \| bd, both child pairs contain A and G at site 1. Each pair costs one; their root sets intersect, so the total is two. Site 2 costs one on every topology because T occurs only at d: putting C at every internal node and changing the edge to d always works. This site contributes changes but no preference among these splits. Site 1 drives the preference for ab \| cd.
+On ac \| bd, both pairs mix A and G at site 1, so each costs one and sends $\{A,G\}$ to the root. Those sets intersect, giving a total of two.
+
+At site 2, T appears only at d. Putting C at every internal node and changing only the edge to d works on every topology. Site 2 adds one change to every split without favoring any of them. It's site 1 that favors ab \| cd.
 
 ```{.python .execute}
 #| label: code-fitch-three-trees
@@ -336,7 +358,9 @@ for a, b, c, d in splits:
     print(f"{a}{b}|{c}{d}", total)
 ```
 
-This exhaustive comparison is feasible for four taxa. How many trees would we have to score for $N$ named taxa? Let $U(N)$ count the unrooted binary trees. There is one tree on three leaves, and an unrooted binary tree with $N-1$ leaves has $2N-5$ edges. Attaching leaf $N$ to the middle of any one of those edges gives a different tree on $N$ leaves, and removing leaf $N$ from a tree on $N$ leaves undoes exactly one such attachment. Therefore
+We could try all three trees. What if we had five leaves? Start with one of our four-leaf trees. There are four edges leading out to the leaves and one joining the two pairs, so we have five places to attach the new leaf. That gives $3\times5=15$ trees.
+
+In general let $U(N)$ count unrooted binary trees with $N$ named leaves. We start with one tree on three leaves and three edges. Each time we split an edge and attach a new leaf we gain two edges. By the time we have $N-1$ leaves we have $3+2(N-4)=2N-5$ edges to choose from. We haven't missed or double-counted any trees, since removing leaf $N$ and rejoining the split edge undoes exactly one attachment. Thus
 $$
 U(N)=(2N-5)\,U(N-1),\qquad U(3)=1,
 \qquad\text{so}\qquad

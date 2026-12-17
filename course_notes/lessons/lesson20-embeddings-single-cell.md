@@ -27,7 +27,9 @@ cf.use_style()
 
 ## Seeing the cells inside a tissue
 
-A mouse retina contains rods, cones, bipolar cells, and several other neuron and support-cell classes, each with a different role in turning light into a nerve signal. A bulk RNA measurement grinds the tissue together and reports one average profile, so it cannot say which genes are used by which cells. Single-cell RNA sequencing measures RNA separately in each of thousands of cells. @fig-single-cell-retina-atlas shows the kind of picture such an experiment produces: 44,808 retina cells measured by the droplet method Drop-seq [@macosko2015], each drawn as a dot, positioned by a method called t-SNE, and colored by the cell class the original study assigned.
+Suppose we find a gene that's highly expressed in a mouse retina. Which cells are making all that RNA? The retina contains rods, cones, bipolar cells and several other kinds of neurons and support cells, each with a different role in turning light into a nerve signal. A bulk measurement averages over all of them.
+
+Single-cell RNA sequencing measures RNA separately in thousands of cells. Each dot in @fig-single-cell-retina-atlas is one of 44,808 cells measured with a method called Drop-seq [@macosko2015]. The colors tell us which cell class the original study assigned. A method called t-SNE decided where to put the dots.
 
 ::: {#fig-single-cell-retina-atlas .course-figure}
 
@@ -37,13 +39,17 @@ A t-SNE embedding of 44,808 mouse retina cells from a Drop-seq experiment, color
 
 :::
 
-Reading such a picture requires knowing how the experiment turned cells into numbers and how the method turned those numbers into positions. Lesson 19 compared cells through distances and neighbor graphs; t-SNE uses the same neighbor relationships to place every cell in the plane, and some features of the result are evidence about the cells while others are not.
+Look at the rods and cones. What did we measure that put them in separate groups? And does the size of the gap between them mean anything? To answer those questions we'll need to know how we got a list of numbers for each cell and how t-SNE uses the neighbor relationships from Lesson 19 to draw the picture.
 
 ### From droplets to a count matrix
 
-In Drop-seq, a microfluidic device encloses single cells with single beads in nanoliter droplets. Each bead carries many DNA capture strands. All strands on one bead share a *cell barcode* sequence that differs between beads, and each strand also carries its own random *unique molecular identifier* (UMI). Inside a droplet the cell bursts, its messenger RNA sticks to the bead's strands, and copying each captured RNA into DNA attaches the barcode and one UMI to it. The droplets are then broken, and everything is amplified and sequenced together [@macosko2015].
+In Drop-seq, fluid moves through tiny channels to form droplets just a few billionths of a liter in volume. We'd like one cell and one bead in each droplet. Each bead carries many DNA capture strands. All strands on one bead share a *cell barcode* sequence that differs between beads, and each strand also carries its own random *unique molecular identifier* (UMI).
 
-Each read therefore records a gene (by matching to gene sequences, as in Lesson 15), a cell (by its barcode), and a captured molecule (by its UMI). Amplification makes many reads from one molecule, all sharing barcode, gene, and UMI, so counting distinct UMIs rather than reads counts molecules. @fig-single-cell-barcode-counts follows two toy cells through this bookkeeping. Cell A contributes three molecules from gene 1 and one from gene 2, cell B the reverse, and their average row $(2,2)$ would hide both patterns.
+Inside a droplet the cell bursts, its messenger RNA sticks to the bead's strands, and copying each captured RNA into DNA attaches the barcode and one UMI to it. The droplets are then broken, and everything is amplified and sequenced together [@macosko2015].
+
+Once we've mixed everything together, how do we know what came from where? We can match a read to a gene as in Lesson 15. Its barcode tells us which cell it came from. What about the UMI? Amplification gives us many copies of a molecule, all with the same UMI. For a given gene in a given cell, counting distinct UMIs gives us an estimate of how many molecules we captured.
+
+In @fig-single-cell-barcode-counts, cell A contributes three molecules from gene 1 and one from gene 2. Cell B does the reverse. If all we had was the average row $(2,2)$, we'd miss both patterns.
 
 ```{.python .execute}
 #| label: fig-single-cell-barcode-counts
@@ -65,11 +71,13 @@ The result is a count matrix $C\in\mathbb Z_{\geq0}^{n\times p}$, where $C_{ij}$
 
 ### Why most entries are zero
 
-A cell yields relatively few captured molecules, spread over thousands of genes. Recall Lesson 16's model $\mathbb E[C_{ij}\mid L_i]=L_i\rho_{ij}$, with $L_i=\sum_jC_{ij}$ the cell's total and $\rho_{ij}$ the expected fraction from gene $j$. Suppose the cell holds $N$ copies of gene $j$'s RNA and each is captured independently with small probability $q$. Then no copy is captured with probability
+Suppose we see a zero for gene $j$ in cell $i$. Was the gene off, or did we miss its RNA? We're spreading relatively few captured molecules over thousands of genes. In Lesson 16's model, if we capture $L_i=\sum_j C_{ij}$ molecules and expect a fraction $\rho_{ij}$ from gene $j$, we'd expect $\mathbb E[C_{ij}\mid L_i]=L_i\rho_{ij}$ of them from that gene.
+
+Suppose the cell holds $N$ copies of gene $j$'s RNA and each is captured independently with small probability $q$. We miss one copy with probability $1-q$. To get a zero we have to miss *all* $N$ copies, so we multiply
 $$
 (1-q)^N=e^{N\ln(1-q)}\approx e^{-Nq}=e^{-m},
 $$
-where $m=Nq$ is the expected count and we used $\ln(1-q)\approx-q$. A gene expected to supply one molecule in a thousand, in a cell with $L_i=300$, has $m=0.3$ and reads zero with probability $e^{-0.3}\approx0.74$. A zero, then, usually says that the expected count was small, not that the gene was off. Such sampling zeros are often called *dropouts*.
+where $m=Nq$ is the expected count and we used $\ln(1-q)\approx-q$. Suppose this gene accounts for one molecule in a thousand and we capture 300 molecules. Then $m=300(1/1000)=0.3$. Even with the gene on, we'd record a zero about $e^{-0.3}\approx 74\%$ of the time. These sampling zeros are often called *dropouts*.
 
 To have data with a known answer, we simulate an experiment. Six cell types share a baseline profile over $p=300$ genes. Types 1 to 4 each raise their own block of 12 marker genes eightfold; types 5a and 5b share a fifth block and differ only in four genes each. The types have 150, 80, 50, 40, 20, and 20 cells, every cell has the same amount of random variation around its type's profile, and each captures about 300 molecules by the independent-capture model.
 
@@ -129,11 +137,15 @@ In @fig-single-cell-count-heatmap the marker blocks form a diagonal pattern, but
 
 ## From counts to a cell-by-cell comparison
 
-As in Lesson 16, we first put cells on a common scale:
+We might capture twice as many molecules from one cell as from another. As in Lesson 16, we can put the cells on a common scale by using each gene's fraction of the total. We take logs to keep a few very large counts from dominating the comparison.
 $$
 X_{ij}=\log_2\!\Bigl(1+10^4\,\frac{C_{ij}}{L_i}\Bigr).
 $$
-The factor $10^4$ replaces the per-million factor used for bulk samples because a cell has only hundreds to thousands of molecules. We then center the columns to form $Z$ and keep the first $r=20$ PCA components. Cell $i$ is represented by its score vector $t_i=z_iV_r\in\mathbb R^{r}$, the $r$-direction version of Lesson 15's score $t_i=z_iv$, and distances $d_{ij}=\|t_i-t_j\|$ define its neighbors. (Lesson 19 wrote $x_i$ for whatever representation was chosen.)
+We use $10^4$ here in place of the million we used for bulk samples, since a cell yields only hundreds to thousands of molecules.
+
+To decide which cells are neighbors, let's center the columns to form $Z$ and keep the first $r=20$ principal components. We're hoping the genes that vary together tell us more about cell type than the fluctuations in thousands of individual counts.
+
+In Lesson 15 we computed one score $t_i=z_iv$. Here we do it in 20 directions at once, giving $t_i=z_iV_r\in\mathbb R^r$. We use $d_{ij}=\|t_i-t_j\|$ to find neighbors, with $t_i$ playing the role of $x_i$ in Lesson 19.
 
 ```{.python .execute}
 #| label: code-single-cell-pca
@@ -152,7 +164,9 @@ print("explained by PC1-PC5:", np.round(explained[:5], 3))
 
 Of the simulated counts, 65.4% are zero. The first five PCs explain 4.7%, 3.8%, 2.4%, 2.2%, and 1.8% of the variance. Five expression programs raise disjoint gene blocks, so the type means differ along about five directions of comparable size. A PCA plot shows two of them, and types separated only along the other three land on top of each other, as in panel A of @fig-single-cell-embeddings below. Most of the remaining variance is sampling noise spread over all 300 genes.
 
-The 20 scores still recognize the types: on average 92% of each cell's ten nearest neighbors in $\mathbb R^{20}$ share its type (computed later). The information is in the neighbor relationships, and a linear projection to the plane discards it. We therefore seek points $y_1,\ldots,y_n\in\mathbb R^2$, an *embedding* $Y\in\mathbb R^{n\times2}$, that keep each cell's near neighbors close while letting large distances distort.
+Do we lose the distinction between cell types when we do PCA? Try using all 20 scores. On average, 92% of each cell's ten nearest neighbors in $\mathbb R^{20}$ share its type (we'll check this below). We lost information when we stopped at two scores for the picture.
+
+We'd like to draw one point $y_i\in\mathbb R^2$ per cell and keep those neighbors close together. We'll let larger distances change. The matrix $Y\in\mathbb R^{n\times2}$ of these points is called an *embedding*.
 
 ## Neighbor probabilities
 
@@ -168,9 +182,22 @@ $$
 The *perplexity* of row $i$ is $\operatorname{Perp}_i=\exp\bigl(-\sum_{j}p_{j\mid i}\ln p_{j\mid i}\bigr)$, with $0\ln0=0$. The *joint neighbor probabilities* are $p_{ij}=(p_{j\mid i}+p_{i\mid j})/(2n)$.
 :::
 
-Read $p_{j\mid i}$ as two operations: weight every other cell by a Gaussian function of its distance from cell $i$, then divide by the total so the row sums to one. Perplexity converts a row into an effective number of neighbors. A row with probability $1/k$ on each of $k$ cells has $-\sum_jp_{j\mid i}\ln p_{j\mid i}=\ln k$, so its perplexity is $k$; a row concentrated on one cell has perplexity near one.
+To get $p_{j\mid i}$, give each cell other than $i$ a weight that decreases with distance (the Gaussian in the numerator). Divide by the total weight so the row sums to one.
 
-t-SNE fixes a target perplexity, typically between 5 and 50, and chooses each $\sigma_i$ so that every row reaches it. A cell in a dense region gets a small $\sigma_i$ and a cell in a sparse region a large one. Perplexity thus plays the role of $k$ in a neighbor graph, and the per-cell bandwidth deliberately divides out differences in local density. The joint probability combines both directions of choice, as Lesson 19's union rule kept an edge if either cell chose the other, and the divisor $2n$ makes all $p_{ij}$ sum to one.
+Perplexity tells us how many neighbors we effectively have. Try giving each of $k$ cells the same probability $1/k$. Then
+$$
+-\sum_j p_{j\mid i}\ln p_{j\mid i}=-k\,\frac1k\ln(1/k)=\ln k,
+$$
+so taking the exponential gives us back $k$. If almost all the probability goes to one cell, the perplexity is close to one.
+
+t-SNE fixes a target perplexity, typically between 5 and 50, and tunes each $\sigma_i$ to reach it. A cell in a dense region gets a small $\sigma_i$ and a cell in a sparse region gets a large one, so it takes roughly the same number of neighbors to account for the probability in either case. So we've deliberately smoothed out differences in how densely the cells were packed. Perplexity plays a role much like $k$ in Lesson 19.
+
+Why divide by $2n$ in $p_{ij}$? We're combining both directions of choice. Each of the $n$ rows sums to one, and we count the same entries again in reverse order. Summing over ordered pairs gives
+$$
+\sum_{i\ne j}p_{ij}
+=\frac{\sum_{i\ne j}p_{j\mid i}+\sum_{i\ne j}p_{i\mid j}}{2n}
+=\frac{n+n}{2n}=1.
+$$
 
 ::: {#exm-tsne-three-cells}
 ## Three cells on a line
@@ -182,7 +209,7 @@ Place cells at $t=0,1,3$ and, to compute by hand, fix $\sigma_i=1$ instead of ca
 | 2 | 0.818 | 0 | 0.182 |
 | 3 | 0.076 | 0.924 | 0 |
 
-Symmetrizing gives $p_{12}=(0.982+0.818)/6=0.300$, $p_{23}=(0.182+0.924)/6=0.184$, and $p_{13}=0.016$. Each unordered pair appears twice in the sum over $i\ne j$, and $2(0.300+0.184+0.016)=1$.
+Combining both directions gives $p_{12}=(0.982+0.818)/6=0.300$, $p_{23}=(0.182+0.924)/6=0.184$, and $p_{13}=0.016$. Each unordered pair appears twice in the sum over $i\ne j$, and $2(0.300+0.184+0.016)=1$.
 :::
 
 Cell 3's nearest cell is two units away, yet it gives that cell 92% of its probability: neighbor probabilities are relative to each cell's surroundings. For a cell with unequal distances to its neighbors, increasing $\sigma_i$ makes its probabilities more uniform and raises its perplexity. This gives a direction for adjusting a trial bandwidth.
@@ -261,13 +288,15 @@ The hand-calculated row for cell 1 has perplexity $1.09$, or about one effective
 
 ## Placing cells in the plane
 
-To choose the display points $y_i$, t-SNE describes the plane with similar probabilities but a different kernel:
+Now we have to score a proposed picture. Put cell $i$ at $y_i$ and turn the distances on the page into probabilities $q_{ij}$. We'll use a different rule (or *kernel*) to convert distance into a weight,
 $$
 q_{ij}=\frac{w_{ij}}{\sum_{k\ne l}w_{kl}},
 \qquad w_{ij}=\frac{1}{1+\|y_i-y_j\|^2}\quad(i\ne j),
 \qquad q_{ii}=0.
 $$
-First compute a similarity $w_{ij}$ for every pair of display points, then normalize over all ordered pairs. This kernel decays like $\|y_i-y_j\|^{-2}$, far more slowly than a Gaussian, and the heavy tail addresses a shortage of room. In 20 dimensions a cell can have dozens of cells at moderate, nearly equal distances, which the plane cannot reproduce. With a slowly decaying kernel, moderately distant pairs can be pushed well apart at little cost, which opens gaps between groups [@vandermaaten2008].
+We compute $w_{ij}$ for each pair of dots and normalize over all ordered pairs. Why change the formula for similarity? In 20 dimensions we can have dozens of cells about equally far from one another. Try arranging even four dots in the plane so *all six* distances are the same.
+
+We need some room to spread the dots out. At distance $d=3$, the Gaussian weight with $\sigma_i=1$ was $e^{-9/2}\approx0.011$. Here we get $1/(1+3^2)=0.1$. For large $d$, this weight falls off like $1/d^2$, much more slowly than the Gaussian. To get the same moderate weight, we can now put the dots farther apart on the page. Gaps can open up between groups [@vandermaaten2008].
 
 ::: {#def-tsne-cost}
 ## t-SNE embedding
@@ -279,9 +308,13 @@ $$
 $$
 :::
 
-$\mathcal C$, called the Kullback-Leibler divergence, is zero when every $q_{ij}=p_{ij}$. Each term is weighted by $p_{ij}$. Input neighbors have large $p_{ij}$, and placing them far apart makes $q_{ij}$ small and the term large. When $p_{ij}\approx0$ the term is negligible wherever the two cells sit. Crowding unrelated cells together is penalized only indirectly: because the $q_{ij}$ sum to one, probability spent on unrelated pairs is taken from neighbor pairs.
+We call $\mathcal C$ the *Kullback-Leibler divergence*. When $q_{ij}=p_{ij}$ for every pair, each log ratio is $\ln 1=0$. What if we put two close neighbors far apart? Then $p_{ij}$ is large and $q_{ij}$ is small, so $p_{ij}\ln(p_{ij}/q_{ij})$ is large.
 
-Continuing @exm-tsne-three-cells, try $y=(0,1,3)$, a copy of the input. The kernel values for pairs 12, 13, and 23 are $1/2$, $1/10$, and $1/5$, which total $1.6$ over ordered pairs, so $q_{12}=0.3125$, $q_{13}=0.0625$, and $q_{23}=0.125$. The pair terms are $0.300\ln(0.300/0.3125)=-0.0122$, $0.016\ln(0.016/0.0625)=-0.0218$, and $0.184\ln(0.184/0.125)=0.0712$; counting each pair twice gives $\mathcal C\approx0.074$. Using the same rounded probabilities, we can compare three changes to the placement.
+Putting two unrelated cells together has a less direct effect. Their $p_{ij}$ is near zero, so their own term usually contributes very little. But all the $q_{ij}$ have to sum to one. Giving more probability to this pair leaves less for neighbors.
+
+Continuing @exm-tsne-three-cells, let's test a direct copy of the input, $y=(0,1,3)$. Since the display uses a different kernel from the input, $q_{ij}$ won't match $p_{ij}$ exactly, so expect a small positive cost. The kernel values for pairs 12, 13, and 23 are $1/2$, $1/10$, and $1/5$, so the sum over *ordered* pairs is $2(1/2+1/10+1/5)=1.6$. Dividing by this gives $q_{12}=0.3125$, $q_{13}=0.0625$, and $q_{23}=0.125$.
+
+Their pair terms are $0.300\ln(0.300/0.3125)=-0.0122$, $0.016\ln(0.016/0.0625)=-0.0218$, and $0.184\ln(0.184/0.125)=0.0712$. Summing over ordered pairs counts each one twice, giving $\mathcal C\approx0.074$. Using those same rounded probabilities, we can now change the placement three ways and watch what happens to $\mathcal C$.
 
 ```{.python .execute}
 #| label: code-single-cell-cost
@@ -318,13 +351,19 @@ Doubling every distance raises the cost slightly. Swapping cells 2 and 3 moves c
 
 ### How the cost moves the points
 
-To minimize $\mathcal C$ we follow its gradient [@vandermaaten2008]:
+Suppose we move one dot a little to the right. Does the cost go up or down? The derivative with respect to its horizontal coordinate tells us. We can ask the same question vertically. These two derivatives make up the *gradient* with respect to $y_i$. For t-SNE the result is [@vandermaaten2008]
 $$
 \frac{\partial\mathcal C}{\partial y_i}=4\sum_{j\ne i}\bigl(p_{ij}-q_{ij}\bigr)\,w_{ij}\,(y_i-y_j).
 $$ {#eq-tsne-gradient}
-Gradient descent moves $y_i$ against this vector, so each cell $j$ exerts a force along the line joining $y_i$ and $y_j$. The $p_{ij}$ part pulls $y_i$ toward input neighbors; the $q_{ij}$ part pushes it away from every cell it currently sits near. For two cells in well-separated groups, $p_{ij}\approx0$ and only the push remains, with size proportional to $w_{ij}^2\|y_i-y_j\|$, which falls like $\|y_i-y_j\|^{-3}$. Once two islands have separated, the forces between them are negligible, so their final distance reflects where the optimization left them rather than how different their expression is [@kobak2019].
+The gradient points uphill, so we take a small step in the opposite direction. This is *gradient descent*. Look at just one pair. If $p_{ij}>q_{ij}$, we subtract a positive multiple of $y_i-y_j$ from $y_i$. That moves dot $i$ toward dot $j$. If $p_{ij}<q_{ij}$, we push them apart.
 
-Rotating, reflecting, or shifting every point by $y_i'=Ry_i+b$, with $R$ an orthogonal $2\times2$ matrix, leaves every distance $\|y_i-y_j\|$ unchanged, hence every $w_{ij}$, every $q_{ij}$, and the cost. A minimizer is therefore never unique, and the axes of a t-SNE plot mean nothing, unlike PCA axes, which are fixed gene combinations. The cost is also not convex, so different random starts can reach different local minima with islands arranged differently.
+For cells in well-separated groups, $p_{ij}\approx0$. At distance $d=\|y_i-y_j\|$, the size of the push is then about $4q_{ij}w_{ij}d$. Since $q_{ij}$ is $w_{ij}$ divided by the same total for every pair, we get two factors of $w_{ij}$, giving a push proportional to $w_{ij}^2d$. For large $d$ that falls like $(d^{-2})^2d=d^{-3}$.
+
+Doubling the gap cuts the push by about a factor of eight. Once two islands are far apart they barely move each other, so their final separation tells us little about how different the cells are [@kobak2019].
+
+Try turning the whole picture upside down. Did we change the cost? Rotating, reflecting or shifting every point by $y_i'=Ry_i+b$ (with $R$ an orthogonal $2\times2$ matrix) preserves all distances. Every $w_{ij}$ and $q_{ij}$ stays the same. So there are many equally good pictures. Unlike a PCA axis, a t-SNE axis has no fixed interpretation in terms of genes.
+
+Different starts can even give different costs. We can get stuck at a *local minimum*, where moving a little in any direction won't help even if a better arrangement exists elsewhere. This can happen because the cost isn't convex. The algorithm below uses *momentum*, keeping a fraction $\mu$ of the previous move as we take the next step.
 
 ::: {.algorithm}
 **Algorithm: t-SNE by gradient descent.**
@@ -380,7 +419,7 @@ embeddings = {target: tsne(T, target, seed=0) for target in (5, 30, 100)}
 
 ## t-SNE on the simulated cells
 
-@fig-single-cell-embeddings compares the first two PCA scores with t-SNE embeddings computed from the same 20 scores at three perplexities. At perplexity 30 (panel C), types 1 to 4 each form an island, and 5a and 5b share a fifth, as their construction suggests: two subtypes differing in eight genes are each other's closest relatives.
+Several cell types landed on top of each other when we drew just the first two PCA scores. Can t-SNE separate them using all 20 scores? @fig-single-cell-embeddings shows what happens at three perplexities. At perplexity 30 (panel C), types 1 to 4 each form an island, and 5a and 5b share a fifth. We made those two subtypes differ in just eight genes, so we'd expect them to be close.
 
 ```{.python .execute}
 #| label: fig-single-cell-embeddings
@@ -444,7 +483,9 @@ Neighbors in the t-SNE embedding share a type about as often as neighbors in the
 
 ## Reading an embedding
 
-Perplexity changes the picture without any change in the data. All three t-SNE panels of @fig-single-cell-embeddings recover the same five groups, but the shapes and arrangement differ. At perplexity 5 each cell keeps only a few neighbors, and a few cells end up stranded between islands; in noisier real data, small perplexities can split one population into fragments, and even structureless random data can form convincing clumps [@wattenberg2016]. No setting is the true one. The five groups are worth reporting because they appear at every perplexity we tried; their arrangement, which changes with perplexity, is not.
+Changing perplexity changes the picture even though we used the same data. All three t-SNE panels in @fig-single-cell-embeddings recover the same five groups, yet their shapes and layout shift every time. At perplexity 5 each cell pays attention to only a handful of neighbors, leaving a few cells stranded between islands. On noisier real data, a small perplexity can break one population into pieces, and even random noise can gather into convincing clumps [@wattenberg2016].
+
+There's no single true perplexity setting. The five groups are worth reporting because they show up at every perplexity we tried. Their relative positions change with perplexity, so we have much less reason to trust those.
 
 Island area is unreliable too. Every simulated type has the same variation around its profile, yet type 1, with 150 cells, covers a far larger area than type 5b, with 20. Because each $\sigma_i$ was tuned to give every cell the same number of effective neighbors, differences in local density were removed in the first step, and area tracks the number of cells more than their variability [@wattenberg2016]. The large rod island in @fig-single-cell-retina-atlas reflects at least partly how many rods were captured.
 
@@ -467,7 +508,7 @@ Compute the perplexity of the conditional row $(1/2,1/4,1/4)$ and explain why it
 :::
 
 ::: {#exr-tsne-gradient}
-Derive @eq-tsne-gradient. Write $S=\sum_{k\ne l}w_{kl}$ and $\ln q_{kl}=\ln w_{kl}-\ln S$, use $\sum_{k\ne l}p_{kl}=1$, and show that the repulsion comes entirely from $\ln S$.
+**Optional challenge.** Derive @eq-tsne-gradient. Write $S=\sum_{k\ne l}w_{kl}$ and $\ln q_{kl}=\ln w_{kl}-\ln S$, use $\sum_{k\ne l}p_{kl}=1$, and show that the repulsion comes entirely from $\ln S$.
 :::
 
 ::: {#exr-tsne-neighbor-check}

@@ -28,7 +28,9 @@ cf.use_style()
 
 In Lesson 21, a protein made at a constant rate $\beta$ and removed at rate $\alpha x$ approached the single steady state $x^*=\beta/\alpha$ from every starting concentration. Any earlier treatment was forgotten within a few relaxation times $1/\alpha$. Yet a differentiated cell keeps its identity long after the signals that set it have disappeared, while neighbors with the same genome keep a different one. Describing that memory needs regulation in which the cell's current state shapes its future production.
 
-Such a circuit was built in the bacterium *Escherichia coli* in 2000 [@gardner2000]. A plasmid, a small DNA circle separate from the bacterial chromosome, carried genes for two repressors, proteins that bind DNA to reduce transcription: LacI and a temperature-sensitive repressor from bacteriophage λ. Each gene had a promoter blocked by the other repressor. The gene for green fluorescent protein (GFP) is transcribed with the λ repressor, so a green cell is making the λ repressor while LacI production is shut off. Two transient inputs push the circuit: the chemical IPTG disables LacI, and a pulse of heat disables the λ repressor.
+Biologists built a circuit like this in the bacterium *Escherichia coli* in 2000 [@gardner2000]. They put two genes on a plasmid (a small circle of DNA separate from the bacterial chromosome). Each gene coded for a repressor, a protein that binds DNA to reduce transcription. One was LacI, and the other was a temperature-sensitive repressor from bacteriophage λ, a virus that infects bacteria. Each gene sat behind a promoter blocked by the other repressor.
+
+They used green fluorescent protein (GFP) as a reporter. The cell transcribes the GFP and λ repressor genes together. A green cell is therefore making the λ repressor while LacI production is shut off. To change which gene is active, they could briefly disable LacI with the chemical IPTG or disable the λ repressor with a pulse of heat.
 
 The readout came from a *flow cytometer*, which passes cells one at a time through a laser and records each cell's scattered light and fluorescence. One record is one cell; a culture's thousands of records are summarized as a fluorescence histogram, on a logarithmic axis because expression spans orders of magnitude.
 
@@ -73,7 +75,13 @@ An attracting steady state is a candidate persistent cell state, and the boundar
 
 ## Hill functions: how a repressor sets production
 
-A repressor lowers production by binding a DNA site next to a promoter and blocking RNA polymerase, so production is proportional to the fraction of time the site is free. Idealize the site as either free or occupied by a complex of $n$ repressor molecules that bind together, with binding fast enough that the site is at equilibrium for the current repressor concentration $r$. Occupation needs all $n$ molecules at the site at once, and each is there with a chance proportional to $r$, so the ratio of occupied to free time scales as $r^n$; write it as $(r/K)^n$ for a constant $K>0$. Requiring all $n$ to bind together is what makes the response sharp. The free fraction is
+To model the toggle, we need to know how much protein one gene makes when the other gene is repressing it. Suppose a repressor binds next to a promoter and blocks RNA polymerase. If that site is occupied half the time, what production rate would we expect? Half the usual rate. So we need the fraction of time the site is free.
+
+In our model the site is either free or occupied by a complex of $n$ repressor molecules. We assume binding equilibrates quickly at the current repressor concentration $r$. If all $n$ molecules have to bind together, the binding rate picks up a factor of $r$ for each of them. At equilibrium we get
+$$
+\frac{\text{occupied time}}{\text{free time}}\propto r^n.
+$$
+Write this ratio as $(r/K)^n$ for some $K>0$. The fraction of time the site is free is the free time divided by the total time. Divide top and bottom by the free time to get
 $$
 \frac{\text{free}}{\text{free}+\text{occupied}}=\frac{1}{1+(r/K)^n}.
 $$
@@ -107,15 +115,22 @@ ax.legend()
 plt.show()
 ```
 
-Compare a fourfold change in repressor, from $r=K/2$ to $r=2K$ (@fig-switch-hill-curves). With $n=1$, production falls from $1/(1+0.5)=0.67$ to $1/(1+2)=0.33$ of maximum, a factor of two. With $n=4$, it falls from $1/(1+0.5^4)=0.94$ to $1/(1+2^4)=0.06$, a factor of sixteen. A cooperative repressor therefore turns a modest change in its own concentration into a nearly all-or-none change in its target's production, and the switches below depend on that steepness. An *activator* that must bind to turn its gene on gives the complementary form $\beta (r/K)^n/(1+(r/K)^n)$, which rises from zero to $\beta$.
+Let's plug in numbers to see what $n$ actually does. Raise the repressor fourfold across its threshold, from $r=K/2$ to $r=2K$ (@fig-switch-hill-curves). With $n=1$, production only drops by half, from $1/(1+0.5)=0.67$ of maximum to $1/(1+2)=0.33$. With $n=4$, $0.5^4=1/16$ and $2^4=16$, so production falls from $1/(1+0.5^4)=0.94$ all the way to $1/(1+2^4)=0.06$, a sixteenfold swing. Cooperativity turns a modest shift in repressor concentration into a nearly all-or-none switch on the target gene, and the switches below depend on that steepness.
+
+An *activator* that has to bind to turn its gene on gives the complementary form $\beta (r/K)^n/(1+(r/K)^n)$ rising from zero to $\beta$.
 
 ## One gene that activates itself
 
-Feedback can create several steady states even with one gene; the simplest case is a protein that activates its own promoter. With Hill coefficient $n=2$ and linear removal as in Lesson 21,
+Can we get two stable states with just one gene? It's worth trying because then we can see what happens on a single concentration axis. Suppose the protein activates its own promoter. More protein means faster production of that same protein. With Hill coefficient $n=2$ and linear removal as in Lesson 21,
 $$
 \dot x=\beta\,\frac{(x/K)^2}{1+(x/K)^2}-\alpha x .
 $$
-Three parameters reduce to one if we measure concentration in units of $K$ and time in units of the relaxation time $1/\alpha$. Substituting $x=K\tilde x$ and $t=\tilde t/\alpha$, so that $dx/dt=K\alpha\,d\tilde x/d\tilde t$, and dividing by $K\alpha$ gives
+Do we have to try different values of all three parameters? We can get by with one if we change units. Measure concentration in units of $K$ and time in units of the relaxation time $1/\alpha$. Then $x=K\tilde x$ and $t=\tilde t/\alpha$. Why does $\alpha$ end up multiplying the derivative? Since $\tilde t=\alpha t$, we have $d\tilde t/dt=\alpha$. By the chain rule,
+$$
+\frac{dx}{dt}=K\frac{d\tilde x}{d\tilde t}\frac{d\tilde t}{dt}
+=K\alpha\frac{d\tilde x}{d\tilde t}.
+$$
+Substitute on both sides of the ODE and divide by $K\alpha$ to get
 $$
 \frac{d\tilde x}{d\tilde t}=a\,\frac{\tilde x^2}{1+\tilde x^2}-\tilde x,\qquad a=\frac{\beta}{\alpha K}.
 $$
@@ -147,9 +162,13 @@ $$
 This is Lesson 21's decay equation with $-\alpha$ replaced by $f'(x^*)$. The deviation decays when the exponent is negative and grows when it is positive, as long as $e$ stays small enough for the tangent line to be accurate.
 :::
 
-Here $f'(x)=6x/(1+x^2)^2-1$. At $0$ the slope is $-1$; at $0.382$ it is $+0.745$; at $2.618$ it is $-0.745$. The off state and the on state are stable, and the middle crossing is unstable. The unstable state is the threshold: below it removal wins, above it production wins (@fig-switch-self-activation, panel A).
+Picture a point just to the right of the crossing at $2.618$. If the graph slopes down through zero, $f(x)$ is negative there, so $x$ moves back to the left. Just to the left of the crossing the rate is positive, pushing $x$ back to the right.
 
-That threshold explains memory. Add a transient input that raises production by $s$ for a while, $\dot x=s+P(x)-x$. A strong enough input lifts the production curve until the low crossings vanish, and $x$ climbs. When the input ends, the original equation returns, and what matters is only which side of $0.382$ the concentration has reached. To simulate a pulse of duration $d$, start at $x_0=0$ and use Lesson 21's Euler method. At step $k$, set $s_k=1$ if $1\le kh<1+d$, and $s_k=0$ otherwise. Add $h$ times the net rate at the start of the step, giving $x_{k+1}=x_k+h\bigl(s_k+P(x_k)-x_k\bigr)$. With $h=0.01$, store the concentrations through $t=8$ and read off the entry at $t=1+d$ to check whether the pulse crossed the threshold.
+Here $f'(x)=6x/(1+x^2)^2-1$. At $0$ the slope is $-1$; at $0.382$ it is $+0.745$; at $2.618$ it is $-0.745$. The off state and the on state are stable, and the middle crossing is unstable. The unstable state is the threshold. Just below it removal wins, and just above it production wins (@fig-switch-self-activation, panel A).
+
+That unstable crossing is what creates memory. Suppose we add a transient input $s$ that boosts production for a while, changing the ODE to $\dot x=s+P(x)-x$. If $s$ is strong enough, it lifts the production curve above the removal line until the two low crossings disappear, and $x$ starts climbing. Once the input ends, we're back to the original equation, so everything depends on which side of the threshold (about $0.382$) the concentration has reached.
+
+We can test this directly with Lesson 21's Euler method. Start an off cell at $x_0=0$ and apply a pulse of duration $d$ by setting $s_k=1$ when $1\le kh<1+d$ and $s_k=0$ otherwise. Each step adds $h$ times the starting net rate, $x_{k+1}=x_k+h\bigl(s_k+P(x_k)-x_k\bigr)$. Running with $h=0.01$ through $t=8$, we read off the concentration right when the pulse ends at $t=1+d$ to check whether it crossed the threshold, and then watch where it lands.
 
 ```{.python .execute}
 #| label: code-switch-pulse
@@ -235,7 +254,9 @@ Each line is Lesson 21's balance with production set by the other protein. A poi
 A system is *bistable* when, for fixed parameters, it has two stable steady states: each attracts every trajectory that starts close enough to it.
 :::
 
-Steady states of @eq-toggle are points where $\dot u=\dot v=0$. The set where $\dot u=0$ is the curve $u=H(v)$, and the set where $\dot v=0$ is the curve $v=H(u)$. Steady states are exactly the intersections of these *nullclines*. Off them, the signs of $\dot u$ and $\dot v$ say which way a trajectory moves; to the right of $u=H(v)$, for example, removal of protein 1 exceeds its production and $u$ decreases.
+A steady state of @eq-toggle means both concentrations stop changing at once, so $\dot u=\dot v=0$. Setting $\dot u=0$ gives the curve $u=H(v)$ and setting $\dot v=0$ gives $v=H(u)$. The steady states are just where these two *nullclines* cross.
+
+Away from the curves, the signs of $\dot u$ and $\dot v$ tell you which way a trajectory drifts. Pick a point to the right of $u=H(v)$, where $u$ sits above its balance level $H(v)$. Removal of protein 1 beats its production there, so $u$ decreases.
 
 ::: {#exm-toggle-steady-states}
 ## Steady states of the toggle with $a=3$, $n=2$
@@ -245,32 +266,79 @@ $$
 $$
 Either the two concentrations are equal or their product is one.
 
-*Equal concentrations.* With $u=v=s$, the condition is $s+s^3=3$. The left side increases with $s$, so there is exactly one root; $1.2+1.2^3=2.928$ and $1.22+1.22^3=3.036$ bracket it, and the root is $s\approx1.213$.
+*Equal concentrations.* With $u=v=s$, the condition is $s+s^3=3$. The left side increases with $s$, so there is exactly one root. At $1.2$ we get $2.928$ and at $1.22$ we get about $3.036$. So the root is between the two, at $s\approx1.213$.
 
-*Product one.* With $v=1/u$, the first equation becomes $u+1/u=3$, so $u+v=3$ and $uv=1$. The two concentrations are the roots of $w^2-3w+1=0$, giving
+*Product one.* With $v=1/u$, the first equation becomes $u+1/u=3$, so $u+v=3$ and $uv=1$. We can make a quadratic with roots $u$ and $v$ since we know their sum and product.
+$$
+\begin{aligned}
+(w-u)(w-v)&=w^2-(u+v)w+uv\\
+&=w^2-3w+1.
+\end{aligned}
+$$
+Set this equal to zero and use the quadratic formula to get
 $$
 (u,v)=\Bigl(\tfrac{3+\sqrt5}{2},\tfrac{3-\sqrt5}{2}\Bigr)\approx(2.618,0.382)
 $$
 and its mirror image $(0.382,2.618)$. In the first, protein 1 is high and holds protein 2 low; in the second, the roles are reversed.
 :::
 
-To decide which of the three steady states attract, we extend the slope test to two variables. Near a steady state $(u^*,v^*)$, write the deviation as $\mathbf e=(u-u^*,\,v-v^*)$. Replacing each rate by its tangent-plane approximation gives the linear system $\dot{\mathbf e}\approx J\mathbf e$, where $J$ is the *Jacobian*, the matrix of partial derivatives of the two rates:
+### What does the Jacobian tell us?
+
+Which of these three steady states will the cell return to if we perturb it slightly? In one variable we checked the slope. Here each of the two rates can change when we vary either $u$ or $v$, so we need four slopes.
+
+For instance, in $\dot u=H(v)-u$, hold $v$ fixed and vary $u$. The slope is $-1$. Hold $u$ fixed and vary $v$ instead and we get $H'(v)$. These are *partial derivatives*. Evaluated at $(u^*,v^*)$, they give the first row of the *Jacobian* $J$. In $\dot v=H(u)-v$ the roles reverse, so the second row is $H'(u^*),-1$.
 $$
 J=\begin{pmatrix}\partial\dot u/\partial u & \partial\dot u/\partial v\\ \partial\dot v/\partial u & \partial\dot v/\partial v\end{pmatrix}
 =\begin{pmatrix}-1 & H'(v^*)\\ H'(u^*) & -1\end{pmatrix}.
 $$
-Suppose $J\mathbf w=\lambda\mathbf w$, and try a deviation that stays along $\mathbf w$, $\mathbf e(t)=c(t)\,\mathbf w$. Then $\dot c\,\mathbf w=c\,J\mathbf w=\lambda c\,\mathbf w$, so $\dot c=\lambda c$: Lesson 21's decay equation with $-\alpha$ replaced by $\lambda$, giving $c(t)=c(0)e^{\lambda t}$. Any small deviation is a combination of the two eigenvectors, so it decays if both eigenvalues are negative. If one eigenvalue is positive, deviations along its eigenvector grow; a steady state with one positive and one negative eigenvalue is a *saddle*, approached along one direction and left along the other.
+Say we change the concentrations by $e_1=u-u^*$ and $e_2=v-v^*$. At the steady state both rates were zero. For a small change we use the same approximation as for a tangent line, slope times change. In the first equation we get a contribution from each protein,
+$$
+\dot u\approx -e_1+H'(v^*)e_2.
+$$
+That's the first row of $J$ times the column $\mathbf e=(e_1,e_2)^\top$. The second row gives $\dot v$. Since the steady state is constant, $\dot e_1=\dot u$ and $\dot e_2=\dot v$, so together we have $\dot{\mathbf e}\approx J\mathbf e$.
 
-The eigenvalues solve
+Try it at the symmetric state $u^*=v^*=s\approx1.213$. Here $H(z)=3/(1+z^2)$, so $H'(s)=-6s/(1+s^2)^2\approx-1.191$. Suppose we raise protein 1 by $0.01$ and lower protein 2 by $0.01$. What happens next?
+$$
+\begin{pmatrix}\dot u\\\dot v\end{pmatrix}
+\approx
+\begin{pmatrix}-1&-1.191\\-1.191&-1\end{pmatrix}
+\begin{pmatrix}0.01\\-0.01\end{pmatrix}
+=
+\begin{pmatrix}0.00191\\-0.00191\end{pmatrix}.
+$$
+Check the first row. We remove an extra $0.01$ of protein 1 per unit time, but we produce about $1.191(0.01)=0.01191$ extra. So protein 1 keeps increasing while protein 2 keeps decreasing. The small difference we put in is growing! A little less protein 2 relieves enough repression of protein 1 to more than offset its extra removal.
+
+### Which deviations grow?
+
+Notice that the rates we just calculated are $0.191$ times the deviation we started with. That's why eigenvectors come up here. An *eigenvector* $\mathbf w$ is a nonzero direction that $J$ just scales, $J\mathbf w=\lambda\mathbf w$. We call the scale factor $\lambda$ the *eigenvalue*.
+
+Try $\mathbf e(t)=c(t)\mathbf w$ in the linearized system. Then
+$$
+\dot c\,\mathbf w=J(c\,\mathbf w)=c\lambda\,\mathbf w,
+\qquad\text{so}\qquad \dot c=\lambda c.
+$$
+We've already solved this equation in Lesson 21, with $-\alpha$ in place of $\lambda$. We get $c(t)=c(0)e^{\lambda t}$.
+
+Here we can write any small deviation as a combination of two eigenvectors. If both eigenvalues are negative, both parts decay. A positive eigenvalue gives a direction in which deviations grow. With one positive and one negative eigenvalue we have a *saddle*. We approach it along one direction and move away along the other.
+
+To find the eigenvalues, rewrite $J\mathbf w=\lambda\mathbf w$ as $(J-\lambda I)\mathbf w=0$, where $I$ is the identity matrix. For this to have a nonzero solution the matrix must have determinant zero. Taking the product down the main diagonal minus the product along the other diagonal gives
 $$
 \det(J-\lambda I)=(-1-\lambda)^2-H'(u^*)H'(v^*)=0,
 \qquad\text{so}\qquad
 \lambda=-1\pm\sqrt{H'(u^*)\,H'(v^*)} .
 $$
-Both slopes of the repression function are negative, so the product under the root is positive and the eigenvalues are real. With $H'(z)=-2az/(1+z^2)^2$ and $a=3$:
+Both slopes of the repression function are negative, so the product under the root is positive and the eigenvalues are real. With $H'(z)=-2az/(1+z^2)^2$ and $a=3$, we can check all three states.
 
-- At the high-$u$ state, $H'(0.382)=-6(0.382)/1.146^2\approx-1.745$ and $H'(2.618)=-6(2.618)/7.854^2\approx-0.255$. Their product is $0.444=0.667^2$, so $\lambda\approx-0.333$ and $-1.667$: stable, and by symmetry so is its mirror image.
-- At the symmetric state, $H'(1.213)\approx-1.191$, so $\lambda\approx-1+1.191=0.191$ and $-1-1.191=-2.191$. The state is a saddle.
+*High $u$.* Substitute $v^*\approx0.382$ and $u^*\approx2.618$ to get
+$$
+\begin{aligned}
+H'(v^*)&\approx\frac{-6(0.382)}{1.146^2}\approx-1.745,\\
+H'(u^*)&\approx\frac{-6(2.618)}{7.854^2}\approx-0.255.
+\end{aligned}
+$$
+Their product is about $0.444\approx 0.667^2$, so the eigenvalues are about $-0.333$ and $-1.667$. Both are negative. This state is stable, and swapping the proteins gives the same two eigenvalues.
+
+*Equal concentrations.* Here $H'(s)\approx-1.191$, so we get $-1+1.191=0.191$ and $-1-1.191=-2.191$. The state is a saddle.
 
 At the saddle both off-diagonal entries equal $H'(s)$, so
 $$
@@ -278,7 +346,9 @@ J\begin{pmatrix}1\\-1\end{pmatrix}=\bigl(-1-H'(s)\bigr)\begin{pmatrix}1\\-1\end{
 \qquad
 J\begin{pmatrix}1\\1\end{pmatrix}=\bigl(-1+H'(s)\bigr)\begin{pmatrix}1\\1\end{pmatrix}.
 $$
-The growing direction, with eigenvalue $-1-H'(s)=0.191$, is $(1,-1)$: a small difference between the two proteins grows. The decaying direction is the diagonal. In fact the whole diagonal is a trajectory, because by symmetry a point with $u=v$ has $\dot u=\dot v$ and so stays on it. Two trajectories cannot cross, since the model assigns a single direction of motion to each point, so no cell can move from one side of the diagonal to the other. A cell that starts with more protein 1 therefore ends in the high-$u$ state, and one that starts with more protein 2 ends in the high-$v$ state (@fig-switch-toggle-phase-plane, panel A).
+The first direction, $(1,-1)$, is the one we tried. Its eigenvalue is about $0.191$, so a small difference grows. If we had increased both proteins equally, we'd have seen the deviation decay along the diagonal. A cell on the diagonal stays there, because $u=v$ gives $\dot u=\dot v$ by symmetry.
+
+The equations are smooth and give a unique trajectory through each point. Two trajectories therefore can’t cross, so no cell can move from one side of the diagonal to the other. A cell that starts with more protein 1 therefore ends in the high-$u$ state, and one that starts with more protein 2 ends in the high-$v$ state (@fig-switch-toggle-phase-plane, panel A).
 
 For each starting pair $(u_0,v_0)$ in the figure, Euler evaluates both net rates at the current pair $(u_k,v_k)$. It adds $h[H(v_k)-u_k]$ to $u_k$ and $h[H(u_k)-v_k]$ to $v_k$ together, recording both coordinates for 3,000 steps with $h=0.01$.
 
@@ -338,7 +408,9 @@ With $u$ as LacI and $v$ as the λ repressor, an IPTG pulse lets $v$ rise until 
 
 ## When is the toggle bistable?
 
-Drawing two inhibitory arrows does not guarantee a switch: with $n=1$ and the same $a=3$, the nullclines cross only once (@fig-switch-toggle-phase-plane, panel B). In the cases we can settle by hand, the switch appears exactly when the symmetric state becomes a saddle, which requires the slope of the repression function there to exceed one in magnitude.
+Keep $a=3$ but change $n$ to 1. The two genes still repress one another, yet the nullclines cross just once (@fig-switch-toggle-phase-plane, panel B). We've lost the switch.
+
+What do we need to get it back? For the two cases below, the switch appears exactly when the symmetric steady state becomes a saddle. That happens when the slope of the repression function there has magnitude greater than one.
 
 ::: {#thm-toggle-bistability}
 ## Cooperativity is needed for the symmetric toggle
@@ -348,12 +420,13 @@ Consider @eq-toggle with $a>0$.
 2. If $n=2$, the system is bistable exactly when $a>2$. Then the stable states are $\bigl((a\pm\sqrt{a^2-4})/2,\,(a\mp\sqrt{a^2-4})/2\bigr)$, with eigenvalues $-1\pm2/a$, and $(s,s)$ is a saddle.
 :::
 
-:::: {.callout-note collapse="true" title="Going deeper: proof of the bistability condition"}
 A symmetric state satisfies $s(1+s^n)=a$, so $a/(1+s^n)=s$ and
 $$
-|H'(s)|=\frac{a\,n\,s^{n-1}}{(1+s^n)^2}=\frac{n\,s^n}{1+s^n}<n ;
+|H'(s)|=\frac{a\,n\,s^{n-1}}{(1+s^n)^2}=\frac{n\,s^n}{1+s^n}<n.
 $$
-its eigenvalues are $-1\pm|H'(s)|$.
+At this state the eigenvalues are $-1\pm|H'(s)|$. To get a saddle we need one positive eigenvalue, so we need $|H'(s)|>1$. That rules out $n=1$.
+
+:::: {.callout-note collapse="true" title="Going deeper: proof of the bistability condition"}
 
 For $n=1$, the steady-state equations are $u(1+v)=a$ and $v(1+u)=a$. Subtracting gives $u-v=0$, so every steady state is symmetric, and $s+s^2=a$ has one positive root. There $|H'(s)|<1$, so both eigenvalues are negative.
 
@@ -368,13 +441,21 @@ $$
 For $a\le2$, the symmetric state is the only steady state, and it is stable for $a<2$.
 ::::
 
-The bound $|H'(s)|<n$ shows why cooperativity is needed: the Hill coefficient caps how steep repression can be at the balance point, and with $n=1$ a larger $a$ moves the single steady state without ever splitting it. With $n=2$, the condition $a=\beta/(\alpha K)>2$ says that each gene at full production must accumulate well above the threshold at which it represses its partner.
+So we need cooperativity. With $n=1$, even turning up production can't make the slope steep enough. With $n=2$ we need
+$$
+a=\frac{\beta}{\alpha K}>2
+\quad\Longleftrightarrow\quad
+\frac{\beta}{\alpha}>2K.
+$$
+At full production each gene has to be able to build up more than twice the concentration needed to cut its partner's production in half.
 
 ## What the switch model explains, and what it leaves out
 
-The model accounts qualitatively for the first two histograms. The near-threshold histogram exposes its main omission: in @eq-toggle, cells with the same starting point follow the same trajectory, so the model alone would put a whole culture on one side of the boundary. The original study attributed the two populations to fluctuations in gene expression that scatter cells near the threshold [@gardner2000]. Mutually repressing transcription factors, such as PU.1 and GATA1 in blood progenitor cells, have been modeled with circuits of this kind as an account of how a cell-fate decision is held in place [@bhattacharya2011].
+The model accounts qualitatively for the first two histograms. What about the two groups near threshold? In @eq-toggle, cells with the same starting point follow the same trajectory, so the model alone would put a whole culture on one side of the boundary. The original study attributed the two populations to fluctuations in gene expression that scatter cells near the threshold [@gardner2000].
 
-Fluctuations raise a question the deterministic model cannot answer. A real fluctuation in concentration that carries a cell across the diagonal leaves it in the other persistent state, while an error that moves only the recorded reading changes nothing about the cell. When a reporter trace jumps toward the other state, how can we tell which happened? Lesson 23 separates these two kinds of noise.
+Mutually repressing transcription factors, such as PU.1 and GATA1 in blood progenitor cells, have been modeled with circuits of this kind as an account of how a cell-fate decision is held in place [@bhattacharya2011].
+
+Take a cell just above the diagonal in @fig-switch-toggle-phase-plane. A small fluctuation in protein concentration could carry it across and change which steady state it reaches. A measurement error could put the *dot* on the other side of the diagonal without changing anything in the cell.
 
 ## Exercises
 

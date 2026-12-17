@@ -24,9 +24,13 @@ cf.use_style()
 
 ## Genome labels and uncertainty
 
-Lesson 11 chose one complete annotation of the assembled DNA: for `CGAC`, the model's best path put the first two bases in an island-like region and the last two in background, with a boundary after base 2. How strongly do the letters support that boundary? Other paths explain the same sequence, including one that puts all four bases in the island, and the best path alone does not say how much support these alternatives share. The support should also vary along a sequence. An S in the middle of a long run of S symbols is almost certainly in an island, whereas an S whose neighbors are half S and half W could belong to either region, yet a single path labels both with the same flat certainty [@compeau2015].
+For the DNA `CGAC`, Viterbi put the first two bases in an island and the last two in background. How sure are we that the island ends right there? One of our other guesses put all four bases in the island.
 
-The input is still the DNA sequence and the fixed region model. We now want a probability for each label at each position, using all the observed bases, so that an uncertain boundary or a weakly supported interval is flagged before choosing candidate DNA regions for follow-up studies of gene regulation [@durbin1998]. We keep the B/I hidden Markov model from Lessons 10 and 11, with $S$ for C/G, $W$ for A/T, hidden labels $B$ and $I$, and a fixed sequence length with no end-state probability:
+Imagine trying to label an S in the middle of a long run of S's. Now imagine that half its neighbors are W's. You'd probably feel a lot less certain about the second label. If Viterbi puts an I at both positions, you can't tell from those two I's how much evidence went into each one [@compeau2015].
+
+Before we choose regions to study for a possible role in gene regulation, we'd like to know which labels are uncertain [@durbin1998]. We'll use the whole sequence to get a probability for each label at each position.
+
+Recall the B/I hidden Markov model from Lessons 10 and 11. We observe $S$ for C/G and $W$ for A/T. The labels $B$ and $I$ are hidden, and we fix the sequence length so there's no end-state probability. The parameters are
 
 $$
 p_B=p_I=0.5,\qquad
@@ -56,9 +60,11 @@ $$
 one probability distribution over states per position.
 :::
 
-The DNA `CGAC` gives $x=\texttt{SSWS}$, and Viterbi returns the best *complete path* $\texttt{IIBB}$ with joint probability $0.0129024$. To assess the final label, we must instead add the probabilities of all paths ending in $I$ and compare that sum with the total for paths ending in $B$. The operation changes from keeping the largest probability to keeping the combined probability of alternative explanations.
+For `CGAC` we observe $x=\texttt{SSWS}$. Viterbi gave us $\texttt{IIBB}$ with joint probability $0.0129024$. Let's check that last B. Of the 16 possible paths, eight end in B and eight end in I. We know the single best path ends in B. Do the eight paths ending in B also have the larger *sum*?
 
 ## The forward algorithm
+
+For `SSWS` we could add up the eight probabilities for each final state by hand. With $K$ states and $n$ bases we'd have $K^n$ paths. Let's draw the same table we used for Viterbi. This time we'll add up the probabilities of the paths into each node instead of keeping just the largest one.
 
 ::: {#def-forward-variable}
 ## Forward probability
@@ -69,14 +75,14 @@ $$
 sums over every hidden prefix ending at state $k$.
 :::
 
-It includes the emission of $x_i$. To compute the entry for state $k$, partition the hidden prefixes by their state $\ell$ at position $i-1$; these alternatives are mutually exclusive, so their masses add, even though many different paths belong to each.
+The forward probability includes the emission of $x_i$. Suppose we want $f_B(2)$ for the observations SS. We can get to B along two paths, BB and IB. Since only one of those paths could have happened, we'll add their joint probabilities.
 
-A prefix ending in $\ell$ has total mass $f_\ell(i-1)$. The transition to $k$ multiplies it by $a_{\ell k}$, and the destination state emits $x_i$ with probability $e_k(x_i)$. That emission factor is common to every predecessor. Thus
+In general, group the paths ending at $k$ by the state $\ell$ they were in one step ago. We've already added up the joint probabilities of all prefixes ending in $\ell$ and stored the sum in $f_\ell(i-1)$. Every one of them gets the same transition factor $a_{\ell k}$ and the same emission factor $e_k(x_i)$. So
 $$
 f_k(1)=p_ke_k(x_1),\qquad
 f_k(i)=e_k(x_i)\sum_{\ell\in Q}f_\ell(i-1)a_{\ell k}.
 $$
-For $i=1$, there is no predecessor: the initial state emits the first symbol. Finally, $P(x)=\sum_k f_k(n)$, because every full path ends in exactly one state. This is the Viterbi recurrence with the maximum replaced by a sum [@durbin1998; @compeau2015]. Viterbi keeps a single best prefix in each entry, while forward retains the combined mass of all prefixes; changing the operation changes what the entry means.
+At $i=1$ there's no previous state, so the initial state emits the first symbol. At the far end, $P(x)=\sum_k f_k(n)$, since every complete path finishes in exactly one state. Notice how little we changed in the Viterbi recurrence. We swapped the maximum for a sum [@durbin1998; @compeau2015].
 
 ::: {#exm-forward-ssws}
 ## Summing paths for SSWS
@@ -84,14 +90,18 @@ For the second symbol,
 $$
 f_B(2)=0.3[0.15(0.8)+0.4(0.4)]=0.084.
 $$
-Viterbi kept only the larger predecessor contribution and obtained $0.048$. Forward retains both contributions.
+BB contributes $0.3(0.15)(0.8)=0.036$ and IB contributes $0.3(0.4)(0.4)=0.048$. Viterbi kept the $0.048$. Here we need both, so we get $0.036+0.048=0.084$.
 
 | State | $S$, $i=1$ | $S$, $i=2$ | $W$, $i=3$ | $S$, $i=4$ |
 |---|---:|---:|---:|---:|
 | $B$ | 0.15 | 0.084 | 0.10752 | 0.0293184 |
 | $I$ | 0.40 | 0.216 | 0.02928 | 0.0312576 |
 
-Thus $P(\texttt{SSWS})=0.060576$. The best path accounts for $0.0129024/0.060576\approx21.3\%$ of the conditional path probability.
+Add the last two entries to get
+$$
+P(\texttt{SSWS})=0.0293184+0.0312576=0.060576.
+$$
+The best path accounts for $0.0129024/0.060576\approx21.3\%$ of that total. And the paths ending in I actually have the larger sum, $0.0312576$.
 :::
 
 Small total sequence probability is normal: a probability model spreads its mass across many possible strings. The useful comparison here is between path probabilities for the *same* observed string.
@@ -117,11 +127,13 @@ is the probability of the remaining observations, given the state at $i$.
 
 This quantity excludes $x_i$, which the forward factor already contains. At $i=n$ there are no remaining observations, so $b_k(n)=1$ under our fixed-length model.
 
-For an earlier position, condition on the next hidden state $\pi_{i+1}=\ell$. Its probability given the current state is $a_{k\ell}$. Once $\ell$ is fixed, the next emission has probability $e_\ell(x_{i+1})$, and the later observations have probability $b_\ell(i+1)$. The model makes that emission independent of the later observations conditional on the next state. It also makes that remaining suffix independent of the earlier state $k$ once $\ell$ is known. Therefore
+Suppose we're in $k$ and want the probability of everything we still have to see. Where could we go next? We move to state $\ell$ with probability $a_{k\ell}$. From there we emit $x_{i+1}$ with probability $e_\ell(x_{i+1})$.
+
+Once we know $\ell$, neither $k$ nor that emission changes the probability of the remaining letters. We already have that probability in $b_\ell(i+1)$. Multiply the three factors and add over the possible next states to get
 $$
 b_k(i)=\sum_{\ell\in Q}a_{k\ell}e_\ell(x_{i+1})b_\ell(i+1).
 $$
-The terms sum over mutually exclusive choices of the next state. The next emission belongs to the *destination* state $\ell$; using $e_k(x_i)$ would include the current observation again. The computation is the forward one run from right to left on the trellis with its edges reversed, so each required suffix probability is already available [@durbin1998; @compeau2015].
+Watch the emission factor here. It belongs to the *destination* state $\ell$, because $b_k(i)$ only covers observations after position $i$. Using $e_k(x_i)$ would count the current observation twice. We fill the trellis from right to left, so each suffix probability we need is already in the next column [@durbin1998; @compeau2015]. We still use the transition probability from $k$ to $\ell$.
 
 ::: {#exm-backward-ssws}
 ## Using the suffix
@@ -148,7 +160,17 @@ The suffix is more likely starting from $I$ at position 3, although the symbol a
 
 ## Combining the two directions
 
-Fixing the state at position $i$ splits every complete path through that state into a hidden prefix $u=\pi_1\ldots\pi_{i-1}$ that enters $k$ and a hidden suffix $u'=\pi_{i+1}\ldots\pi_n$ that leaves it. Forward gathers the fan of paths entering node $(k,i)$ of the trellis from the left, backward gathers the fan leaving it to the right, and joining any left path to any right path produces each complete path through the node exactly once [@compeau2015]. For SSWS at position 2, the left fan into $I$ holds two prefixes and the right fan holds four suffixes, so $f_I(2)b_I(2)=0.216(0.184)$ sums eight complete paths.
+For `SSWS`, suppose we know there's an I at position 2. How many paths does that leave? We can get there along BI or II. Either one can be followed by BB, BI, IB or II. That's $2\times4=8$ complete paths.
+
+Once we know we're in I, the probabilities for the rest of the sequence are the same for both prefixes [@compeau2015]. For example, to finish with BB and emit WS we have probability $0.4(0.7)(0.8)(0.3)=0.0672$. Including all four endings in the order listed above gives
+$$
+f_I(2)b_I(2)
+=\underbrace{(0.024+0.192)}_{0.216}
+\underbrace{(0.0672+0.0448+0.0144+0.0576)}_{0.184}.
+$$
+For instance, multiplying $0.192$ by $0.0672$ gives $0.0129024$, the joint probability of `IIBB` and `SSWS`. Expanding the whole product counts each path through I at position 2 exactly once.
+
+In general, write a path through state $k$ at position $i$ as $u\,k\,u'$, where $u=\pi_1\ldots\pi_{i-1}$ and $u'=\pi_{i+1}\ldots\pi_n$.
 
 ::: {#thm-forward-backward-posterior}
 ## Forward-backward identity
@@ -177,7 +199,7 @@ Forward includes $x_i$ and backward starts at $x_{i+1}$, so no observation is co
 
 ::: {#exm-posterior-ssws}
 ## Two answers at the last position
-At position 2, $\gamma_I(2)=0.216(0.184)/0.060576\approx0.656$.
+At position 2, $\gamma_I(2)=0.216(0.184)/0.060576\approx0.656$. With just SS we got $0.72$. Seeing the rest of the sequence, WS, made us a little less sure we were in an island at position 2.
 
 | Position | Symbol | $P(I\mid x)$ | Most probable label |
 |---|---|---:|---|
@@ -225,11 +247,13 @@ plt.show()
 Posterior decoding chooses $\widehat\pi_i=\arg\max_k\gamma_k(i)$ separately at each position.
 :::
 
-For any proposed labels $z_1,\ldots,z_n$, the expected number correct, conditional on $x$, is $\sum_i\gamma_{z_i}(i)$. Without constraints tying the reported labels together, choosing a largest probability in each column maximizes that expected number of correct labels. Viterbi instead maximizes the probability that the entire path is correct. Posterior decoding can violate path constraints when transitions are forbidden.
+Suppose we get one point for each correct label. If we guess I at the last position, we get a point with probability $0.516$. Guessing B gives us a point with probability $1-0.516=0.484$. So on average we do a little better with I.
+
+For labels $z_1,\ldots,z_n$, the expected score is $\sum_i\gamma_{z_i}(i)$. If we can choose the labels separately, we can maximize each term on its own. If the model forbids some transitions, those choices might give us an impossible path. Viterbi maximizes the probability of getting the *entire* path right.
 
 ### Expected island positions and boundary support
 
-Posterior probabilities can answer quantitative questions without committing to one path. Let $N_I$ be the number of positions labeled I in the hidden path. Write it as a sum of indicators, one for each position. Linearity of conditional expectation gives
+How many positions are in the island state? Let $N_I$ be that count. Give each position a 1 if the state is I and a 0 otherwise. At position 2, for instance, the average of that indicator given `SSWS` is about $1(0.656)+0(0.344)=0.656$. By *linearity of conditional expectation*, we can add the averages to get the average count,
 $$
 \mathbb E[N_I\mid x]=\sum_{i=1}^n\gamma_I(i).
 $$
@@ -242,13 +266,13 @@ P(\pi_2=I,\pi_3=B\mid x)
 =\frac{0.216(0.4)(0.7)(0.40)}{0.060576}
 \approx0.399.
 $$
-The factorization joins a prefix ending in I, the specified transition and next emission, and the remaining suffix. It counts every complete path having that boundary. Multiplying the separate marginal probabilities $\gamma_I(2)\gamma_B(3)$ would give about 0.466 and would incorrectly assume those labels are independent conditional on the observations.
+This product joins a prefix ending in I, the specified transition and next emission, and the remaining suffix. It counts every complete path having that boundary. Multiplying the probabilities for the two positions separately, $\gamma_I(2)\gamma_B(3)$, would give about 0.466 and would incorrectly assume those labels are independent conditional on the observations.
 
 An annotation can therefore report a likely region while assigning only moderate support to its exact endpoint. State posteriors describe positions; transition posteriors describe boundaries. Both sum over alternative paths rather than treating one decoded path as known.
 
 ## Computing and comparing the probabilities
 
-In the implementation, `forward_backward` returns the two tables and $P(x)$. The example turns those values into posteriors and checks the identities for SSWS. Long sequences require the log-space modification below.
+We can check the calculation at every position in `SSWS`. Wherever we split the string, adding the two products $f_B(i)b_B(i)$ and $f_I(i)b_I(i)$ should give the same $P(x)=0.060576$. The function `forward_backward` returns both tables and $P(x)$. We use them to check this sum and compute the posteriors.
 
 ::: {.algorithm}
 **Algorithm: forward-backward inference.**
@@ -263,7 +287,7 @@ In the implementation, `forward_backward` returns the two tables and $P(x)$. The
 3. $P(x)\leftarrow\sum_{k\in Q}f_k(n)$. `// add all final weights`{.algorithm-comment}
 4. `For` each $k\in Q$, $b_k(n)\leftarrow 1$. `// empty suffix has weight 1`{.algorithm-comment}
 5. `For` $i=n-1,n-2,\ldots,1$ and each $k\in Q$: `// scan right to left`{.algorithm-comment}
-   a. $b_k(i)\leftarrow\sum_{\ell\in Q}a_{k\ell}e_\ell(x_{i+1})b_\ell(i+1)$. `// sum over next states`{.algorithm-comment}
+   a. $b_k(i)\leftarrow$ $\sum_{\ell\in Q}a_{k\ell}e_\ell(x_{i+1})b_\ell(i+1)$. `// sum over next states`{.algorithm-comment}
 6. `For` $i=1,\ldots,n$:
    a. `For` each $k\in Q$, $\gamma_k(i)\leftarrow f_k(i)b_k(i)/P(x)$. `// state probability given x`{.algorithm-comment}
    b. In the worked example, `check` that $\sum_k\gamma_k(i)=1$ and $\sum_k f_k(i)b_k(i)=P(x)$ within floating-point tolerance. `// check probability totals`{.algorithm-comment}
@@ -330,7 +354,9 @@ probability, [round(column["I"], 3) for column in posterior]
 
 ### A disagreement inside a region
 
-The SSWS disagreement occurs at the last base, where $b_k(4)=1$ and no later symbol can weigh in. Appending one S, giving SSWSS, moves it into the interior. The most probable complete path is now IIIII, with joint probability 0.005308416, because two S symbols on each side make it worth bridging the W. Extending the forward table by one column and recomputing the backward table gives the two alternatives at that W:
+For `SSWS` the two methods disagreed at the very last base, where $b_k(4)=1$ and no later letter can weigh in. Is that why they disagreed? Try adding one more S to get `SSWSS`.
+
+Now the most probable path is IIIII, with joint probability 0.005308416. With two S's on either side, the path stays in the island through the W. Let's check that middle W by extending the forward table one column and recomputing the backward table. We get
 $$
 P(x,\pi_3=B)=f_B(3)\,b_B(3)=0.10752(0.192)\approx0.020644,
 \qquad
@@ -381,7 +407,9 @@ With $K=|Q|$ states, each table has $nK$ entries and each entry sums $K$ terms. 
 
 ### Posteriors along a simulated sequence
 
-The same computation applies to the 300-position sequence simulated from the sticky variant ($a_{BB}=0.98$, $a_{II}=0.95$, emissions unchanged) and decoded by Viterbi in the previous lesson. Its probability, about $5\times10^{-83}$, is still within floating-point range, so the plain-probability code suffices here. @fig-forward-backward-simulated plots $\gamma_I(i)$ against the true islands and the Viterbi path.
+Viterbi extended the last simulated island 11 bases into background. How sure was the model about those 11 labels? @fig-forward-backward-simulated plots $\gamma_I(i)$ alongside the true islands and the Viterbi path.
+
+We use the same 300 positions and sticky transitions ($a_{BB}=0.98$, $a_{II}=0.95$, emissions unchanged) as in Lesson 11. Here $P(x)\approx5\times10^{-83}$ still fits in a Python float, so we can use the probabilities directly.
 
 ```{.python .execute}
 #| label: code-forward-backward-simulated
@@ -453,16 +481,26 @@ ax.set(xlim=(0.5, 300.5), ylim=(0, 1.13), yticks=[0, 0.5, 1],
 plt.show()
 ```
 
-In islands made almost entirely of S, such as positions 99 to 105, 134 to 145, and 249 to 262, the posterior rises above 0.8 within a position or two of the boundary and stays there, and in long background stretches it stays near 0. Uncertainty concentrates elsewhere: the curve climbs over several positions at each boundary, stays between about 0.7 and 0.8 through the W-rich first half of the island at 215 to 228, and hovers near one half in short S-rich stretches of background such as 90 to 96 and 146 to 154, where a small island and a background fluctuation explain the letters about equally well. The 11 background positions that Viterbi appended to the last island carry island posteriors between about 0.56 and 0.87, a doubt the single path does not show. Summing the curve gives about 104 expected island positions, against 95 in the truth.
+In islands made almost entirely of S, like positions 99 to 105, 134 to 145 and 249 to 262, the curve rises above 0.8 within a position or two of the boundary and stays there. In long stretches of background it stays near 0.
+
+Look at the W-rich first half of the island at 215 to 228. The posterior stays between about 0.7 and 0.8. In short S-rich patches of background like 90 to 96 and 146 to 154, it hovers near one half. A small island and a chance cluster of S's in background explain those letters about equally well.
+
+At each boundary the curve changes over several positions. The 11 background positions Viterbi added to the last island have island probabilities between about 0.56 and 0.87. You couldn't tell that from the single path. Summing the curve gives about 104 expected island positions, compared with 95 true island positions in the simulation.
 
 ### Stable sums in log space
 
-Let $F_k(i)=\ln f_k(i)$. Forward now requires
+For a long sequence the forward probabilities can get too small to store. We used logs for Viterbi, but now we have a sum inside the recurrence. How do we get the log of that sum if all we have are the logs of the individual terms?
+
+We can undo each log, add, then take the log again. That's *log-sum-exp*, $\operatorname{LSE}(z)=\ln\sum_j e^{z_j}$. Write $F_k(i)=\ln f_k(i)$. Each term in the sum is
+$$
+f_\ell(i-1)a_{\ell k}=\exp\bigl(F_\ell(i-1)+\ln a_{\ell k}\bigr),
+$$
+so the forward update becomes
 $$
 F_k(i)=\ln e_k(x_i)+
 \operatorname{LSE}_{\ell}\bigl(F_\ell(i-1)+\ln a_{\ell k}\bigr).
 $$
-For finite maximum $m=\max_j z_j$,
+Undoing the logs directly would give us the same tiny numbers we started with. Instead, for finite $m=\max_j z_j$, use
 $$
 \operatorname{LSE}(z)=\ln\sum_j e^{z_j}
 =m+\ln\sum_j e^{z_j-m}.

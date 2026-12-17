@@ -16,6 +16,23 @@ Aim for concise, self-contained lecture notes that give a first careful treatmen
 
 Use the voice of a patient instructor working through a precise question. Treat students as capable learners with different backgrounds. State what we know, explain the next step, and give them something concrete to check. Warmth comes from anticipating a reasonable difficulty and resolving it. Avoid calling a step "obvious," "trivial," or "easy."
 
+Use the [project page](../../site/pages/project.md) for voice. Imagine a student came to office hours with the calculation in front of them. Where would they stop you? They may know how to multiply matrices and still wonder why we're multiplying these two. Point to one entry, work out what goes into it, and say what we learn from it.
+
+### What this sounds like at the board
+
+Start with what we'd do if we had the data we wanted. In a discussion of bootstrapping, for instance, we could ask how much our estimate would change if we ran the experiment again. Given another sample, we'd run the same calculation on it. We only have one sample. Can we use it to make another one? Now there's a reason to explain sampling with replacement.
+
+Give the student a way into the calculation. These are examples of how Chris explains a step in class. Use whichever fits, and let a good explanation stand on its own.
+
+- **Explain the operation, even when the arithmetic is familiar.** Say we start with 100 cells and each cell gives rise to two cells. Why multiply? We have two new cells *per original cell*. After one generation we expect $2(100)$ cells, after two we expect $2(2(100))$, and so on. It's much easier to see where the exponent in $2^n$ comes from now.
+- **Give the symbol a job.** In a heat equation we might know the temperature the rod will eventually settle down to. Subtract that off. What's left is the part that still changes with time. In our course, do the same for a residual. If we measured 12 and the model predicted 9, which part are we still trying to explain?
+- **Say what you expect to see and why.** If the population oscillates between two sizes, after two steps we should be back where we started. That's why we'd try solving $f(f(x))=x$. There's a catch. A population that never changes also passes that test. Point out a catch like this when students can check it themselves.
+- **Ask what we'd do with the answer.** We drew the cells using two principal components. Do we also want to use just those two to decide which cells are neighbors? We had a good reason to stop at two for the picture. We can use more of them for the distances.
+
+Read a few paragraphs together. If we've asked a question at every turn, answer some directly. If the informal words could all disappear and the student would still be stuck on the same line, work through that line.
+
+On a first read, circle each word a student might need to look up. If we only need to say "count repeated words each time they appear," say that. If students will use *multiplicity* again, give them the name with the example. "ACG appears twice, so its multiplicity is 2." Do the same for symbols. A short calculation can explain more than a paragraph translating a formula into words.
+
 ## The reference and what to learn from it
 
 The writing reference is Peter Holderrieth and Ezra Erives, [*An Introduction to Flow Matching and Diffusion Models*](https://arxiv.org/abs/2506.02070) (MIT 6.S184 notes); study §1.3, §2.1, and §§3.1 to 3.3. For biological motivation and algorithmic intuition, Compeau and Pevzner's *Bioinformatics Algorithms* (chapter 5 in particular) is the model. What makes both clear:
@@ -62,6 +79,10 @@ A bridge should identify the specific relationship between two sections. Common 
 - A modeling assumption excludes a case we now want to handle.
 - We have one estimate but need to measure uncertainty about it.
 
+Try saying the first couple of sentences with the previous example still on the board. Could a student point to what you're talking about? "A preserved word can move to a new position" is accurate, but it's a lot to unpack before we've said what a word is. Try "Look at `ACGTT` and `CGTTA` again. Where does `CGT` start in each one?" Now we have something to work with. We can find the same three letters even when we don't yet know how to line up the strings.
+
+Give each idea room. At the start of the section we need a quick way to pick places to try aligning a read. Once we've tried counting words, we can talk about what the counts leave out. If the reason for a step is already clear, just take the step.
+
 State the relationship in the vocabulary of the topic. For example:
 
 > The alignment table gives the optimal score. To identify which bases are paired, we also need an alignment that attains that score. We recover one by recording which predecessor supplies each table entry.
@@ -69,6 +90,8 @@ State the relationship in the vocabulary of the topic. For example:
 This explains why traceback is needed and what it will do. "Next, we explore traceback" only announces the itinerary.
 
 Bridges can occur at the opening of a section, between two displays, after a worked example, or across lessons. Explain a limitation when it motivates the next step; do not save it for a final section. Equally, do not invent a failure in a sound method to introduce another topic. A different biological question is sufficient reason to change methods.
+
+Let a lesson end when we've answered its question. Skip the preview of which lesson covers what, including in figure captions. Give the reason for a new method where we introduce it. For instance, when we start choosing alignments, point out that we'd count 129 alignments for *any* two strings of lengths 4 and 3. We haven't even looked at the letters yet. A brief deferral is useful when a student would reasonably wonder why we're setting something aside, as when we hold an alignment fixed to work out how to score it.
 
 ## Developing a section
 
@@ -80,9 +103,11 @@ Use the following sequence as a default, not as a set of headings:
 4. Explain the reasoning that makes it work and show its use on an example.
 5. Interpret the result, including the assumption that matters for its biological use.
 
-A definition may follow a motivating example. A proof may appear during the derivation. Put these pieces where they answer the reader's next question. Do not defer all examples until after all the theory or repeat the entire sequence for each minor definition.
+A definition may follow a motivating example. A folded proof may appear during the derivation. Put these pieces where they answer the reader's next question. Do not defer all examples until after all the theory or repeat the entire sequence for each minor definition.
 
 Give each paragraph a specific job: pose a problem, explain a choice, derive a step, or interpret a result. Develop that job in connected sentences. Paragraph length follows the reasoning; three consecutive prose paragraphs are acceptable when each is necessary. Blocks, tables, and equations organize information, but they do not replace explanations of why one idea follows from another.
+
+Give the reader a place to pause when the question changes. If one paragraph describes the experiment, introduces four terms and explains the calculation, break it up. Try the first step on the data before giving the general rule. Make room by cutting a repeated summary or an announcement of what's coming.
 
 At the end of a section, state the consequence the reader will use next, if it is not already clear. A useful short recap can gather a multi-step construction or distinguish similar quantities. Avoid recaps that merely repeat the heading and announce that the method is useful.
 
@@ -116,7 +141,11 @@ Most hand examples should take about five minutes. A longer example is appropria
 
 ### Correctness, assumptions, and cost
 
-State claims precisely and justify them. The readers are bioinformatics students, not mathematicians: give them a taste of theory through at most one or two Theorems per lesson, reserved for the central result, each followed by an argument a student can retell. State smaller facts in a sentence or display, unboxed, with a proof sketch if they need one; do not box them as lemmas, propositions, or corollaries. Default to a proof sketch containing the step on which correctness depends, carried by a few displayed equations with brief connecting sentences rather than a dense paragraph. For dynamic programming, saying "optimal substructure" is insufficient: explain why replacing a prefix by a better prefix would improve the whole solution. A short full proof belongs in the main text when that argument is the lesson. Put longer optional proofs in "Going deeper" blocks and identify any result used without proof.
+State claims precisely and justify them. Reserve at most one or two Theorems per lesson for central results. State smaller facts in a sentence or display, unboxed. Do not box them as lemmas, propositions, or corollaries. Identify any result we take as given.
+
+Plan the hour with every proof closed. In class, give students the idea they could explain to a classmate. For dynamic programming, saying "optimal substructure" is insufficient. If we found a better way to align the prefixes, we could put the same last column back and improve the whole alignment. Leave that idea, the worked calculation and any assumptions needed for the next step in the main text.
+
+Proofs are optional. Put a proof or proof sketch in a folded `::: {.proof}` block, even when it's short. Focus a sketch on the step that makes the result work, using a few displayed equations with brief connecting sentences. Longer proofs can go in a collapsed "Going deeper" block. Read on with the block closed to check that the next paragraph and the next lesson still make sense.
 
 Keep the model, the algorithm, and the biological conclusion distinct. An exact optimum under a scoring rule need not be the true evolutionary history. State such a qualification once, where it changes an interpretation, after saying what the result does support. A disclaimer after every result buries the claims it qualifies.
 
@@ -126,7 +155,7 @@ Justify complexity by counting the operations that dominate the computation. For
 
 - Prefer concrete subjects and verbs: "The recurrence compares three possible final columns" rather than "A comparison of alternatives is performed."
 - Begin with a familiar object when possible, then explain the new fact about it. Avoid making the reader resolve several new terms before reaching the verb.
-- Use "we" for a shared mathematical action: "We condition on the final state." Use direct statements for facts. Avoid repeated "we will now" announcements. Do not use "I." Reserve "you" for direct exercise prompts.
+- Use "we" for shared work. Contractions are fine. Use "you" when asking the reader to check something or try a step, and an occasional "I" for a choice you'd explain at the board. Use direct statements for facts. Avoid repeated "we will now" announcements.
 - Keep technical names stable. A state, a label, and a class are not interchangeable unless the text explicitly identifies them. Repeat the noun when "this" or "it" could refer to several objects.
 - Use "because," "therefore," and "under this assumption" when they state an actual logical relationship. A transition word cannot repair a missing reason.
 - Prefer familiar wording: "use," "compute," "choose," "assume," and "estimate." Keep technical vocabulary when it adds precision; define it at first use.
@@ -214,7 +243,7 @@ Across its content sections, a lesson must identify the mathematical objects, st
 
 Discuss limitations where they affect a claim or motivate another method. A final **Limitations** section is useful when several unresolved assumptions need to be gathered; it is optional if those assumptions are already clear in the discussion. Use plain paragraphs or a short numbered list. Name the assumption, explain its consequence, and point to a later treatment only when one exists.
 
-End with exercises that ask students to use the central ideas. Three to five short tasks are a reasonable default. Each numbered exercise should have one coherent task; longer multi-part investigations belong in problem sets.
+End with optional practice exercises that ask students to use the central ideas. A calculation or a sketch of why something works is usually enough. Mark any formal proof task as an optional challenge. Three to five short tasks are a reasonable default. Each numbered exercise should have one coherent task; longer multi-part investigations belong in problem sets.
 
 ### Titles and headings
 
@@ -357,7 +386,7 @@ Code serves mathematical understanding. Mention real tools such as BWA, BLAST, a
 
 Allow a student's preferred language unless a particular task needs a restriction. Python and scientific packages describe the lecture examples, not a universal submission requirement. Chris will rarely inspect code line by line; emphasize the reasoning, independently justified checks, actual outputs, and interpretation. Code should remain reproducible and explainable.
 
-For an introductory problem set, aim for 3 or 4 problems and about one hour; later sets usually have 4 or 5. Combine small hand calculations or proofs, a compact coding or debugging task, and a concrete interpretation question. Let students use AI where permitted by the course policy. Ask for meaningful validation and a brief disclosure, not long process narratives. A problem adapted from a book uses our own wording and instance and says so at its end ("Adapted from @compeau2015, Ch. 5."). No take-home question is literally LLM-proof; unsupported claims of AI resistance do not belong in student material. Do not introduce new graded quizzes or assessment weights without a course-level decision.
+For an introductory problem set, aim for 3 or 4 problems and about one hour; later sets usually have 4 or 5. Combine small hand calculations or short explanations, a compact coding or debugging task, and a concrete interpretation question. Let students use AI where permitted by the course policy. Ask for meaningful validation and a brief disclosure, not long process narratives. A problem adapted from a book uses our own wording and instance and says so at its end ("Adapted from @compeau2015, Ch. 5."). No take-home question is literally LLM-proof; unsupported claims of AI resistance do not belong in student material. Do not introduce new graded quizzes or assessment weights without a course-level decision.
 
 ## Required review before accepting a lesson
 

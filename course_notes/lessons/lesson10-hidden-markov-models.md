@@ -23,9 +23,17 @@ cf.use_style()
 
 ## Observations and hidden states
 
-The window classifier from Lesson 9 tells us whether a chosen stretch of DNA looks island-like. Because many CpG islands lie near promoters, locating these regions gives us candidate DNA intervals to investigate for roles in controlling when nearby genes are copied into RNA. To make a map along a chromosome, we also need to locate where each region begins and ends, and sliding a window along the DNA does this poorly. Suppose we call a ten-base window island-like when most of its bases are C or G. In `GCGCCATGCGTATAA`, the first ten bases contain eight C or G and pass, the last ten contain three and fail, and the five bases `ATGCG` shared by the two windows receive both labels. Changing the width trades one failure for another: a narrow window reacts to chance clusters of C and G, and a wide one blurs every boundary it straddles [@durbin1998; @compeau2015].
+We can score a window of DNA for how much it looks like a CpG island. Since many islands lie near promoters, that gives us places to look for DNA involved in controlling when a gene gets copied into RNA. But where exactly would you draw the boundaries of an island?
 
-The input is the same kind of data, a DNA letter string with genomic coordinates. The output we want is a map: a label, island or background, at every position, with each maximal run of island labels reported as an interval, for example bases 1,204 to 1,890 of a chromosome. Real CpG islands are typically a few hundred to a few thousand bases long [@durbin1998], so such a map is a short list of intervals separated by long stretches of background. No single letter can place itself on this map, because a C or G occurs in both kinds of region. Compeau and Pevzner compare the situation to a dealer who now and then secretly swaps a fair coin for a loaded one: every flip is visible, the coin is not, and a long run of heads makes the loaded coin likely without proving it [@compeau2015]. Because either region can produce any base, no map is certain, and we instead grade competing maps by how well they explain the letters. Neighbors supply the evidence, since a region extends across many bases, and we model that persistence by letting the unobserved label either stay the same or change from one position to the next.
+Try a simpler rule than the one in Lesson 9. Call a ten-base window island-like if more than half the bases are C or G. In `GCGCCATGCGTATAA`, the first ten bases have eight C's or G's. The last ten have three. What should we do with `ATGCG`, the five bases that got both labels?
+
+Changing the width only helps so much. A narrow window picks up chance clusters of C and G. A wide one blurs the boundaries [@durbin1998; @compeau2015].
+
+We'd like to take the same DNA string with its genomic coordinates and give each position one label, island or background. Then we can report each uninterrupted run of island labels as an interval, say bases 1,204 to 1,890. Real CpG islands typically span a few hundred to a few thousand bases [@durbin1998].
+
+Compeau and Pevzner give a nice analogy [@compeau2015]. A dealer flips a fair coin and every so often secretly switches to a loaded one or back again. You see every flip. Can you tell which coin the dealer used? One head won't tell you much. A long run of heads might make you suspicious.
+
+A C or G can likewise occur in either region. We'll use the neighboring letters to help decide which map of the regions is most likely, allowing for the fact that we usually stay in the same region from one base to the next.
 
 To keep the arithmetic short, collapse the DNA alphabet into $S$ for $C$ or $G$ and $W$ for $A$ or $T$. The collapse keeps GC enrichment but loses the distinction between CG and GC that the Lesson 9 classifier relied on.
 
@@ -57,12 +65,14 @@ plt.show()
 
 ## The B/I hidden Markov model
 
+To compare the two paths `IIB` and `BBB` for `SSW`, we need three things. How likely are we to start in each region, how often do we switch regions, and how often does each region give us S or W?
+
 ::: {#def-hidden-markov-model}
 ## Hidden Markov model
 A hidden Markov model (HMM) consists of initial probabilities $p_k=P(\pi_1=k)$, transition probabilities $a_{k\ell}=P(\pi_i=\ell\mid\pi_{i-1}=k)$, and emission probabilities $e_k(b)=P(x_i=b\mid\pi_i=k)$. The hidden states form a first-order Markov chain, and conditional on the entire hidden path, the observations are independent, and the distribution of $x_i$ depends only on $\pi_i$.
 :::
 
-We use these illustrative parameters through Lessons 10 to 12:
+Let's put some numbers in the model.
 $$
 p_B=p_I=0.5,
 \qquad
@@ -81,12 +91,14 @@ I&0.8&0.2
 \end{array}.
 $$
 
-The emission table says that $S$ is more common in islands, and the transition table says that regions tend to persist, background especially. Every row is a probability distribution. The model works like a machine that prints one symbol per position after two random choices: which region to occupy, drawn from $p$ at the first position and from the previous region's transition row afterward, and which symbol to print, drawn from the current region's emission row [@compeau2015]. Only the printed symbols reach us.
+Think of the model as a machine that prints one letter at a time [@compeau2015]. First we pick a region using $p$. Suppose we get $I$. Row $I$ of the emission table $E$ says we'll print S with probability $0.8$ and W with probability $0.2$.
+
+Do we stay in the island for the next letter? Look at row $I$ of the transition table $A$. We stay with probability $0.6$ or switch to background with probability $0.4$. Background is even more persistent ($a_{BB}=0.8$). Whichever state we end up in tells us which row of $E$ to use next. Every row in either table sums to one. All we get to see is the string the machine printed.
 
 ```{.python .execute}
 #| label: fig-hidden-markov-model-diagram
 #| echo: false
-#| fig-cap: "The B/I hidden Markov model used in Lessons 10 to 12. Transitions describe region changes; emission tables describe the observed symbol within each region."
+#| fig-cap: "The two-state hidden Markov model for background (B) and island (I). Transitions describe region changes; emission tables describe the observed symbol within each region."
 #| fig-alt: "Two circular states labeled B and I with self-loops and arrows in both directions; beneath each state is a table of S and W emission probabilities."
 #| fig-width: 5
 #| fig-height: 3
@@ -104,7 +116,7 @@ cf.state_diagram(ax, ["B", "I"], transitions, emissions)
 plt.show()
 ```
 
-Independent emissions may seem to contradict the neighboring patterns we want to model. The condition matters: if the path is known, learning that $x_{i-1}=S$ does not change the emission distribution at position $i$ beyond what $\pi_i$ already tells us. Dependence can still appear after the path is hidden: two adjacent $S$ symbols are correlated because both are more likely to lie inside the same persistent $I$ run.
+If emissions are independent, how can this model capture patterns between neighboring bases? It matters what we're conditioning on. If we know we're in an island, the chance of seeing S here is $0.8$ whether we just saw S or W. If we *don't* know the state, seeing S makes us suspect we're in an island. And since we tend to stay there, that changes what we'd expect to see next.
 
 ### Why observations can be dependent
 
@@ -114,7 +126,7 @@ P(X_1=S)=0.5(0.3)+0.5(0.8)=0.55.
 $$
 Before observing anything, the second hidden state is B with probability $0.5(0.8)+0.5(0.4)=0.6$, and I with probability 0.4. Thus $P(X_2=S)=0.6(0.3)+0.4(0.8)=0.50$.
 
-Now sum the joint probability of SS over its four possible hidden paths:
+There are four possible paths for SS. For BB we start in B, emit S, stay in B and emit S again. Multiplying in that order gives $0.5(0.3)(0.8)(0.3)=0.036$. For BI, we get $0.5(0.3)(0.2)(0.8)=0.024$. They share the first two factors, so let's pull those out. Doing the same for IB and II gives
 $$
 \begin{aligned}
 P(SS)&=0.5(0.3)[0.8(0.3)+0.2(0.8)]\\
@@ -126,16 +138,20 @@ Independence would instead give $0.55(0.50)=0.275$. Observing the first S raises
 
 ### How long does a region persist?
 
-Let $L$ be the length of a completed run in a state with self-transition probability $r<1$. A run of exactly $\ell$ positions requires $\ell-1$ self-transitions followed by an exit:
+If we're going to use this model to find islands hundreds of bases long, we'd better check how long it tends to stay in I. For a run of three I's, we need to stay twice and then leave.
+
+In general, let $L$ be the length of a completed run in a state with probability $r<1$ of staying there. A run of exactly $\ell$ positions requires $\ell-1$ stays followed by an exit, so
 $$
 P(L=\ell)=r^{\ell-1}(1-r),\qquad \ell=1,2,\ldots.
 $$
-For the island state, run lengths 1, 2, and 3 have probabilities $0.4$, $0.24$, and $0.144$. Length one is most probable, but longer runs contribute to the average. The run reaches position $j$ with probability $P(L\ge j)=r^{j-1}$. Counting one unit for every position reached gives
+For the island state, run lengths 1, 2 and 3 have probabilities $0.4$, $0.24$ and $0.144$. A run of length one is the most likely. What's the *average* length?
+
+Think about counting the positions in a run one at a time. We always get the first position, we get a second with probability $r$, and we get a third with probability $r^2$. To reach position $j$ we need $j-1$ consecutive stays, so $P(L\ge j)=r^{j-1}$. Each position adds one to the length if we reach it and zero otherwise. Adding up their average contributions gives
 $$
 \mathbb E[L]=\sum_{j\ge1}P(L\ge j)
 =1+r+r^2+\cdots=\frac{1}{1-r}.
 $$
-Thus the toy model has mean background length 5 and mean island length 2.5 symbols. These short runs keep hand calculations manageable; parameters for a base-level model of long regions would need self-transitions closer to one.
+To check that last step, call the sum $s=1+r+r^2+\cdots$. Multiplying by $r$ gives the same sum without the first term, so $s-rs=1$. For background we get a mean length of $1/(1-0.8)=5$ symbols and for islands $1/(1-0.6)=2.5$. These short runs keep the arithmetic manageable. For regions hundreds of bases long we'd need self-transition probabilities much closer to one.
 
 This is the *geometric duration* assumption. The exit probability stays $1-r$ even after a long run, so the model has no preferred minimum biological length. Increasing $r$ lengthens the mean but preserves that constant exit chance. A run cut off by the end of our recorded sequence may continue beyond it and is not a completed duration.
 
@@ -262,13 +278,17 @@ axes[1].set(xlim=(0.5, 300.5), xlabel="Position")
 plt.show()
 ```
 
-Panel B of @fig-hidden-markov-model-simulated shows what the model expects a chromosome map to look like. S ticks crowd into the shaded islands, as $e_I(S)=0.8$ requires, but background still emits S with probability 0.3 and islands emit W with probability 0.2, so stray S symbols appear between islands and gaps appear inside them. A boundary shows up as a change in tick density, not at any single letter. Panel A, with the original transitions, has many one- and two-position runs: the table that keeps hand calculations short is a poor description of regions hundreds of bases long.
+Look at panel B of @fig-hidden-markov-model-simulated. S ticks crowd inside the shaded islands, just as $e_I(S)=0.8$ predicts. Background still emits S with probability 0.3 and islands emit W with probability 0.2, so stray ticks show up between islands and gaps show up inside them. You spot a boundary from a shift in tick density.
 
-Persistence also produces the dependence computed exactly above. In the sticky simulation, S makes up 45% of all symbols but 64% of the symbols that follow an S and only 30% of those that follow a W, although each symbol was drawn from its own state's emission row alone; neighboring positions usually share a hidden state. Recovering the shaded intervals from the ticks is the decoding problem, and because this sequence comes with its true answer, we will use it to check each decoding method.
+Compare that with the many one- and two-position runs in panel A. The original transition table is handy for arithmetic but a poor description of regions hundreds of bases long.
+
+Persistence also produces the dependence computed exactly above. In the sticky simulation, S makes up 45% of all symbols but 64% of the symbols that follow an S and only 30% of those that follow a W, although each symbol was drawn from its own state's emission row alone; neighboring positions usually share a hidden state.
+
+Cover up the shading. Could you recover those intervals from the ticks alone? That's the *decoding* problem. Since we simulated the sequence, we can uncover the shading to check our answer.
 
 ## Joint probability of sequence and path
 
-We can now translate the two choices at each position into the probability of one proposed explanation. We condition on a fixed observed length $n$: the model has no extra factor for stopping. A length-$n$ path contains $n$ emissions and $n-1$ state transitions, and for any observation $x$ and path $\pi$ of length $n$ the joint probability multiplies them:
+To compare the possible paths for `SSW`, let's work out the probability of getting *both* a particular string $x$ and a particular path $\pi$. For three positions we'd pick a starting state, print a letter, move, print, move and print. That's three emissions and only two transitions. In general we have $n$ emissions and $n-1$ transitions. We fixed the length $n$ ahead of time, so there's no extra probability for stopping. Multiplying the factors gives
 $$
 P(x,\pi)
 =p_{\pi_1}e_{\pi_1}(x_1)
@@ -357,7 +377,7 @@ When we observe only $x$, every possible hidden path is an alternative way to pr
 $$
 P(x)=\sum_{\pi\in Q^n}P(x,\pi).
 $$
-For $x=\texttt{SSW}$, all eight paths sum to $P(x)=0.1368$. The best path, $\texttt{IIB}$, contains only $0.05376/0.1368\approx39.3\%$ of that probability. A best explanation and the total evidence are different quantities.
+For $x=\texttt{SSW}$, adding all eight joint probabilities gives $P(x)=0.1368$. The largest term comes from $\texttt{IIB}$. How much of the total does it account for? Just $0.05376/0.1368\approx39.3\%$. Even our best guess at the path is more likely to be wrong than right.
 
 ::: {.algorithm}
 **Algorithm: sum over a tiny hidden-path space.**
@@ -422,7 +442,7 @@ At 20 positions the two-state model already has $2^{20}=1{,}048{,}576$ paths. At
 
 ## Parameters and estimation
 
-If region labels are supplied for training, we can count first states, state transitions, and symbols emitted in each state, then normalize the appropriate counts. When only sequences are supplied, the state counts themselves are unknown. Estimation must then account for several possible paths, which motivates the inference methods that follow.
+We chose $p$, $A$ and $E$ by hand. How would we estimate them from DNA? With labeled training sequences we can count starting states, transitions and symbols emitted in each state, then divide by the appropriate totals. Without labels, we don't know which counts to use because many paths could explain the same letters.
 
 ::: {#exm-hmm-supervised-counts}
 ## Estimating emissions from a labeled path
@@ -459,7 +479,7 @@ Choose $a_{II}$ so that the mean island length is 200 bases. State the correspon
 :::
 
 ::: {#exr-hmm-normalization}
-Show that $\sum_x\sum_\pi P(x,\pi)=1$ at a fixed length $n$ by summing out the last observation and last hidden state, then repeating backward. Which row-normalization assumptions does each step use?
+**Optional challenge.** Show that $\sum_x\sum_\pi P(x,\pi)=1$ at a fixed length $n$ by summing out the last observation and last hidden state, then repeating backward. Which row-normalization assumptions does each step use?
 :::
 
 ::: {#exr-hmm-memory}

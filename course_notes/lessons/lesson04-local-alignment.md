@@ -23,7 +23,9 @@ cf.use_style()
 
 ## Substrings instead of whole strings
 
-Suppose a DNA assembly contains a predicted gene whose protein function is unknown. Reading its coding sequence in three-base groups gives the predicted protein's amino-acid string, which we can compare with a protein whose function has been studied. A *domain* is a protein region that often folds as a unit and carries a particular activity, such as binding another molecule [@ebi-domains]. Finding a shared domain can suggest an activity to test, even when the proteins have different regions around it. Homeobox proteins, which direct body patterning in animal embryos, are a standard case: two of them from distant species can share little beyond the homeodomain, a DNA-binding segment of roughly 60 residues that has barely changed over evolution [@compeau2015]. A homeodomain in a new protein suggests that the protein binds DNA to control other genes.
+Suppose we've found a gene in a DNA assembly. What does its protein do? Reading its coding sequence in three-base groups gives us the predicted string of amino acids (also called residues), which we can compare with a protein whose function has already been studied. A *domain* is a protein region that often folds as a unit and carries a particular activity, like binding another molecule [@ebi-domains]. Spotting a shared domain can give us an activity to test, even when the regions around it differ.
+
+Homeobox proteins, which direct body patterning in animal embryos, are a classic example. Two of them from distant species can share little beyond the homeodomain, a DNA-binding segment of roughly 60 amino acids that has barely changed over evolution [@compeau2015]. Finding a homeodomain in a new protein suggests it binds DNA to control other genes.
 
 Global alignment requires every letter in both records. Its penalties for those surrounding regions can outweigh the evidence in the shared domain (@fig-local-shared-domain).
 
@@ -39,7 +41,7 @@ cf.shared_domain(ax, lengths=(360, 280), starts=(270, 40), width=60)
 plt.show()
 ```
 
-For a short calculation, use DNA strings $x=\texttt{TTACGCC}$ and $y=\texttt{GGACGAA}$ with match $+1$, mismatch $-1$, and gap $-2$. The whole-string alignment scores $-1$, while the interior ACG/ACG scores 3.
+Let's do the arithmetic with short DNA strings. Take $x=\texttt{TTACGCC}$ and $y=\texttt{GGACGAA}$ with match $+1$, mismatch $-1$, and gap $-2$. Line them up and you get three matches in the middle and four mismatches, for a total of $3-4=-1$. If all we're interested in is the stretch ACG, why charge ourselves for the letters on either side? ACG/ACG on its own scores 3.
 
 ```{.python .execute}
 #| label: fig-local-whole-versus-region
@@ -73,13 +75,19 @@ Which letters must appear in the answer depends on the biological task:
 **Output:** a substring of $x$, a substring of $y$, and an alignment of the two with maximum score over all such choices. The empty alignment, with score zero, is allowed.
 :::
 
-Neither end of the shared region is known in advance. Fix a candidate endpoint $(i,j)$ for the moment, so that the region ends at $x_i$ and $y_j$. Its start could be any position up to $i$ in $x$, and likewise in $y$; those choices are the suffixes of $x_1\cdots x_i$ and $y_1\cdots y_j$. Write $\operatorname{opt}(u,v)$ for the best global-alignment score of two strings $u$ and $v$, with $\operatorname{opt}=0$ when both are empty. The table entry we want is
+We don't know where to start or where to stop. Let's fix the end for a moment. Suppose we stop at $(5,5)$ in our example. That gives us TTACG and GGACG to work with. We could keep everything, skip the first two letters of each to get ACG and ACG, or skip different amounts in the two strings.
+
+In general, if we stop at $(i,j)$, the parts we keep are *suffixes* of $x_1\cdots x_i$ and $y_1\cdots y_j$. Write $\operatorname{opt}(u,v)$ for the best global score of strings $u$ and $v$, with score zero when both are empty. We want
 $$
 H(i,j)=\max_{0\le i_0\le i,\ 0\le j_0\le j}\ \operatorname{opt}\bigl(x_{i_0+1}\cdots x_i,\ y_{j_0+1}\cdots y_j\bigr).
 $$
-Read it from the inside out: choose how many letters $i_0$ and $j_0$ to skip at the start of each prefix, align what remains end to end, and keep the largest score over all $(i+1)(j+1)$ choices of starts. Choosing $i_0=i$ and $j_0=j$ selects the empty alignment, so $H(i,j)\geq0$. Maximizing over the endpoint as well gives the best local score, $\max_{i,j}H(i,j)$. Computing each $\operatorname{opt}$ separately would repeat the global algorithm for every start; the recurrence below folds the choice of start into the table itself.
+Here $i_0$ and $j_0$ count how many letters we skip at the beginning. In our example $i_0=j_0=2$ gives us the score 3 for ACG/ACG. Choosing $i_0=i$ and $j_0=j$ skips everything and scores zero, so $H(i,j)\geq0$. The largest entry $\max_{i,j}H(i,j)$ gives us the best score over all endpoints.
+
+There are $i+1$ choices for $i_0$ (zero through $i$) and $j+1$ for $j_0$. We could run global alignment $(i+1)(j+1)$ times for this one cell, or we can add one choice to the recurrence.
 
 ## The Smith-Waterman recurrence
+
+The extra choice is to keep nothing. If all three ways of getting to a cell give a negative score, we can do better by starting over with a score of zero.
 
 ::: {#def-local-recurrence}
 ## Local alignment recurrence
@@ -106,7 +114,7 @@ The global and local algorithms differ in four connected rules:
 
 : Four changes from global to local alignment. {#tbl-global-local}
 
-The zero candidate means "discard the alignment built so far and start after this coordinate." Suppose a prefix has score $-2$ and a later run would add 3. Keeping the prefix gives 1; restarting gives 3. In the grid, the zero acts as a free ride from $(0,0)$ to $(i,j)$ that skips the unused prefixes, and taking the answer at the largest cell is a second free ride from the region's end to $(n,m)$ [@compeau2015].
+That zero option lets us drop the alignment built so far and start fresh after this cell. Say a prefix has score $-2$ and a later run would add 3. Keeping the prefix leaves you with 1, while restarting gives the full 3. On the grid, the zero acts as a free ride from $(0,0)$ to $(i,j)$ that skips the unused prefixes, and taking the answer at the largest cell is a second free ride from the region's end to $(n,m)$ [@compeau2015].
 
 ::: {.callout-note title="Key idea"}
 The zero candidate starts a new alignment wherever every way of continuing the old one has a negative score. One table therefore maximizes over all starting points at once, and its largest entry chooses where the shared region ends.
@@ -140,7 +148,7 @@ The zero candidate starts a new alignment wherever every way of continuing the o
 
 ## A shared interior region
 
-Return to $x=\texttt{TTACGCC}$ and $y=\texttt{GGACGAA}$ with match $+1$, mismatch $-1$, and gap $-2$, a shared core between differing flanks.
+Look at `TTACGCC` and `GGACGAA`. We'd like to pick out the ACG in the middle of both strings. Let's see where the table tells us to start and stop if a match scores $+1$, a mismatch $-1$, and a gap $-2$.
 
 ::: {#exm-local-reset}
 ## Discarding a poor prefix
@@ -151,7 +159,7 @@ $$
 The next diagonal T/G mismatch is also discarded. Pairing the following A/A, C/C, and G/G gives $H(3,3)=1$, $H(4,4)=2$, and $H(5,5)=3$. Continuing through the two C/A mismatches lowers the diagonal scores to 2 and then 1. The largest score, rather than the final cell, selects the end of the core.
 :::
 
-The local alignment is ACG/ACG with score 3. The global alignment TTACGCC/GGACGAA scores $-2+3-2=-1$, because its four flank mismatches cancel more than the core earns. Here the core occupies positions 3 to 5 in both strings, so global alignment still pairs the right letters; it reports a negative total that hides the three-letter agreement. When the shared region sits at different positions in the two records, global alignment can also choose the wrong correspondence.
+Local alignment gives us ACG/ACG with score 3, while global alignment on TTACGCC/GGACGAA scores $-2+3-2=-1$ because the four mismatches cost us four points. The core happens to sit at positions 3 to 5 in both strings, so global alignment still pairs the right letters despite that negative score. When the shared region sits at different positions in the two records, global alignment can even pair the wrong letters.
 
 ::: {#exm-local-global-shift}
 ## A shared core that global alignment misplaces
@@ -255,7 +263,7 @@ For $x=\texttt{AAA}$ and $y=\texttt{CCC}$ with these scores, every nonzero candi
 
 ### Local-alignment coordinates
 
-For TTACGCC/GGACGAA, traceback starts at $(5,5)$ and stops at $(2,2)$, selecting $x_3x_4x_5=y_3y_4y_5=\texttt{ACG}$. These coordinates are the biological output: they propose where a shared domain lies in each protein. They need not be unique, even when the score is.
+For TTACGCC/GGACGAA, traceback starts at $(5,5)$ and stops at $(2,2)$. Why does the answer start at letter 3? The 2 counts the letters we skipped. We keep positions 3 through 5 in each string, so $x_3x_4x_5=y_3y_4y_5=\texttt{ACG}$. In a protein comparison these positions tell us where to look for a shared domain. Several regions can tie for the best score.
 
 ::: {#exm-local-two-islands}
 ## Two separated matches
@@ -264,13 +272,15 @@ For AAACCCAAA and AAAGGGAAA, each AAA block scores 3. Joining the corresponding 
 
 ## Correctness and cost
 
+We never told the algorithm where ACG started or stopped. The zero in the recurrence lets us start anywhere. Looking for the largest entry lets us stop anywhere.
+
 ::: {#thm-local-correctness}
 ## Correctness of local alignment
 $H(i,j)$ is the maximum score among all alignments of suffixes of $x_1\cdots x_i$ and $y_1\cdots y_j$, including empty suffixes. Therefore the largest table entry is the best score over every pair of substrings.
 :::
 
 ::: {.proof}
-Use induction on $i+j$. On a boundary, any nonempty alignment consists only of negative-score gap columns, so the empty alignment attains the maximum zero.
+Check the cells in order of increasing $i+j$. Each step to a predecessor decreases that sum by one or two, so we'll have checked the predecessors by the time we need them. This is induction on $i+j$. On a boundary, any nonempty alignment consists only of negative-score gap columns, so the empty alignment attains the maximum zero.
 
 For an interior cell, an optimal suffix alignment $\mathcal A$ ending at $(i,j)$ is either empty or ends in one of the three final columns. In the second case, removing that column, with score $c$, leaves an alignment of suffixes at the matching predecessor $(i',j')$, which must be optimal there; a better one would improve $\mathcal A$. So
 $$
@@ -285,17 +295,21 @@ $$
 even when the stop omits a tied neutral prefix.
 :::
 
-A length-$n$ string has $n(n+1)/2$ nonempty substrings, so separately aligning every substring pair would consider on the order of $n^2m^2$ pairs. Restarting within a shared table avoids those separate searches. The algorithm fills $(n+1)(m+1)$ cells with constant work per cell and traces at most $n+m$ moves. For positive $n,m$ and constant-time arithmetic, its time and memory costs are $\mathcal O(nm)$.
+How much work did the restart save us? In a string of length $n$, we have $n$ possible ends if we start at letter 1, $n-1$ if we start at letter 2, and so on. That's $n+(n-1)+\cdots+1=n(n+1)/2$ nonempty intervals. Pairing each with every interval of the other string gives on the order of $n^2m^2$ pairs to align.
+
+We filled just $(n+1)(m+1)$ cells with constant work per cell and traced back at most $n+m$ moves. For positive $n,m$ and constant-time arithmetic, the time and memory costs are $\mathcal O(nm)$.
 
 :::: {.callout-note collapse="true" title="Going deeper: free ends and fitting an entire read"}
 
 ### Free-end alignment variants
 
-The recurrence, borders, answer cell, and stopping rule act together. Keeping the three-way global recurrence but changing only the borders or the answer cell gives free-end variants: zero borders make leading end gaps free, and taking the answer anywhere in the last row or column makes trailing end gaps free. Neither permits the arbitrary internal restart used by local alignment.
+Suppose we want to find a whole read somewhere in a genome. Global alignment would charge us for all the extra DNA on either side. Local alignment might give us only the middle of the read. We'd like to skip the ends of the reference for free but keep every letter of the read.
+
+We can keep the three choices from global alignment. Where we put zeros along the borders tells us which beginnings we can skip. Where we look for the answer along the last row or column tells us which ends we can skip. We never restart in the middle.
 
 ### Fitting an entire read inside a reference
 
-Suppose $x$ is a read of length $n$ and $y$ is a longer reference of length $m$. We want every read base represented, while reference bases before and after the placement are free. Let $Q(i,j)$ use the global three-way recurrence, with rows for read prefixes and columns for reference prefixes. Choose
+Let $x$ be the read of length $n$ and $y$ the reference of length $m$. Use the global recurrence for $Q(i,j)$ with a row for each read prefix and a column for each reference prefix. Choose
 $$
 Q(0,j)=0,\qquad Q(i,0)=ig,\qquad
 \text{answer}=\max_{0\leq j\leq m}Q(n,j).
@@ -310,11 +324,13 @@ These boundary choices express a biological requirement in the table. Before mod
 
 ## Scoring and region length
 
-The restart rule finds the edges of a shared region only if unrelated sequence tends to lower the score. Lesson 2 measured this tendency with the expected score of one background column. If the two letters of an unrelated column are drawn independently with base probabilities $q_a$ and $q_b$, then
+Why did we stop at ACG instead of including the letters on either side? Those extra letters cost us points. If we usually *gained* points by including unrelated letters, we'd have trouble finding where the shared region ends.
+
+We can check this with the average score of one background column from Lesson 2. If we draw the two letters independently with probabilities $q_a$ and $q_b$, then
 $$
 \mathbb E_R[s]=\sum_{a,b}q_aq_b\,s(a,b).
 $$
-The sum weights each letter pair's score by how often unrelated sequence produces that pair, then adds. For uniform DNA with match $+1$ and mismatch $-1$, a column matches with probability $1/4$, so $\mathbb E_R[s]=\tfrac14(1)+\tfrac34(-1)=-\tfrac12$, and $\ell$ unrelated columns cost about $\ell/2$ points on average. A calibrated log-odds table always has negative background expectation.
+For uniform DNA with match $+1$ and mismatch $-1$, we expect a match a quarter of the time. Weighting each score by how often we get it gives $\mathbb E_R[s]=\tfrac14(1)+\tfrac34(-1)=-\tfrac12$. So we'd expect to lose about $\ell/2$ points by including $\ell$ unrelated columns. As we saw in Lesson 2, a log-odds table gives a negative background average whenever the two models differ.
 
 To see what this does to the recurrence, follow one diagonal of a longer simulated pair and ignore gaps. With $s_k$ the score of column $k$, the running total and the restarted score are
 $$
@@ -364,16 +380,16 @@ plt.show()
 If background columns instead had positive average score, both curves would climb through the flanks, and the maximum would move toward the end of the sequence; the selected region would expand into unrelated material. A zero mismatch score does not by itself force the whole sequence into the answer, but it can make neutral columns free and produce long, poorly localized optima.
 
 ::: {.callout-warning title="Similarity is not evidence by itself"}
-A high local score can arise in a low-complexity repeat such as ACACAC. Database tools mask or downweight such regions because the scoring model alone does not know that many similar-looking hits occur by chance.
+A repetitive stretch like ACACAC can give a high local score by chance. Database tools often ignore these *low-complexity* regions or give their matches less weight.
 :::
 
-Smith-Waterman finds the best region under its score. It does not supply a probability that the sequences are homologous. Significance also depends on sequence lengths, composition, and how many database records were searched.
+Smith-Waterman finds the best region under its score. It does not supply a probability that the sequences are *homologous*, meaning they descended from a sequence in a common ancestor. Significance also depends on sequence lengths, composition, and how many database records were searched.
 
 ## Limitations
 
 1. **Only the best region is returned.** Two disjoint domains require repeated searches or methods designed for multiple hits.
 2. **The score controls length.** Weak mismatch or gap penalties allow unrelated columns to join nearby good regions.
-3. **Quadratic time remains.** Exact local alignment against every database record is too costly at database scale. Lesson 5 introduces seed-and-extend search.
+3. **Quadratic time remains.** Searching a database this way means filling a whole alignment table for every record, even if most records have very little in common with our query.
 
 ## Exercises
 

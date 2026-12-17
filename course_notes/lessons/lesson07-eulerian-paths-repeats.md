@@ -22,11 +22,15 @@ cf.use_style()
 
 ## Eulerian paths
 
-Assembly starts with overlapping reads whose positions in the genome are unknown. Lesson 6 represented their short words in a de Bruijn graph: each word supplies an edge, and matching suffixes and prefixes allow edges to follow one another. For the ideal 3-mer multiset of `TACGACG`, those edges must be ordered to use TAC once, ACG twice, CGA once, and GAC once. Following that order spells a candidate DNA sequence.
+Suppose I give you the 3-mers from Lesson 6, `TAC` once, `ACG` twice, `CGA` once and `GAC` once. I've left out the order. Can you put them back together to get `TACGACG`? Could you get anything else?
 
-Our first task is to find such an ordering without guessing at branches. Throughout, the multiset is the ideal genomic one, in which each genome position contributes exactly one $k$-mer occurrence, so a complete reconstruction uses each edge exactly once. This is an *Eulerian path* problem, named for Euler's 1735 answer to a puzzle from Königsberg: could a walk cross each of the city's seven bridges exactly once? He settled it by counting the bridges that meet at each landmass [@compeau2015]. The same counting, applied to directed edges, decides whether a reconstruction exists, and an algorithm modeled on its proof builds one in linear time.
+Recall why we drew a de Bruijn graph. We don't know where the reads came from in the genome, but we do know which short words overlap. Each word gives us an edge, and we can follow one edge by another when the suffix of the first word matches the prefix of the second.
 
-A complete path gives a candidate genome, but we still need to know whether other paths spell different sequences. Choosing an unsupported order can give a false account of how genes are arranged. Repeats can leave the data compatible with several genomes, and with real reads, errors and coverage gaps add or remove edges. An assembler then reports contigs, stretches that every compatible genome shares.
+For now, suppose we have the ideal genomic multiset, one $k$-mer for each possible starting position. We have to use every edge once, including both copies of `ACG`.
+
+This is an *Eulerian path* problem. In 1735 Euler answered a question about the seven bridges of Königsberg. Could you take a walk that crossed each bridge exactly once? He counted the bridges meeting at each landmass [@compeau2015]. We'll do much the same thing with directed edges, then use those counts to help us build a path in linear time.
+
+Even if we find a path, a repeat might let us spell a different genome with the same words. If we guess wrong we may put genes in the wrong order. With real reads, errors and gaps in coverage can also add or remove edges. We'll see why assemblers often report shorter stretches, called *contigs*, and leave their order open.
 
 For example, `ACGTCGACG` and `ACGACGTCG` contain exactly the same 3-mers with the same counts, so they have the same de Bruijn graph. @fig-euler-repeat-graph draws that graph twice, each time with a different loop from CG taken first, and spells the resulting genome beneath it. The two loops append TCG and ACG, and taking them in the other order swaps those letters in the genome. A route through this graph is a valid reconstruction, but the words alone cannot say which of the two genomes supplied them.
 
@@ -60,7 +64,9 @@ for panel in range(2):
 plt.show()
 ```
 
-Recall that $\operatorname{Comp}_k(x)$ lists the length-$k$ substrings of $x$, including repeated occurrences. In $D(K)$, each word in the multiset $K$ supplies an edge from its length-$(k-1)$ prefix to its length-$(k-1)$ suffix, identical words supply parallel edges, and following an edge appends the word's last base to the sequence spelled so far.
+Take `ACG`. Its first two letters give us the node `AC` and its last two give us `CG`. Going from `AC` to `CG` adds the G to our sequence. Since `ACG` occurs twice, we draw that edge twice.
+
+In general $K=\operatorname{Comp}_k(x)$ lists all the length-$k$ words in $x$, counting repeats. Each word gives an edge in $D(K)$ from its first $k-1$ letters to its last $k-1$ letters. Each time we follow an edge we append one base.
 
 ::: {#def-eulerian-trail}
 ## Eulerian path and cycle
@@ -86,11 +92,13 @@ This reduces exact string reconstruction to a graph traversal. We still need to 
 
 ## Degree conditions
 
-Write $d^+(v)$ and $d^-(v)$ for out-degree and in-degree, counting parallel edges.
+Suppose you're partway through the genome and you arrive at `AC`. You have to leave it on another edge. Each visit uses up one way in and one way out. Where could the counts differ? At the start we can leave without arriving first, and at the end we can arrive without leaving.
+
+Write $d^+(v)$ for the number of edges leaving $v$ (out-degree) and $d^-(v)$ for the number entering it (in-degree). Count parallel edges separately.
 
 ::: {#thm-directed-euler-path}
 ## Eulerian path criterion
-Suppose all nonzero-degree nodes of a finite directed multigraph are connected when directions are ignored. It has an Eulerian path exactly when either every node is balanced, $d^+(v)=d^-(v)$, in which case every Eulerian path is a cycle; or there are two nodes $s\neq t$ with
+Take a finite directed multigraph. Ignore the arrows for a moment and leave out nodes with no edges. Suppose we can now get from any remaining node to any other. Restore the arrows. The original graph has an Eulerian path exactly when either every node is balanced, $d^+(v)=d^-(v)$, in which case every Eulerian path is a cycle; or there are two nodes $s\neq t$ with
 $$
 d^+(v)-d^-(v)=\begin{cases}
 \phantom{-}1, & v=s \text{ (the start)},\\
@@ -105,6 +113,7 @@ Sketch. *Necessity.* Follow an Eulerian path $v_0\to v_1\to\cdots\to v_q$. Each 
 $$
 d^+(v)-d^-(v)=\mathbf 1[v=v_0]-\mathbf 1[v=v_q].
 $$
+Here $\mathbf 1[v=v_0]$ is 1 if $v$ is the starting node and 0 otherwise. The second term does the same for the end.
 If $v_0=v_q$ every node is balanced; otherwise $s=v_0$ and $t=v_q$.
 
 *Sufficiency.* In the open-path case, add an edge $t\to s$ so that every node is balanced; cutting the finished cycle at that edge leaves a path from $s$ to $t$. Now let a walker start at a node $v$ and leave each node by any unused edge [@compeau2015]. Standing at a node $u\neq v$, the walker has entered $u$ once more than it has left, so
@@ -120,7 +129,7 @@ $$
 so after finitely many rounds the closed walk uses every edge.
 :::
 
-The proof explains why local degree counts suffice once connectivity is checked: every unfinished excursion has somewhere to rejoin the growing walk.
+Think about the balanced case. Every time we arrive at a new node there's an exit to go with that arrival. We can only get stuck back where we started. If we missed some edges, we can take a detour from a node we already visited and come back to it.
 
 ::: {#exm-euler-degrees}
 ## Degree check for `TACGACG`
@@ -137,13 +146,17 @@ The path must start at `TA` and end at `CG`.
 
 ### Interpreting degree differences
 
-For a genome walk, the necessity argument says that only the first $(k-1)$-mer keeps an unpaired exit and only the last an unpaired entry; for a circular genome, every node balances. This accounting gives a fast rejection test. If two nodes each have one extra outgoing edge, no ordering of the given edges can produce one linear string. The failure could come from a missing $k$-mer, an extra erroneous one, or data from more than one genome, and the degrees alone do not say which.
+If the first and last $(k-1)$-mers differ, only the first has an extra exit and only the last has an extra entry. If they're the same, every node balances, just as in a circular genome.
+
+Suppose two nodes each have an extra exit. We'd need two starts, so we can't spell a single linear genome with these edges. A missing $k$-mer, a sequencing error or a mixture of genomes could all cause trouble. The degrees alone won't tell us which.
 
 Degrees also do not test connectivity. Two separate cycles, one on nodes $A,B$ and one on $C,D$, balance every node, yet a walk stays trapped in the cycle where it begins. The weak-connectivity condition in @thm-directed-euler-path rules out this case.
 
 ## Constructing a path
 
-Hierholzer's algorithm follows the proof. It postpones adding a node to the answer until no unused outgoing edge remains. A *stack* is a list whose last entry is called its top. Pushing adds an entry at that end, and popping removes the top entry.
+Suppose we get back to `CG` and realize we still have a whole loop to take. We need to leave ourselves room to put that loop into the answer. Hierholzer's algorithm waits to record a node until we've used all its outgoing edges.
+
+To keep track of where we can go back to, we use a *stack*. That's a list whose last entry is called its top. Pushing adds an entry at that end, and popping removes the top entry.
 
 ::: {.algorithm}
 **Algorithm: construct an Eulerian path.**
@@ -217,7 +230,7 @@ print("Eulerian path:", " → ".join(path))
 print("Reconstructed sequence:", spell_node_path(path))
 ```
 
-For the de Bruijn graph, spelling starts with the first node's label and appends the last letter of every later node's label. Each traversal pushes one endpoint, and each stack entry is popped once. The adjacency lists therefore give $\mathcal O(|V|+|E|)$ time and space. The output is reversed because a node is finalized only after all its outgoing excursions have been completed.
+Once we have the node list, we spell the string by taking the first node's label and appending the last letter of each later label. To see why the adjacency lists give $\mathcal O(|V|+|E|)$ time and space, count the stack operations. Each edge traversal pushes one endpoint, and every entry on the stack gets popped once. We reverse the output because we finish with a node only after we've used up its outgoing edges.
 
 ### Stack order and path order
 
@@ -233,11 +246,11 @@ The stack algorithm instead postpones the final ordering:
 | take $A\to B\to A$ | A, B, A | C |
 | pop until empty | empty | C, A, B, A |
 
-Reversing the output gives $A,B,A,C$, which uses every edge once. The earlier dead end becomes the end of the final path. Popping a vertex records where its completed portion belongs after the remaining excursions have been inserted.
+Reverse the output and we get $A,B,A,C$. So was it a mistake to try $A\to C$ first? We learned something useful right away. Since there's no way out of $C$, it has to come last. Popping $C$ saves that last spot while we work out how to use the other two edges.
 
 ## Repeats and ambiguity
 
-For `ACGTCGACG` at $k=3$,
+We've found a way to use every edge. Does that tell us which genome we started with? Let's go back to `ACGTCGACG`. At $k=3$ the list of words is
 $$K=\{\!\{\texttt{ACG},\texttt{ACG},\texttt{CGT},\texttt{GTC},\texttt{TCG},\texttt{CGA},\texttt{GAC}\}\!\}.$$
 The node `CG` occurs three times in the genome. Between those visits lie two closed excursions: `CG → GT → TC → CG`, which appends `TCG`, and `CG → GA → AC → CG`, which appends `ACG`. The graph records both excursions but not their order. After the first edge `AC → CG`, taking the TCG excursion first spells `ACGTCGACG`, and taking the ACG excursion first spells `ACGACGTCG`, using the same edges (@fig-euler-repeat-graph).
 
@@ -250,9 +263,11 @@ The swap works for any node that a complete walk visits three times. Write such 
 $$
 P\;E_1\;E_2\;Q,
 $$
-where $P$ is the part up to the first visit of the node $v$, $E_1$ and $E_2$ are the closed excursions from $v$ back to $v$, and $Q$ is the rest. Because each excursion begins and ends at $v$, $P\,E_2\,E_1\,Q$ is also a walk using exactly the same edges. Like every Eulerian path, it spells a string with composition $K$, which differs from the first whenever $E_1$ and $E_2$ spell different letters. A $(k-1)$-mer occurring three times in the genome supplies such a node: in `ACGTCGACG`, CG occurs at positions 2, 5, and 8.
+Here $P$ gets us to the first visit to $v$. The two *excursions* $E_1$ and $E_2$ each start and end at $v$, and $Q$ is the rest of the walk. Either excursion brings us right back to $v$, so $P\,E_2\,E_1\,Q$ uses the same edges and still gives composition $K$. If the two orders append different letters, we have two reconstructions. In `ACGTCGACG`, the three visits to `CG` are at positions 2, 5 and 8.
 
-A $(k-1)$-mer that occurs only twice gives one excursion and nothing to reorder, but two such repeats can still cause ambiguity when they interleave. If the walk visits $u$, then $w$, then $u$, then $w$, write it as $P\,A\,B\,C\,Q$, where $A$ and $C$ run from $u$ to $w$ and $B$ runs from $w$ back to $u$. Then $P\,C\,B\,A\,Q$ uses the same edges, and it spells a different string whenever $A$ and $C$ spell different letters. `TACGACG` shows why that last condition matters. Its repeated 2-mers interleave, with AC at positions 2 and 5 and CG at 3 and 6, but both segments from AC to CG are the single word ACG, so the swap returns the same string. A triple repeat or two interleaved repeats therefore makes the genome impossible to recover from its $k$-mers whenever swapping the segments changes the spelled string.
+Visiting a node just twice gives us only one excursion. But suppose two repeats *interleave*, so we visit $u$, then $w$, then $u$, then $w$. Write the walk as $P\,A\,B\,C\,Q$. Both $A$ and $C$ go from $u$ to $w$, and $B$ takes us back to $u$. We can swap the two trips from $u$ to $w$ to get $P\,C\,B\,A\,Q$.
+
+Try it on `TACGACG`. We see `AC` at positions 2 and 5 and `CG` at 3 and 6. Both trips from `AC` to `CG` use a copy of `ACG`, so the swap gives us the very same string. With either kind of repeat, we need to check whether the swap actually changes what we spell.
 
 ### Existence and uniqueness
 
@@ -264,7 +279,7 @@ At $k=4$, the two strings in @exm-repeat-ambiguity no longer have the same compo
 
 ## Errors, tips, and bubbles
 
-A wrong measured base changes several overlapping k-mers at once. The resulting edges may look like a second route through a region, so an assembler must decide whether that route is a measurement artifact or a sequence actually present in the sample.
+So far we assumed we knew exactly which words were in the genome. Suppose the sequencer reads just one base wrong, giving us `ACTTC` in place of `ACGTC`. How many of our 3-mers did we get wrong? All three! Each one includes the third base. The new edges can look just like a second version of this stretch of DNA.
 
 ::: {#def-tip-bubble}
 ## Tips and bubbles
@@ -304,13 +319,17 @@ cf.digraph(
 plt.show()
 ```
 
-Suppose twenty independently sampled reads spanning these flanks support `ACGTC`, and one supports `ACTTC`. Under a model with rare, independent sequencing errors, this imbalance supports keeping the first route. But the same graph could come from two biological versions of the region, or from similar repeat copies sampled at different depths. Read counts alone cannot distinguish those explanations, and an assembler must make this choice at each of the very many bubbles that sequencing errors create; pruning one side of a bubble formed by two inexact repeat copies erases a real difference between them. Base quality and reads spanning additional flanking sequence can supply evidence beyond this local graph [@compeau2015].
+Suppose twenty independently sampled reads across these flanks support `ACGTC` and only one supports `ACTTC`. If sequencing errors are rare and independent, that lopsided count favors keeping `ACGTC`. But what else could give us exactly the same bubble? The sample might contain two versions of the region, or similar repeat copies sampled at different depths.
+
+Read counts alone can't tell those cases apart, and an assembler faces this decision at each of the many bubbles errors create. Pruning one side of a bubble formed by two slightly different repeat copies erases a real difference between them. Base quality and reads spanning more of the flanking sequence can help us decide [@compeau2015].
 
 Bubble detection answers only the structural question of where paths disagree. Choosing a route requires assumptions about the sample and the measurement process, and when the evidence stays ambiguous, ending the contiguous sequences at the bubble avoids an unsupported join.
 
 ### From a graph to contigs
 
-After filtering and graph simplification, real data still contain branches supported by substantial evidence. To identify routes rather than count observations, aggregate repeated observations of the same $k$-mer into one edge and keep the count as an attribute of that edge; a word present twice in the genome should be observed about twice as often [@compeau2015]. In this graph, a maximal path whose internal nodes each have exactly one incoming and one outgoing edge involves no choice, so every genome compatible with the graph contains the sequence it spells. That sequence is a *contig*.
+We drew two edges for `ACG` when we knew it occurred twice in the genome. If we see `ACG` twice in the *reads*, we might just have sequenced the same stretch twice. So we draw one edge per distinct $k$-mer and keep the count on that edge. With uniform sampling, a word present twice in the genome should show up about twice as often [@compeau2015].
+
+Follow a path as far as we can in both directions, requiring each internal node to have exactly one edge coming in and one going out. The sequence spelled by such a path is a *contig*. If the genome continues through each internal node, there's no choice about how to join those words.
 
 Return to the repeat graph of @fig-euler-repeat-graph. With one edge per distinct 3-mer, AC has one incoming and one outgoing edge, and only CG branches, with two edges in and two out. The non-branching paths therefore run from CG back to CG:
 $$

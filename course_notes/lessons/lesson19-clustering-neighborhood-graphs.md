@@ -8,7 +8,7 @@ nocite: |
 
 ## Core question
 
-Which cells have similar measurements, and when does a group of similar cells support a biological population?
+If we group cells by how similar their measurements are, how do we tell whether we've found distinct cell types?
 
 ```{.python .execute}
 #| label: setup
@@ -28,7 +28,9 @@ cf.use_style()
 
 Lessons 17 and 18 compared conditions whose labels we knew in advance. Many experiments supply no labels at all. A blood sample mixes helper T cells, cytotoxic T cells, B cells, and other types, and nothing in the tube says which cell is which. We want to find groups of cells with similar measurements, then ask whether each group is a known cell type, an unrecognized one, or nothing in particular.
 
-*Flow cytometry* measures cells one at a time as a fluid stream carries them past a laser. The cells are first stained with antibodies that bind particular surface proteins, called *markers*; each antibody carries a fluorescent dye, and detectors record how brightly each cell glows in each dye's color. One record is a cell identifier followed by one intensity per marker, usually after an $\operatorname{asinh}$ transformation that behaves like a logarithm for large values. A typical experiment measures about ten markers on many thousands of cells [@holmeshuber2019, sec. 5.5].
+*Flow cytometry* measures cells one at a time as a fluid stream carries them past a laser. The cells are first stained with antibodies that bind particular surface proteins, called *markers*. Each antibody carries a fluorescent dye, and detectors record how brightly each cell glows in each dye's color.
+
+A row gives the cell's ID and one intensity per marker. We usually transform the intensities with $\operatorname{asinh}$ (inverse hyperbolic sine). What matters here is that it compresses large values much as a logarithm does. A typical experiment measures about ten markers on many thousands of cells [@holmeshuber2019, sec. 5.5].
 
 Helper T cells carry the marker CD4, and cytotoxic T cells carry CD8. Nobody has labeled the simulated cells in @fig-clustering-cytometry-cloud, yet the eye finds three clouds. Immunologists traditionally *gate* such data by drawing a polygon around each cloud. With forty markers, or the thousands of genes per cell measured by single-cell RNA sequencing, there is no single plot on which to draw, and we need a computational definition of a group of similar cells.
 
@@ -55,13 +57,15 @@ ax.set_aspect("equal")
 plt.show()
 ```
 
-The input is a matrix $X\in\mathbb R^{n\times p}$ whose row $x_i$ holds the $p$ transformed measurements of cell $i$, oriented like the expression matrices of Lessons 15 and 16. The rows could equally be bulk samples; clustering tumors by expression has split tumors that looked alike under the microscope into molecularly distinct groups [@holmeshuber2019, sec. 5.2]. The output is a label $c_i\in\{1,\ldots,K\}$ for each cell, or a graph recording which cells are neighbors. Both depend on two choices the instrument does not make for us: a *distance* between rows and a *criterion* for a good group. A cluster is therefore a hypothesis about a population, to be checked against biology such as a marker known to define the type.
+Our input is a matrix $X\in\mathbb R^{n\times p}$ oriented just like the expression matrices of Lessons 15 and 16, with row $x_i$ holding the $p$ transformed measurements of cell $i$. The rows can also be bulk samples, and clustering tumors by expression has split tumors that looked alike under the microscope into molecularly distinct groups [@holmeshuber2019, sec. 5.2].
+
+The output is either a label $c_i\in\{1,\ldots,K\}$ for each cell or a graph recording which cells are neighbors. We have to decide how to measure *distance* between two rows and what *criterion* to use for grouping cells. Whether one of our groups is a particular cell type is a biological question we can check with a known marker.
 
 ## Cells as points: what "near" means
 
 ### Euclidean distance and the scale of each marker
 
-Each row is a point in $\mathbb R^p$, and the first comparison to try is the Euclidean distance between cells $i$ and $i'$,
+Suppose we measured just two markers. Plot one on each axis and we can measure the distance between two cells with the Pythagorean theorem. With $p$ markers we do the same calculation in $\mathbb R^p$, one coordinate per marker. The *Euclidean distance* between cells $i$ and $i'$ is
 $$
 d(x_i,x_{i'})=\|x_i-x_{i'}\|=\Bigl(\sum_{j=1}^p (X_{ij}-X_{i'j})^2\Bigr)^{1/2}.
 $$
@@ -82,11 +86,14 @@ Which cell is nearest to A? On the recorded values, $d(A,F)=7$ and $d(A,B)=\sqrt
 $$
 d_w(x_i,x_{i'})^2=\sum_{j=1}^p w_j\,(X_{ij}-X_{i'j})^2,\qquad w_j>0.
 $$
-The raw comparison uses $w=(1,1)$ and the rescaled one $w=(1,1/100)$. Standardizing, as in Lesson 16, sets $w_j=1/\sigma_j^2$. That is a convention rather than a neutral default: when a marker's spread comes from the difference between two populations, standardizing shrinks the very difference we hope to find. From here on, the six cells use the rescaled coordinates.
+The raw comparison uses $w=(1,1)$ and the rescaled one uses $w=(1,1/100)$. Why $1/100$? Dividing marker 2 by ten divides its *squared* difference by 100. Standardizing, as in Lesson 16, sets $w_j=1/\sigma_j^2$.
+If a marker varies a lot because it distinguishes two populations, standardizing can shrink the very difference we're looking for. We'll use the rescaled coordinates for the six cells.
 
 ### Correlation distance compares profile shape
 
-Weights decide how much each feature counts; a second choice decides which aspect of a profile is compared. Suppose three cells have RNA counts $u=(1,2,3)$, $v=(2,4,6)$, and $w=(3,2,1)$ for three genes. Cell $v$ has the composition of $u$ with twice as many captured molecules, the depth effect of Lesson 16, while $w$ reverses the pattern. Euclidean distance gives $d(u,v)=\sqrt{14}\approx3.74$ and $d(u,w)=\sqrt8\approx2.83$, so it calls $w$ the nearer cell.
+If we captured twice as much RNA from the same cell, would we want to call it a different type? Suppose three cells have RNA counts $u=(1,2,3)$, $v=(2,4,6)$, and $w=(3,2,1)$ for three genes. Cell $v$ has the composition of $u$ with twice as many captured molecules, the depth effect of Lesson 16, while $w$ reverses the pattern.
+
+Euclidean distance gives $d(u,v)=\sqrt{14}\approx3.74$ and $d(u,w)=\sqrt8\approx2.83$, so it calls $w$ the nearer cell.
 
 Correlation compares shapes. Center each profile on its own mean across genes (not the gene-by-gene centering of PCA) and scale it to unit length:
 $$
@@ -94,7 +101,11 @@ $$
 \qquad r(x,y)=\tilde x\cdot\tilde y,
 \qquad d_r(x,y)=1-r(x,y),
 $$
-where $\bar x$ is the mean of the entries of $x$, $\mathbf 1$ is the all-ones vector, and $r$ is the Pearson correlation. Centering gives $(-1,0,1)$ for $u$ and $(-2,0,2)$ for $v$, which normalize to the same unit vector, so $d_r(u,v)=0$. Centering $w$ gives $(1,0,-1)$, the opposite direction, so $d_r(u,w)=2$, the largest possible value. Because the normalized profiles have unit length, $\|\tilde x-\tilde y\|^2=2-2\,\tilde x\cdot\tilde y=2(1-r)$: correlation distance is half the squared Euclidean distance between centered, normalized profiles, so it ranks pairs exactly as that Euclidean distance does.
+where $\bar x$ is the mean of the entries of $x$, $\mathbf 1$ is the all-ones vector, and $r$ is the Pearson correlation.
+
+Centering gives $(-1,0,1)$ for $u$ and $(-2,0,2)$ for $v$, which normalize to the same unit vector, so $d_r(u,v)=0$. Centering $w$ gives $(1,0,-1)$, the opposite direction, so $d_r(u,w)=2$, the largest possible value.
+
+Because the normalized profiles have unit length, $\|\tilde x-\tilde y\|^2=2-2\,\tilde x\cdot\tilde y=2(1-r)$: correlation distance is half the squared Euclidean distance between centered, normalized profiles, so it ranks pairs exactly as that Euclidean distance does.
 
 Which answer is right depends on why $v$ is larger. Deeper sampling is technical, and correlation, like depth normalization, rightly removes it. A larger cell making more of every RNA is biology, and correlation discards it. Correlation is popular for comparing genes, which can rise and fall together from different baseline levels; for cells, Euclidean distance on normalized, log-transformed data is a frequent choice.
 
@@ -104,7 +115,9 @@ Each distance in this lesson is a Euclidean distance, or a function of one, afte
 
 ## K-means: groups around centers
 
-What should a computed group satisfy? A natural first requirement, which @compeau2015 call the good clustering principle, is that every within-cluster distance be smaller than every between-cluster distance. Even the three clouds of @fig-clustering-cytometry-cloud violate it badly: each spans almost 3 units, while two of them come within 0.4 units of each other. Real populations are spread out and touch, so instead of demanding a perfect separation we score each partition and look for a good score. A computational version of gating picks $K$ centers, gives each cell to its nearest center, and scores the result by how close cells sit to their own center. We write $K$ for the number of clusters and reserve lowercase $k$ for neighbors.
+What should a good group look like? A natural first guess, which @compeau2015 call the good clustering principle, says every within-cluster distance should be smaller than every between-cluster distance. Try that on @fig-clustering-cytometry-cloud. Even those three clouds fail the test. Each cloud is almost 3 units wide, yet two of them come within 0.4 units of each other.
+
+Real populations spread out and touch, so we can't demand perfect separation. Instead, we assign every partition a score and search for a good one. One computational version of gating picks $K$ centers, assigns each cell to its nearest center, and scores the clustering by how close the cells sit to their own center. We'll use uppercase $K$ for the number of clusters and keep lowercase $k$ for neighbors.
 
 ::: {#def-kmeans-objective}
 ## K-means problem
@@ -126,7 +139,12 @@ Cluster $\ell$ is $C_\ell=\{i:c_i=\ell\}$, with $n_\ell$ members. $W$ cannot cho
 $$
 \sum_{i\in C}\|x_i-m\|^2=\sum_{i\in C}\|x_i-\bar x_C\|^2+|C|\,\|\bar x_C-m\|^2 .
 $$ {#eq-clustering-mean-split}
-To see this, write $x_i-m=(x_i-\bar x_C)+(\bar x_C-m)$ and expand the square. The cross term is $2(\bar x_C-m)\cdot\sum_{i\in C}(x_i-\bar x_C)$, which vanishes because deviations from a mean sum to zero. Only the last term depends on $m$, and it is zero exactly at $m=\bar x_C$, so the best center is the cluster mean.
+Write $x_i-m=(x_i-\bar x_C)+(\bar x_C-m)$ and expand the square. What happened to the cross term? The factor $\bar x_C-m$ is the same for every cell, so the cross terms add up to
+$$
+2(\bar x_C-m)\cdot\sum_{i\in C}(x_i-\bar x_C)
+=2(\bar x_C-m)\cdot\bigl(|C|\bar x_C-|C|\bar x_C\bigr)=0.
+$$
+That leaves just one term in @eq-clustering-mean-split that depends on $m$. It's a squared distance times the number of cells, so we make it as small as possible (zero) by choosing $m=\bar x_C$.
 
 ::: {.algorithm}
 **Algorithm: Lloyd's algorithm for K-means.**
@@ -165,7 +183,11 @@ $$
 No partition recurs in a strictly decreasing sequence, and there are at most $K^n$ partitions.
 :::
 
-The Python function also records $W$ after the initial assignment, every center update, and every reassignment that changes a label. The guarantee is about descent, not about the best answer: the algorithm stops at the first partition that neither step improves, which need not minimize $W$ (@exr-clustering-local-optimum). Software therefore runs it from several starts, often spread apart by the k-means++ rule, which favors starting centers far from those already chosen, and keeps the smallest $W$. Each iteration computes $nK$ distances in $p$ dimensions, $\mathcal O(nKp)$ operations.
+A cell only switches when another center is closer. Moving a center to the mean can only help too. Once we change groups we can't cycle back to the same grouping with a lower cost, since the same groups would give us the same means.
+
+Our Python function also records $W$ after the initial assignment, every center update, and every reassignment that changes a label, so you can check that it never goes up. Have we found the smallest possible $W$? We don't know. Lloyd's algorithm stops at the first partition that neither step can improve, which may not minimize $W$ overall (@exr-clustering-local-optimum).
+
+Software deals with that by running from several starts and keeping the smallest $W$, often picking starting centers with the k-means++ rule to spread each new center away from the ones already chosen. Each iteration checks $n$ cells against $K$ centers across $p$ coordinates, costing $\mathcal O(nKp)$ operations.
 
 ::: {#exm-kmeans-six-cells}
 ## Two iterations on the six cells
@@ -175,7 +197,7 @@ Use the rescaled cells A $(0,1)$, B $(1,0)$, C $(2,2)$, D $(5,2)$, E $(6,3)$, F 
 
 *Update.* The means are $m_1=(0.5,0.5)$ and $m_2=\bigl(\tfrac{2+5+6+7}{4},\tfrac{2+2+3+1}{4}\bigr)=(5,2)$, and $W$ falls to 17. Center 2 has left C for the middle of D, E, and F, and C now contributes 9 of the total.
 
-*Assign again.* For C, $\|C-m_1\|^2=1.5^2+1.5^2=4.5<9=\|C-m_2\|^2$, so C switches and $W$ falls to 12.5.
+*Assign again.* For C we get $\|C-m_1\|^2=1.5^2+1.5^2=4.5$. That's less than $\|C-m_2\|^2=9$, so C switches and $W$ falls to 12.5.
 
 *Update again.* The centers move to $(1,1)$ and $(6,2)$, and $W=8$. The next assignment changes nothing, so the algorithm stops with $\{A,B,C\}$ and $\{D,E,F\}$, the cells with low and high marker 1.
 :::
@@ -265,11 +287,19 @@ The last panel also shows what kind of group K-means can report. A cell $x$ goes
 $$
 2\,x\cdot(m_2-m_1)<\|m_2\|^2-\|m_1\|^2 .
 $$
-The condition is linear in $x$, so the boundary between two clusters is the line (in $p$ dimensions, the hyperplane) perpendicular to $m_2-m_1$ through the midpoint of the centers. Each cluster's region is an intersection of half-planes, a convex polygon around its center. K-means therefore works best when the true groups are compact and round [@holmeshuber2019, sec. 5.4.1].
+The right side is $(m_1+m_2)\cdot(m_2-m_1)$. Divide by 2 and move everything to the left to get
+$$
+\left(x-\frac{m_1+m_2}{2}\right)\cdot(m_2-m_1)<0.
+$$
+The point we're subtracting from $x$ is halfway between the centers. In two dimensions, draw a line through it perpendicular to $m_2-m_1$. The dot product is zero on the line and negative on $m_1$'s side. In higher dimensions the same flat boundary is called a *hyperplane*.
+
+With more centers, a cell joins a cluster if it lies on the same side as that center in every pairwise comparison (with ties settled as before). The resulting region is *convex*. Draw a straight segment between any two points in it and the segment stays inside. K-means therefore works best when the true groups are compact and round [@holmeshuber2019, sec. 5.4.1].
 
 ## Hierarchical clustering revisits UPGMA
 
-K-means needs $K$ in advance. The *average-linkage hierarchical clustering* method from Lesson 13 starts with one cluster per cell. For each pair of clusters $A,B$, average the distances $d_{ij}$ over all pairs with $i\in A$ and $j\in B$. Merge the pair with the smallest average, then repeat until one cluster remains. The resulting tree records the mergers at their average distances. On the six rescaled cells, the pairs A,B and D,E merge at $\sqrt2$, C and F join them at $\sqrt5$, and the final merge comes at about $5.23$; cutting between $\sqrt5$ and $5.23$ returns the K-means clusters. Every dataset yields a tree, so the cut height is our choice, not a discovery [@holmeshuber2019, sec. 5.6].
+K-means makes us pick $K$ ahead of time. To put that off, we can reuse *average-linkage hierarchical clustering* from Lesson 13. Start with one cluster per cell. For each pair of clusters $A,B$, average the distances $d_{ij}$ over all pairs with $i\in A$ and $j\in B$. Merge the pair with the smallest average, then repeat until one cluster remains. The resulting tree records the mergers at their average distances.
+
+On the six rescaled cells, the pairs A,B and D,E merge at $\sqrt2$, C and F join them at $\sqrt5$, and the final merge comes at about $5.23$. Cutting between $\sqrt5$ and $5.23$ returns the K-means clusters. We'll get a tree even for data with no distinct groups. We still have to decide whether to cut it and where [@holmeshuber2019, sec. 5.6].
 
 ## Neighborhood graphs
 
@@ -280,7 +310,9 @@ K-means and average linkage summarize each group by averages over all its cells.
 For cell $i$, let $N_k(i)$ be the $k$ other cells nearest to $x_i$, breaking ties by row order. The *union $k$-nearest-neighbor graph* has one vertex per cell and an undirected edge $\{i,i'\}$ whenever $i'\in N_k(i)$ or $i\in N_k(i')$.
 :::
 
-Cell $i$ can select $i'$ without being selected in return. The union convention keeps an edge if either cell selects the other; the *mutual* convention requires both and gives a sparser graph, so an analysis must say which it uses. Under the union convention each cell has at least $k$ edges, and the graph has at most $nk$.
+Cell $i$ can pick $i'$ without being picked in return. Maybe $i'$ has $k$ closer neighbors of its own. The union convention keeps the edge either way. The *mutual* convention requires both cells to pick each other and can give a sparser graph, so we have to say which we used.
+
+With the union rule, every cell keeps at least its own $k$ edges. Altogether we made $n\cdot k$ choices. Two cells picking each other give just one edge, so we have at most $nk$ edges.
 
 ::: {.algorithm}
 **Algorithm: construct a union k-nearest-neighbor graph.**
@@ -347,7 +379,9 @@ plt.show()
 
 ### Communities in a graph
 
-In a graph, a group of cells is a *community*: vertices with many edges among themselves and few to the rest. If the cells satisfied the good clustering principle and $k$ were smaller than every group, each cell's nearest neighbors would lie in its own group and no edge would cross between groups, as in the rescaled graph's two triangles. Real measurements rarely satisfy the principle; in the raw graph every split leaves some edges crossing, and we need a number to compare candidate partitions.
+The graph tells us who's near whom. How do we get from there to a label for each cell? In the rescaled graph we'd probably put each triangle in its own group. All the edges stay inside the groups. That's what we'd expect if the good clustering principle held and $k$ were smaller than every group.
+
+Try splitting the raw graph in two. However we do it, some edges cross between groups. We'd like to find *communities*, groups with many edges inside and few going out. We need a way to compare different splits.
 
 ::: {#def-modularity}
 ## Modularity
@@ -357,17 +391,21 @@ Q=\sum_{\ell=1}^L\left[\frac{e_\ell}{m}-\left(\frac{D_\ell}{2m}\right)^2\right].
 $$
 :::
 
-The first term is the fraction of edges inside community $\ell$. The second is the fraction expected there if edges were rewired at random while every cell kept its number of edges: a fraction $D_\ell/2m$ of the $2m$ edge ends belong to community $\ell$, and an edge lies inside when both its ends do, with probability about $(D_\ell/2m)^2$. Modularity measures how many more edges lie inside the communities than random wiring would put there.
+The first term, $e_\ell/m$, is the fraction of edges inside community $\ell$. What fraction would we expect there just by chance?
+
+Imagine rewiring the edges at random, keeping each cell's degree fixed. Each of the $m$ edges has two ends, so $D_\ell/(2m)$ is the fraction of all ends in community $\ell$. Why square it? For an edge to stay inside the community, *both* ends have to land there. That gives us the approximation $(D_\ell/(2m))^2$. Modularity adds up the differences between the observed and expected fractions.
 
 In the raw graph, $m=8$. Grouping by marker 2 as $\{A,B,F\}$ and $\{C,D,E\}$ gives two triangles, each with $e_\ell=3$ and $D_\ell=8$, so
 $$
 Q=2\left[\frac38-\left(\frac{8}{16}\right)^2\right]=\frac14 .
 $$
-Grouping by marker 1 as $\{A,B,C\}$ and $\{D,E,F\}$ keeps only $AB, AC$ and $DE, DF$ inside, so $Q=2(2/8-1/4)=0$, no better than random wiring. In the rescaled graph the marker 1 grouping has $Q=2(3/6-1/4)=1/2$. The marker 2 grouping is the best two-group partition of the raw graph and the marker 1 grouping is the best of the rescaled graph, so the distance chosen before the graph was built decided which grouping won. For thousands of cells, single-cell software searches for high-modularity partitions with greedy algorithms such as Louvain and Leiden, which move cells between communities while $Q$ increases.
+Grouping by marker 1 as $\{A,B,C\}$ and $\{D,E,F\}$ keeps only $AB, AC$ and $DE, DF$ inside, so $Q=2(2/8-1/4)=0$, no better than random wiring. In the rescaled graph the marker 1 grouping has $Q=2(3/6-1/4)=1/2$.
+
+The marker 2 grouping is the best two-group partition of the raw graph and the marker 1 grouping is the best of the rescaled graph, so the distance chosen before the graph was built decided which grouping won. For thousands of cells, single-cell software searches for high-modularity partitions with greedy algorithms such as Louvain and Leiden, which move cells between communities while $Q$ increases.
 
 ## Why cells are clustered on graphs
 
-Single-cell analyses usually cluster a neighbor graph rather than run K-means directly. Three properties of cell data explain the choice.
+On our six rescaled cells, K-means, average linkage and graph communities all gave us the same two groups. Why go to the trouble of building a graph? Think about what else a population of cells might look like.
 
 *Shape.* A K-means cluster is a convex region around a center, while a graph community grows along chains of neighbors. In @fig-clustering-shape, simulated cells spread along a curve, as cells partway through a gradual change of state might be, bend around a compact population. K-means with $K=2$ must draw a straight boundary through them.
 
@@ -420,12 +458,14 @@ plt.show()
 
 K-means puts 27 of the 30 compact cells in a cluster with 27 curve cells, while every graph community lies within one population. The curve itself is split into four communities: modularity has no notion of a continuous process, so a gradual change of state still gets cut into pieces.
 
-*Scale.* For $n=10^5$ cells, average linkage needs all $n(n-1)/2\approx5\times10^9$ pairwise distances, while a $k$-nearest-neighbor graph stores at most $nk$ edges, $10^6$ for $k=10$. Large analyses find neighbors approximately, without comparing every pair, and run community search on the sparse graph.
+*Scale.* For $n=10^5$ cells, average linkage needs all $n(n-1)/2\approx5\times10^9$ pairwise distances, while a $k$-nearest-neighbor graph stores at most $nk$ edges, $10^6$ for $k=10$. Large analyses find neighbors approximately, without comparing every pair, and run community search on the resulting *sparse* graph (only a small fraction of possible edges are present).
 
-*Dimension.* With thousands of noisy genes, distances between cells tend to look alike, so noise can decide which cell is nearest. Single-cell workflows therefore reduce the matrix with PCA first, keeping 10 to 50 component scores in which coordinated variation across many genes is concentrated, and build the neighbor graph on those scores. That graph and its communities are where Lesson 20 begins, when it asks how to draw the cells in two dimensions.
+*Dimension.* With thousands of noisy genes, distances between cells tend to look alike, so noise can decide which cell is nearest. Single-cell workflows therefore reduce the matrix with PCA first, keeping 10 to 50 component scores in which coordinated variation across many genes is concentrated, and build the neighbor graph on those scores.
 
 :::: {.callout-note collapse="true" title="Going deeper: why distances concentrate"}
-A cell measured on thousands of genes accumulates noise in every coordinate. Suppose two cells differ only by independent noise, each coordinate a standard normal value. Each coordinate difference then has variance 2, and its square has mean 2 and variance 8, so the squared distance over $p$ coordinates has mean $2p$ and standard deviation $\sqrt{8p}$. The relative spread
+A cell measured on thousands of genes accumulates noise in every coordinate. Suppose two cells differ only by independent noise, each coordinate drawn from a standard normal distribution (a bell-shaped distribution with mean 0 and variance 1). The two variances add, so each difference has variance 2. Its mean is zero, so its square has mean 2. We'll take one fact about the normal distribution for granted here. The variance of that square is 8.
+
+Adding across independent coordinates, the squared distance over $p$ coordinates has mean $2p$ and standard deviation $\sqrt{8p}$. The relative spread
 $$
 \frac{\sqrt{8p}}{2p}=\sqrt{\frac2p}
 $$
@@ -436,7 +476,9 @@ is $1$ for $p=2$ but $0.01$ for $p=20{,}000$: all distances look alike, and nois
 
 Every method in this lesson returns groups whether or not the cells form groups. K-means applied to cells spread evenly over a square still reports $K$ clusters, and a neighbor graph of such cells still has a highest-modularity partition [@holmeshuber2019, sec. 5.7]. The curve in @fig-clustering-shape shows the opposite risk, one continuous process cut into apparent types.
 
-A cluster becomes evidence when it survives reasonable changes to the analysis and agrees with something the clustering did not use. Rerunning with other starts, other $k$, other distances, or subsets of cells tests stability; a marker known from biology, such as CD4 for helper T cells, or an independent measurement tests meaning. A label like "helper T cells" is a claim layered on the representation, the distance, and the criterion, not part of the data.
+Suppose we're tempted to label a cluster "helper T cells." Do the same cells group together if we change the starting centers, try a different $k$ or distance, or leave out some cells? That checks how stable the cluster is.
+
+To check the name, we'd like some evidence we didn't use to form the cluster. If we left CD4 out of the analysis, for instance, we can go back and see whether the cells in this group carry it. An independent measurement can serve the same purpose.
 
 ## Exercises
 
@@ -453,11 +495,11 @@ Four cells lie at $(0,0)$, $(0,2)$, $(6,0)$, and $(6,2)$, with $K=2$. Show that 
 :::
 
 ::: {#exr-clustering-choose-k}
-Let $W_K^*$ be the smallest $W$ achievable with $K$ clusters. Show that $W_{K+1}^*\leq W_K^*$ for $K<n$ and that $W_n^*=0$. Why can minimizing $W$ not choose the number of cell populations?
+Let $W_K^*$ be the smallest $W$ achievable with $K$ clusters. Try giving one cell a cluster of its own. Sketch why $W_{K+1}^*\leq W_K^*$ for $K<n$ and that $W_n^*=0$. Why can minimizing $W$ not choose the number of cell populations?
 :::
 
 ::: {#exr-clustering-single-linkage}
-Single linkage measures the distance between clusters by the smallest distance between their members. Show that the single-linkage clusters formed by merges at heights at most $r$ are the connected components of the graph joining two cells whenever their distance is at most $r$.
+**Optional challenge.** Single linkage measures the distance between clusters by the smallest distance between their members. Show that the single-linkage clusters formed by merges at heights at most $r$ are the connected components of the graph joining two cells whenever their distance is at most $r$.
 :::
 
 ::: {#refs}

@@ -70,7 +70,9 @@ records = pd.DataFrame({"cell": "c1", "time": times, "reading": cells["c1"][1]})
 print(records.head(5).round(3).to_string(index=False))
 ```
 
-In @fig-noisy-dynamics-traces, each cell rises toward the steady concentration $x^*=\beta/\alpha=2$, but none follows the smooth curve. Cell c2 stays above the curve for several images near $t=5$, while cell c1 has isolated readings, such as the one at $t=3.5$, that jump away and come straight back. Did c2 briefly make more reporter, or did the camera overestimate it? If cells fluctuate, the spread is a property of gene expression; if the instrument does, it only measures our precision. In a bistable circuit the difference is sharper still: a real fluctuation can push a cell into the other persistent state, while a misread value cannot.
+In @fig-noisy-dynamics-traces, each cell rises toward the steady concentration $x^*=\beta/\alpha=2$, but none follows the smooth curve. Cell c2 stays above the curve for several images near $t=5$, while cell c1 has isolated readings, such as the one at $t=3.5$, that jump away and come straight back.
+
+Did c2 briefly make more reporter, or did the camera overestimate it? In one case we've learned something about gene expression. In the other we've learned how precisely we can measure it. In a bistable circuit the difference is sharper still: a real fluctuation can push a cell into the other persistent state, while a misread value cannot.
 
 ```{.python .execute}
 #| label: fig-noisy-dynamics-traces
@@ -101,7 +103,9 @@ We also ask what one trace cannot decide. We keep the rates $\beta=2$, $\alpha=1
 
 ## Two places for noise to enter
 
-The deterministic Euler step $x_{k+1}=x_k+h(\beta-\alpha x_k)$ approximates the concentration at successive image times. In a real cell, production and removal happen through discrete molecular events, such as a promoter firing or a protein being degraded, and over one interval they need not add up to exactly $h(\beta-\alpha x_k)$. We collect the difference into a random *process disturbance* $w_k$, which changes the cell itself. Separately, photon counting and errors in outlining the cell make the reading differ from the concentration. That difference is the *measurement error* $v_k$, which changes only the record.
+Start with Lesson 21's Euler step, $x_{k+1}=x_k+h(\beta-\alpha x_k)$, which approximates the smooth concentration at successive image times. Inside a real cell, production and removal happen through discrete molecular events, like a promoter firing or a protein being degraded, so the change in one interval needn't be exactly $h(\beta-\alpha x_k)$. We collect that difference into a random *process disturbance* $w_k$, which actually alters the cell's concentration.
+
+Even if we knew the concentration exactly, we'd still have some uncertainty in the reading from counting photons and outlining the cell. That gap is the *measurement error* $v_k$, and it affects only the record.
 
 To say how large each kind of noise is, we use the *variance* of a random quantity $U$: its expected squared deviation from its mean, $\operatorname{Var}(U)=E[(U-E[U])^2]$. For a mean-zero disturbance it is simply $E[w_k^2]$.
 
@@ -111,7 +115,7 @@ The hidden concentration $x_k$ and the reading $y_k$ at time $t_k$ satisfy
 $$
 x_{k+1}=x_k+h(\beta-\alpha x_k)+w_k,\qquad y_k=c\,x_k+v_k,
 $$
-where $c>0$ is the reporter gain. The disturbances $w_0,w_1,\ldots$ and errors $v_0,v_1,\ldots$ all have mean zero; each $w_k$ has variance $q$ and each $v_k$ has variance $r$; and all of them are independent of one another and of the initial concentration $x_0$.
+where the *gain* $c>0$ tells us how many units of fluorescence we expect per unit of concentration. The disturbances $w_0,w_1,\ldots$ and errors $v_0,v_1,\ldots$ all have mean zero; each $w_k$ has variance $q$ and each $v_k$ has variance $r$; and all of them are independent of one another and of the initial concentration $x_0$.
 :::
 
 So $q$ measures how far one interval's molecular events typically push the concentration off the deterministic step, and $r$ how far one reading typically lands from $c\,x_k$. We use calibrated units, $c=1$, until the final section.
@@ -124,11 +128,18 @@ x_0 & \xrightarrow{\;+\,w_0\;} & x_1 & \xrightarrow{\;+\,w_1\;} & x_2 & \xrighta
 y_0 & & y_1 & & y_2 & &
 \end{array}
 $$
-The horizontal arrows are the HMM's transitions: given $x_k$, the next concentration does not depend on earlier ones. The vertical arrows are its emissions: given $x_k$, the reading $y_k$ is independent of every other state and reading. The B/I model stepped along DNA through two discrete states; here the index is time, the hidden state is a continuous concentration, and the transition comes from the ODE. Estimating the hidden concentrations from the readings has continuous analogues of the HMM computations for Gaussian noise: the Kalman filter uses readings up to the current time, like the forward pass, and the Kalman smoother uses the whole series, like forward-backward. We do not develop them.
+Does this picture look familiar? In the B/I hidden Markov model we moved along a DNA sequence. Here we move forward in time, the hidden state is a continuous concentration and the transition rule comes from the ODE.
+
+- Follow a horizontal arrow (a *transition*). Once we know $x_k$, earlier concentrations tell us nothing more about $x_{k+1}$ in this model.
+- Follow a vertical arrow (an *emission*). Given $x_k$, the reading $y_k$ is independent of all the other states and readings.
+
+With Gaussian (normally distributed) noise there are continuous versions of the HMM calculations for estimating the hidden concentrations. The Kalman filter uses readings up to the current time, like the forward pass. The Kalman smoother uses the whole series, like forward-backward. We won't need either calculation here.
 
 ## One disturbance, two fates
 
-The cleanest comparison applies one disturbance of each kind to a cell at steady state. Write $e_k=x_k-x^*$ for the deviation from $x^*=\beta/\alpha$. Because $\beta=\alpha x^*$, the drift is $h(\beta-\alpha x_k)=-\alpha h(x_k-x^*)$, and subtracting $x^*$ from both sides of the state update gives
+Suppose a cell has been sitting at steady state and one reading jumps by 0.4. If the concentration really went up, we'd expect to see some of that increase in the next image. What if it was a camera error?
+
+To track how much of the increase remains, write $e_k=x_k-x^*$ for the deviation from $x^*=\beta/\alpha$. Because $\beta=\alpha x^*$, the drift is $h(\beta-\alpha x_k)=-\alpha h(x_k-x^*)$. Subtracting $x^*$ from both sides of the state update gives
 $$
 e_{k+1}=\lambda\,e_k+w_k,\qquad \lambda=1-\alpha h.
 $$ {#eq-noisy-deviation}
@@ -143,7 +154,9 @@ Start at $x_0=2$ with all disturbances and errors zero except one.
 *Measurement.* Let $v_4=0.4$ instead. The concentration stays at 2 throughout, and the readings are $2,\ 2.4,\ 2,\ 2,\ldots$ around $t_4$.
 :::
 
-At $t_4$ the two records are identical. They differ afterwards because only $w_k$ enters the state update (@fig-noisy-dynamics-disturbance). The cell forgets a process disturbance at the rate it forgets any perturbation: a fraction $\lambda$ survives each interval, so after one relaxation time (four images) about $0.75^4\approx0.32$ remains, close to $e^{-1}\approx0.37$. The instrument's error is gone at the next image. In a toggle switch, a process disturbance that crosses the boundary between attraction regions changes the state the cell settles into; an equal measurement error leaves one displaced point.
+At $t_4$ the two records are identical. They differ afterwards because only $w_k$ enters the state update (@fig-noisy-dynamics-disturbance). The cell forgets a process disturbance at the rate it forgets any perturbation: a fraction $\lambda$ survives each interval, so after one relaxation time (four images) about $0.75^4\approx0.32$ remains, close to $e^{-1}\approx0.37$. The instrument's error is gone at the next image.
+
+In a toggle switch, a process disturbance that crosses the boundary between attraction regions changes the state the cell settles into; an equal measurement error leaves one displaced point.
 
 ```{.python .execute}
 #| label: fig-noisy-dynamics-disturbance
@@ -167,7 +180,13 @@ axes[0].set_ylabel("Concentration or reading")
 plt.show()
 ```
 
-In a real cell a disturbance arrives at every interval. Unrolling @eq-noisy-deviation from $e_0$ gives
+What if there's a new disturbance at every step? Apply @eq-noisy-deviation twice.
+$$
+e_1=\lambda e_0+w_0,\qquad
+e_2=\lambda(\lambda e_0+w_0)+w_1
+=\lambda^2e_0+\lambda w_0+w_1.
+$$
+The first disturbance has already shrunk once. The second hasn't had time to shrink at all. After $k$ steps we get
 $$
 e_k=\lambda^k e_0+\sum_{j=0}^{k-1}\lambda^{\,k-1-j}\,w_j,
 $$
@@ -175,7 +194,7 @@ so the current deviation is a sum of all past disturbances, each shrunk accordin
 
 ## How much the concentration fluctuates
 
-Under @def-state-space-model with $0<\alpha h<2$, so that $|\lambda|<1$, the variance of $x_k$ converges as $k\to\infty$ to the *stationary variance*
+How much of the spread in our readings could we get even with a perfect camera? Under @def-state-space-model with $0<\alpha h<2$, so that $|\lambda|<1$, the variance of $x_k$ converges as $k\to\infty$ to the *stationary variance*
 $$
 \sigma_x^2=\frac{q}{1-\lambda^2}.
 $$ {#eq-stationary-variance}
@@ -193,17 +212,29 @@ $$
 Hence $\operatorname{Var}(x_k)=E[e_k^2]-E[e_k]^2\to V$.
 :::
 
-For our parameters $1-\lambda^2=7/16$, so $\sigma_x^2=16q/7\approx2.29\,q$: several intervals' disturbances are present at any moment. Measurement error does not accumulate; with $q=0$ the readings have variance $r$. With both sources, $y_k-x^*=e_k+v_k$, and the cross term vanishes as in the proof, so at stationarity
+At each step we keep a fraction $\lambda$ of the old deviation, so we keep a fraction $\lambda^2$ of its variance. The new independent disturbance adds $q$. At steady variance the amount we lose has to equal the amount we gain, so $(1-\lambda^2)\sigma_x^2=q$.
+
+For our parameters $1-\lambda^2=7/16$, so $\sigma_x^2=16q/7\approx2.29\,q$: several intervals' disturbances are present at any moment. Measurement error does not accumulate; with $q=0$ the readings have variance $r$. With both sources, $y_k-x^*=e_k+v_k$, and the two terms are independent. Their variances add, so at stationarity
 $$
 \operatorname{Var}(y_k)=\sigma_x^2+r.
 $$
-The formula also shows the removal rate controlling fluctuations. Disturbances in disjoint sub-intervals of an interval come from separate molecular events and are independent, so their variances add and $q$ is proportional to the interval's length, $q=Dh$. For short intervals $1-\lambda^2\approx2\alpha h$, so $\sigma_x^2\approx D/(2\alpha)$ regardless of how often we image. Faster removal forgets disturbances sooner and keeps the concentration closer to $x^*$.
+If we take images twice as often, does the variance of the concentration change? We're assuming that disturbances in disjoint intervals come from independent molecular events. Their variances add, so two equal intervals give twice the variance of one. Write $q=Dh$, where $D$ is the variance added per unit time.
+
+For short intervals, $1-\lambda^2=1-(1-\alpha h)^2=2\alpha h-\alpha^2h^2\approx 2\alpha h$. Now the interval length cancels,
+$$
+\sigma_x^2=\frac{q}{1-\lambda^2}\approx\frac{Dh}{2\alpha h}=\frac{D}{2\alpha}.
+$$
+What does affect the variance is how quickly the cell removes the protein. With faster removal, disturbances don't last as long.
 
 ## Telling the two sources apart
 
-@eq-stationary-variance lets us make the two sources equally large. With $r=0.04$ in a measurement-only cell and $q=(7/16)(0.04)=0.0175$ in a process-only cell, both sets of readings have variance $0.04$ around $x^*=2$ (@fig-noisy-dynamics-three-ways, panels A and B). Their histograms would match, but process-only readings stay above or below 2 for several images in a row, while measurement-only readings jump independently. To measure this, we ask how strongly a reading predicts one taken $\ell$ images later.
+Let's set up a fair test with @eq-stationary-variance. Take $r=0.04$ for a measurement-only cell and $q=(7/16)(0.04)=0.0175$ for a process-only cell, so both have the same reading variance $0.04$ around $x^*=2$ (@fig-noisy-dynamics-three-ways, panels A and B). We couldn't tell them apart by their spread.
 
-The *covariance* of two random quantities, $\operatorname{Cov}(U,V)=E[(U-E[U])(V-E[V])]$, is positive when they tend to deviate from their means in the same direction, and it is zero when they are independent. For a series whose mean and variance do not change with $k$, the *autocorrelation at lag* $\ell$ is
+Now look at the order of the readings. Process-only readings linger above or below 2 for several images in a row, while measurement-only readings jump independently. To capture that persistence with a number, we ask how strongly a reading predicts the one $\ell$ images later.
+
+The *covariance* of two random quantities, $\operatorname{Cov}(U,V)=E[(U-E[U])(V-E[V])]$, is positive when they tend to deviate from their means in the same direction, and it is zero when they are independent. For instance, if two readings are both above average, the two deviations multiply to give a positive number. One above and one below give a negative number.
+
+Once the mean and variance have settled down and the covariance between readings depends only on how many steps apart they are, we say the series is *stationary* in this sense. To compare readings $\ell$ steps apart, we divide their covariance by the variance of a reading. This gives the *autocorrelation at lag* $\ell$,
 $$
 \rho(\ell)=\frac{\operatorname{Cov}(y_k,\,y_{k+\ell})}{\operatorname{Var}(y_k)}.
 $$
@@ -232,7 +263,11 @@ $$
 Dividing by $\operatorname{Var}(y_k)=\sigma_x^2+r$ gives the result.
 :::
 
-With measurement error only, $\rho(\ell)=0$ at every positive lag. With process noise only, $\rho(\ell)=\lambda^\ell\approx e^{-\alpha\,\ell h}$: the correlation fades at the removal rate $\alpha$, the clock that sets the deterministic response time. With both, the curve drops sharply from lag zero to lag one, then decays geometrically, and extending the geometric part back to lag zero estimates the share of reading variance that belongs to the cell. With $\sigma_x^2=r=0.02$, for example, $\rho(1)=0.5\times0.75=0.375$ and $\rho(2)\approx0.281$.
+What can one reading tell us about the next one? The measurement error stays in this image. The cell carries a fraction $\lambda$ of its deviation into the next image and a fraction $\lambda^\ell$ into the image $\ell$ steps later.
+
+Check the two extreme cases first. If all the noise is measurement error, $\sigma_x^2=0$ and $\rho(\ell)=0$ at every positive lag. If all of it is process noise, $r=0$ and $\rho(\ell)=\lambda^\ell\approx e^{-\alpha\,\ell h}$, so correlations fade at the removal rate $\alpha$, which also sets the deterministic response time.
+
+When both sources are present, the curve drops right away between lag zero and lag one because the factor $\sigma_x^2/(\sigma_x^2+r)$ appears as soon as $\ell\ge1$, and after that it decays geometrically by $\lambda$ each step. Extending that geometric tail back to lag zero estimates the share of reading variance belonging to the cell itself. With an even split $\sigma_x^2=r=0.02$, for example, we should see $\rho(1)=0.5\times0.75=0.375$ and $\rho(2)=0.5\times 0.75^2\approx0.281$.
 
 ::: {.algorithm}
 **Algorithm: estimate autocorrelations from one series.**
@@ -330,9 +365,21 @@ Measurement error is forgotten at the next image; a process disturbance becomes 
 
 ## What one trajectory supports
 
-Under the model's assumptions, @thm-noise-autocorrelation turns one long trajectory into two estimates. The ratio $\hat\rho(\ell+1)/\hat\rho(\ell)$ estimates $\lambda$, hence $\alpha=(1-\lambda)/h$, and the extrapolated lag-zero height estimates the cell's share of the variance. Deviations stay correlated for about $1/\alpha$, so a trace lasting $T$ time units holds only about $\alpha T$ roughly independent stretches, and a trace of a few relaxation times gives uncertain autocorrelations however many images it contains. Imaging fixed cells or fluorescent beads, whose concentration cannot change, estimates $r$ directly.
+Suppose all we have is one long fluorescence trace. Can we estimate how quickly the cell removes the protein and how much of the variation comes from the camera? Start with the removal rate. In @thm-noise-autocorrelation, the same fraction multiplies every positive lag's power of $\lambda$. Dividing the correlations at two consecutive *positive* lags cancels that fraction,
+$$
+\frac{\rho(\ell+1)}{\rho(\ell)}
+=\frac{\lambda^{\ell+1}}{\lambda^\ell}=\lambda
+\qquad(\ell\ge 1,\ \rho(\ell)\ne 0).
+$$
+So we can use $\hat\lambda=\hat\rho(\ell+1)/\hat\rho(\ell)$ and use $\alpha=(1-\lambda)/h$.
 
-Several claims remain out of reach of one trajectory. Photobleaching or focus drift produces correlated measurement errors that the autocorrelation cannot distinguish from process noise. One cell cannot reveal whether other cells share its production rate $\beta$. And one excursion is not evidence of a state change: a reading far from $x^*$ may be a measurement error that the next image contradicts, or a process excursion that will decay. Only a deviation that persists well beyond the relaxation time supports the claim that the cell has settled somewhere new.
+Now work backward from lag one. Dividing $\hat\rho(1)$ by $\hat\lambda$ estimates the fraction of the variance due to the cell. With the numbers from our even split we get $0.375/0.75=0.5$. Multiply by the variance of the readings to get $\hat\sigma_x^2=0.5(0.04)=0.02$. What's left is measurement noise, $\hat r=0.04-0.02=0.02$.
+
+Because deviations stay correlated for about one relaxation time $1/\alpha$, a trace lasting $T$ time units holds only about $\alpha T$ roughly independent stretches. Taking more snapshots during a trace that lasts just a few relaxation times won't make the autocorrelations reliable. If you want a direct estimate of $r$, you can image fixed cells or fluorescent beads, whose true concentration can't change.
+
+What if the reporter fades as we image it (*photobleaching*) or the microscope drifts out of focus? Then errors in successive images can be correlated, too. Autocorrelation alone can't separate those errors from process noise. And one cell can't tell us whether other cells share its production rate $\beta$.
+
+One reading far from $x^*$ could be a measurement error or a temporary fluctuation in the concentration. To argue that the cell has settled at a new level, we'd want to see the change persist well beyond the relaxation time.
 
 ## Intrinsic and extrinsic biological variability
 
@@ -343,11 +390,15 @@ A toy version uses our model twice per cell: cell $j$ has a production rate $\be
 $$
 A_j=S_j+I^A_j,\qquad B_j=S_j+I^B_j,
 $$
-where $S_j=\beta_j/\alpha$ is the steady level both copies share and $I^A_j,I^B_j$ are independent deviations with mean zero and the stationary variance $\operatorname{Var}(I)$ of @eq-stationary-variance. The cross terms vanish as in the proof, so
+where $S_j=\beta_j/\alpha$ is the steady level both copies share and $I^A_j,I^B_j$ are independent deviations with mean zero and the stationary variance $\operatorname{Var}(I)$ of @eq-stationary-variance. Subtract the two readings and the shared term $S_j$ drops out. Why the factor of $1/2$ below? Each reporter contributes its own independent fluctuation, so the variance of the difference is twice the variance of one reporter. The two copies share only $S_j$, so their covariance comes from variation in $S_j$ across cells. Putting these together gives
 $$
 \operatorname{Cov}(A,B)=\operatorname{Var}(S),\qquad \tfrac12E\bigl[(A-B)^2\bigr]=\tfrac12E\bigl[(I^A-I^B)^2\bigr]=\operatorname{Var}(I).
 $$
-The shared term cancels in the difference, so extrinsic variation spreads cells along the diagonal $A=B$ and intrinsic variation spreads them across it (@fig-noisy-dynamics-two-reporter). In panel A, the sample covariance is 0.0037 and half the mean squared difference is 0.0355, close to the simulated variances 0.004 and 0.04. In panel B, those estimates are 0.0351 and 0.0044 for variances 0.04 and 0.004. The published analysis divides the same two quantities by the product of the reporters' mean levels and reports squared coefficients of variation [@elowitz2002] so that noise is comparable across expression levels.
+The shared term cancels in the difference, so extrinsic variation spreads cells along the diagonal $A=B$ and intrinsic variation spreads them across it (@fig-noisy-dynamics-two-reporter).
+
+In panel A, the sample covariance is 0.0037 and half the mean squared difference is 0.0355, close to the simulated variances 0.004 and 0.04. In panel B, those estimates are 0.0351 and 0.0044 for variances 0.04 and 0.004.
+
+The published analysis divides the same two quantities by the product of the reporters' mean levels and reports squared coefficients of variation [@elowitz2002] so that noise is comparable across expression levels.
 
 ```{.python .execute}
 #| label: code-noisy-dynamics-two-reporter
@@ -392,9 +443,9 @@ Intrinsic versus extrinsic is a different question from process versus measureme
 
 ## Where the model breaks
 
-Additive disturbances are an approximation. At low molecule counts the size of fluctuations depends on the count itself, and additive noise can even push a modeled concentration below zero. Uneven splitting of molecules at division adds a jump at division times rather than a steady stream of small disturbances. A real reporter also has a gain and background, $y_k=c\,x_k+b+v_k$. With $c$ unknown, doubling $c$ while halving every concentration leaves the readings unchanged, so absolute concentrations cannot be recovered from readings alone. Autocorrelations, the removal rate, and the cell's share of the variance are unchanged by this rescaling.
+Modeling process noise as an additive disturbance is only an approximation. When a cell holds very few molecules, the size of the fluctuations depends on the count itself, and additive noise can even push a modeled concentration below zero. Uneven splitting of molecules at division produces a sudden jump instead of a steady stream of small disturbances.
 
-The three dynamics lessons built a model, found its persistent states, and asked what noisy readings can and cannot reveal about a hidden state. Each parameter in those models was a rate with a meaning. Lesson 24 turns to the opposite kind of model, a flexible function whose many parameters are fitted to examples, and reuses Euler's step to fit it.
+Real reporters also carry an unknown gain and background, $y_k=c\,x_k+b+v_k$. If we don’t know the gain $c$, try doubling $c$ and halving every concentration. The readings don't budge, so readings alone can't recover absolute concentrations. Even so, that rescaling leaves the autocorrelations, the removal rate, and the cell's share of the variance unchanged.
 
 ## Exercises
 

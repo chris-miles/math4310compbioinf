@@ -24,13 +24,17 @@ cf.use_style()
 
 ## Sequences as random variables
 
-Lessons 6 and 7 recovered a genome's sequence from its reads. The next question is what that sequence contains, and the first step is to say which patterns of letters chance alone would produce. Here are the first 60 bases of the bacteriophage phiX174 genome as stored in the [course FASTA file](../data/phix174-NC_001422.1.fasta):
+Here are the first 60 bases of the bacteriophage phiX174 genome as stored in the [course FASTA file](../data/phix174-NC_001422.1.fasta):
 
 ```text
 GAGTTTTATCGCTTCCATGACGCAGAAGTTAACACTTTCGGATATTTCTGATGAGTCGAA
 ```
 
-Adjacent letters are neighboring bases along one strand, so the file records the order of the bases as well as their counts, and that order can matter biologically. About 42% of the human genome is G or C, so if neighboring bases were independent, C followed by G would make up about $0.21\times0.21\approx4.4\%$ of adjacent pairs; it actually makes up about 1% [@compeau2015]. Chemical modification of C and its subsequent conversion to T contribute to that depletion, while some GC-rich regions, called *CpG islands*, retain more CG neighbors. CpG means C followed by G on one strand. These regions often lie near gene starts, so locating them can help identify DNA involved in controlling gene activity [@durbin1998, pp. 48–49].
+Pick two neighboring letters in this sequence. How often would you expect to get CG? A C followed by G on the same strand is called a *CpG*. We can count these because adjacent letters in the file are neighbors along the DNA.
+
+In the human genome, about 42% of the bases are G or C, roughly 21% each. If the letters were independent, we'd expect about $0.21\times0.21\approx4.4\%$ of neighboring pairs to be CG. We actually see about 1% [@compeau2015].
+
+Chemical modification of C and its subsequent conversion to T help explain the shortage. Some GC-rich stretches, called *CpG islands*, retain more CG pairs. They often lie near gene starts, so finding them can help us locate DNA involved in controlling gene activity [@durbin1998, pp. 48–49].
 
 Does a region contain many CG neighbors simply because it contains many C and G bases, or does their order supply additional evidence? Consider the toy strings `ACGCG` and `AGCCG`. Each contains one A, two C bases, and two G bases, but the first has two CG pairs and the second has one. A model that uses only individual base frequencies assigns them the same probability. A model that uses the preceding base can distinguish them.
 
@@ -61,7 +65,7 @@ P(X=x)\geq 0
 $$
 :::
 
-We abbreviate $P(X=x)$ as $P(x)$. The probability refers to a model, not uncertainty inside the letters already read by the sequencer.
+We abbreviate $P(X=x)$ as $P(x)$. If the file says `ACGCG`, we already know the five letters. We're asking how often our model would give us `ACGCG` if we used it to generate five letters over and over.
 
 ::: {#def-conditional-probability}
 ## Conditional probability
@@ -80,13 +84,21 @@ $$
 P(X_i=G\mid X_{i-1}=C)\approx
 \frac{\#\{i:\ x_{i-1}=C \text{ and } x_i=G\}}{\#\{i:\ x_{i-1}=C\}}.
 $$
-The numerator counts CG pairs and the denominator counts all pairs that begin with C. Dividing by the denominator restricts attention to positions satisfying the condition, just as dividing by $P(B)$ does in the definition.
+For instance, in `AGCCG` the pairs starting with C are `CC` and `CG`. One of the two ends in G, so the fraction is $1/2$. Why divide by 2 instead of 4? We were given that the first letter of the pair is C. The denominator $P(B)$ in the definition does the same job of restricting which cases we count. The numerator $P(A\cap B)$ is the probability of both events happening.
 
-The chain rule describes a way to assemble the probability of one whole string: first ask for its first letter, then its second letter given the first, then its third given the first two, and continue. This identity holds before making any independence or memory assumption. The difficulty is that the full past can have $4^{i-1}$ possible values at position $i$. A tractable model must specify which parts of that past matter.
+What does the chain rule look like for `ACG`? First ask for `AC`, then ask for G given that we already have `AC`. We can break up `AC` the same way,
+$$
+\begin{aligned}
+P(\texttt{ACG})
+&=P(\texttt{AC})\,P(X_3=G\mid X_1=A,X_2=C)\\
+&=P(X_1=A)\,P(X_2=C\mid X_1=A)\,P(X_3=G\mid X_1=A,X_2=C).
+\end{aligned}
+$$
+We haven't assumed anything about independence yet. But at position 3 there are already $4^2=16$ possible two-letter histories, and at position $i$ there are $4^{i-1}$. How much of that history do we need to keep?
 
 ## Independent and identically distributed bases
 
-The simplest sequence model uses one probability $q_b$ for each base $b$ and makes the positions independent.
+Let's try ignoring all the previous bases. If G has probability $q_G$, we use that same number whether the previous two letters were `AC`, `TT` or anything else.
 
 ::: {#def-iid-sequence-model}
 ## iid sequence model
@@ -100,11 +112,11 @@ Independence means that learning the earlier letters does not change the probabi
 $$
 P(X_i=b\mid X_1=x_1,\ldots,X_{i-1}=x_{i-1})=q_b
 $$
-for every history with positive probability. In counting terms, the fraction of G among positions that follow a C equals the fraction of G among all positions. Substituting these unchanged probabilities into the chain rule gives the product, and "identically distributed" says that the same four $q_b$ values apply at every position. For two neighbors, independence predicts
+So in a long iid sequence we'd expect about the same fraction of G's after C as anywhere else. In the chain rule we can replace each conditional probability by $q_b$, and “identically distributed” means the same four $q_b$ values work at every position. For two neighbors we get
 $$
 P(X_{i-1}=a,\ X_i=b)=q_aq_b,
 $$
-a prediction about pair frequencies that we can test against sequence later in this lesson.
+which is how we got our prediction of 4.4% for CG.
 
 ::: {#exm-iid-sequence}
 ## Likelihood under an iid model
@@ -124,7 +136,7 @@ Probability and likelihood use the same number with different quantities held fi
 
 ## First-order Markov chains
 
-The iid model cannot distinguish strings with the same base counts. In particular, it cannot represent a preference for G specifically after C. A first-order chain remembers the current base when generating the next one.
+Our iid model gave `ACGCG` and `AGCCG` exactly the same probability. But the first has two CG pairs and the second has one. To let G be more or less likely after a C, we only need to remember one letter.
 
 ::: {#def-first-order-markov-chain}
 ## First-order Markov chain
@@ -162,11 +174,11 @@ Use the initial probabilities from @exm-iid-sequence, $q=(0.3,0.2,0.2,0.3)$ in A
 | $G$ | 0.2 | 0.3 | 0.3 | 0.2 |
 | $T$ | 0.2 | 0.2 | 0.3 | 0.3 |
 
-For $x=\texttt{ACGCG}$,
+For $x=\texttt{ACGCG}$, start with $q_A=0.3$. The next letter is C, so look in row A, column C to get $0.2$. Now we're at C, so we switch to row C to find the probability of G. Reading off `AC`, `CG`, `GC` and `CG` in order gives
 $$
 P_{\mathrm{MC}}(x)=0.3(0.2)(0.4)(0.3)(0.4)=0.00288.
 $$
-The chain assigns six times the iid probability because both CG transitions and the GC transition are favored.
+Both times a G follows a C we use $0.4$ instead of the iid model's $0.2$. For the C after G we use $0.3$ instead of $0.2$. So our chain gives this string $2\times2\times1.5=6$ times the iid probability.
 :::
 
 ## Log-likelihoods
@@ -237,7 +249,9 @@ Using the initial distribution and transition matrix from @exm-markov-sequence, 
 
 ## Estimating a chain
 
-A *training sequence* is used to choose the parameters; a *held-out sequence* is set aside until those choices are finished, so it can test prediction on data the model did not fit. For a training sequence from the population being modeled, let $n_{ab}$ be the number of times base $a$ is followed by $b$. Collecting equal transition factors in the likelihood shows that the training data enter only through these counts:
+Where did the numbers in the table come from? So far we've made them up. To estimate them from data, we use a *training sequence* and save a separate *held-out sequence* to see how well we predict new data.
+
+In `ACGCG`, we used the factor $a_{CG}$ twice, so we could write it as $a_{CG}^2$. In general, if $a$ is followed by $b$ a total of $n_{ab}$ times in the training sequence, we get $n_{ab}$ copies of $a_{ab}$. Grouping the factors gives
 $$
 P(x)=q_{x_1}\prod_{a,b\in\Sigma}a_{ab}^{n_{ab}},\qquad
 \log P(x)=\log q_{x_1}+\sum_{a\in\Sigma}\,\sum_{b\in\Sigma}n_{ab}\log a_{ab}.
@@ -264,20 +278,24 @@ $$
 \le N\sum_{b\in S}r_b\Bigl(\frac{u_b}{r_b}-1\Bigr)
 =N\Bigl(\sum_{b\in S}u_b-1\Bigr)\le0.
 $$
-The inequality uses $\ln t\le t-1$ from Lesson 2, and the last step holds because $u$ sums to one over all four bases, so its sum over $S$ is at most one. A row that assigns probability zero to an observed transition gives likelihood zero, so no row beats $r$. A row with no observations is undetermined.
+We used $\ln t\le t-1$ from Lesson 2 with $t=u_b/r_b$. Multiplying through by $r_b$ gives $u_b-r_b$. The $r_b$'s sum to one over $S$ because $S$ includes every base we observed after $a$. The proposed row $u$ might put some probability outside $S$, so its sum over $S$ is at most one.
+
+A row that assigns probability zero to an observed transition gives likelihood zero, so no row beats $r$. A row with no observations is undetermined.
 :::
 
-For `ACGCGT`, the transitions are `AC`, `CG`, `GC`, `CG`, `GT`. Both transitions out of $C$ go to $G$, so the raw estimate has $\widehat a_{CG}=1$ and zeros elsewhere in that row. A new `CA` would have probability zero. Adding one pseudocount to every cell gives $\widehat a_{CG}=(2+1)/(2+4)=0.5$ and reserves probability for unobserved transitions.
+Try this on `ACGCGT`. The pairs are `AC`, `CG`, `GC`, `CG`, `GT`. Both times we see C, G comes next, so $\widehat a_{CG}=1$. Would you rule out `CA` on the basis of two observations? That's what a zero in the A column would do.
+
+One way around this is to add one *pseudocount* to each entry before dividing. Now the C row has counts $(1,1,3,1)$ in A, C, G, T order. So $\widehat a_{CG}=(2+1)/(2+4)=0.5$, and the probability of A after C is $1/6$.
 
 ### Transition counts and sequence boundaries
 
-By the grouped form of the likelihood, two strings with the same first base and transition counts receive the same likelihood. A first-order chain retains more order information than an iid model, but still discards distinctions beyond these counts.
+Can our chain tell apart every ordering of the letters? Try `ACAGA` and `AGACA`. Both start with A and use AC, CA, AG and GA once each. Their likelihoods agree because we're multiplying the same factors in a different order.
 
 When fitting separate sequence records, keep their boundaries: records `ACG` and `TAC` supply AC twice, CG once, and TA once. Concatenating them invents a GT pair between unrelated endpoints. Each record also needs its own initial-base factor.
 
 ## Simulation
 
-The simulation reuses `initial` and `transition` from the scoring listing for @exm-markov-sequence.
+So far we've used a table to score a DNA sequence. We can also go the other way and generate DNA from the table. That lets us check which patterns the model produces on its own. Try it first with `initial` and `transition` from the scoring code for @exm-markov-sequence.
 
 ::: {.algorithm}
 **Algorithm: simulate a Markov chain.**
@@ -333,7 +351,9 @@ R(ab)=\frac{f(ab)}{f(a)f(b)}
 $$
 compares the observed frequency of the pair with the frequency predicted from composition alone. A ratio near one is consistent with independence for this pair; above one indicates enrichment and below one depletion.
 
-To see the ratio detect depletion, start from the iid model of @exm-iid-sequence, with $q_A=q_T=0.3$ and $q_C=q_G=0.2$, and change only what happens after C. The new C row is $(0.3,0.3,0.1,0.3)$ in A, C, G, T order: G after C becomes half as likely, and the removed probability goes to C. Every other row still equals $q$. We simulate $N=10{,}000$ bases from each model. For each simulated sequence, count bases over its $N$ positions and ordered pairs over its $N-1$ adjacent positions. Divide by $N$ and $N-1$, respectively, to get $f(a)$ and $f(ab)$ before computing the sixteen ratios.
+Let's test whether $R(ab)$ picks up the shortage of CG pairs. Start with the iid model in @exm-iid-sequence, where $q_A=q_T=0.3$ and $q_C=q_G=0.2$. Change just what happens after C. Cut the probability of G in half to $0.1$ and give the other $0.1$ to C so the row still sums to one. The C row is now $(0.3,0.3,0.1,0.3)$ in A, C, G, T order. Every other row still equals $q$.
+
+Simulate $N=10{,}000$ bases from each model and check all sixteen ratios. A length-$N$ string has $N$ positions and $N-1$ adjacent pairs, so divide the base counts by $N$ to get $f(a)$ and the pair counts by $N-1$ to get $f(ab)$.
 
 ```{.python .execute}
 #| label: code-probability-neighbor-ratio
@@ -387,11 +407,13 @@ ax.legend()
 plt.show()
 ```
 
-In the iid sequence every ratio stays near one. In the chain, CG drops to about one half, the only pair far below one, and CC rises because it received the probability taken from G. The other ratios move by roughly ten percent, because the change makes G slightly rarer and C slightly more common overall. Since $R$ divides out composition, a GC-rich region with independent positions would still give $R(CG)$ near one; a dip means that G follows C less often than the frequencies of C and G predict. The human figures quoted at the start of the lesson give $R(CG)\approx1/4.4\approx0.23$, a deeper dip than our synthetic chain's one half. This CG-depleted chain will reappear as the background model when we classify genomic regions in the next lesson.
+In the iid sequence every ratio stays near one. In the chain, CG drops to about one half and CC rises because we gave C the probability we took from G. Why did the other ratios move by about ten percent when we left the other rows alone? We've made G a little rarer and C a little more common overall. That affects the denominator too.
+
+Even in a GC-rich region, we'd expect $R(CG)$ near one if the bases were independent. In human DNA the numbers we started with give $R(CG)\approx1/4.4\approx0.23$. G follows C even less often, relative to its overall frequency, than in our simulation.
 
 ### Training fit and prediction
 
-Compare both models on the same held-out sequence. Raw probability decreases with sequence length even under a good model, so log-likelihood per base is useful when summarizing across lengths.
+Suppose we fit an iid model and a Markov chain to one training string. Which predicts new DNA better? Compare their log-likelihoods on the same held-out sequence. When comparing across lengths, divide by the number of bases, since even a good model usually gives a longer string a smaller probability.
 
 A chain has four transition rows to estimate, while iid has one base distribution. Unrestricted maximum likelihood cannot give the chain a worse training fit, because choosing identical rows recovers iid. Better training fit can still mean worse prediction: with little data, the extra rows can learn chance patterns instead of reproducible neighboring-base structure, and only a held-out sequence reveals the difference.
 
@@ -445,9 +467,11 @@ Compare the natural-log likelihood per base for each sequence and model.
 | held-out `AGCCGA` | −1.339 | −1.432 |
 :::
 
-Larger means more probability assigned to the observed string. The chain fits the CG-rich training string better but predicts the held-out string less well than iid, because its C row, learned from only two departures from C, gives the held-out CC pair too little probability. That is the cost of estimating sixteen probabilities from five transitions. With genomic data, we need representative training regions and separate evaluation regions to learn whether neighboring-base structure improves prediction.
+Larger (less negative) values mean more probability assigned to the observed string. Notice how the winner flips once we leave the training set. The chain fits `ACGCGT` better. But look at the CC in `AGCCGA`. Our C row came from just two departures from C, both to G. It gives C after C probability $1/6$, compared with $0.3$ under iid.
 
-The first-order assumption retains transition counts but loses longer patterns, such as three-base coding units or a motif with separated important bases. The homogeneous assumption also uses one matrix everywhere. CpG islands and surrounding background require different neighboring-base models, which motivates the next lesson.
+We're estimating sixteen probabilities from five transitions. With genomic data, we need representative training regions and separate evaluation regions to see whether modeling neighbors actually improves prediction.
+
+The first-order assumption retains transition counts but loses longer patterns, such as three-base coding units or a recurring sequence pattern (a *motif*) whose important bases are several positions apart. We've also used the same transition matrix everywhere. That gives G the same chance of following C inside a CpG island as outside it.
 
 ## Exercises
 
@@ -460,7 +484,7 @@ Estimate a transition matrix from `ACACGTC` using one pseudocount per cell. Show
 :::
 
 ::: {#exr-iid-as-markov}
-Prove that an iid model is a Markov chain whose rows are identical. Then show that a Markov chain with identical rows gives the iid sequence probability when its initial distribution equals that common row.
+Suppose all four rows of a Markov chain are identical. Does knowing the current base help you predict the next one? Write out the probability of `ACG` when the initial distribution is that same row. Sketch why you get the iid formula for any sequence.
 :::
 
 ::: {#exr-markov-validation}
