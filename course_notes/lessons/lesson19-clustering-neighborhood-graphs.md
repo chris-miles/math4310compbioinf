@@ -26,7 +26,9 @@ cf.use_style()
 
 ## Finding cell populations without labels
 
-Lessons 17 and 18 compared conditions whose labels we knew in advance. Many experiments supply no labels at all. A blood sample mixes helper T cells, cytotoxic T cells, B cells, and other types, and nothing in the tube says which cell is which. We want to find groups of cells with similar measurements, then ask whether each group is a known cell type, an unrecognized one, or nothing in particular.
+When we compared gene expression in treated and control cultures, we knew which cultures got the drug. What if we don't know the groups ahead of time?
+
+A blood sample mixes helper T cells, cytotoxic T cells, B cells, and other types, and nothing in the tube says which cell is which. We want to find groups of cells with similar measurements, then ask whether each group is a known cell type, an unrecognized one, or nothing in particular.
 
 *Flow cytometry* measures cells one at a time as a fluid stream carries them past a laser. The cells are first stained with antibodies that bind particular surface proteins, called *markers*. Each antibody carries a fluorescent dye, and detectors record how brightly each cell glows in each dye's color.
 

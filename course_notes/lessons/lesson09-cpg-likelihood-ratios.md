@@ -98,7 +98,9 @@ The background excerpt contains one CG pair, and the island excerpt contains fiv
 
 Our input is a stretch of consecutive bases in assembled DNA, called a *window*, together with its position in the genome. We want to score how closely a window resembles an island rather than surrounding sequence, then mark candidates for further study of gene regulation. The letters record neither methyl groups nor gene activity, so the score predicts a sequence feature; it does not measure methylation or show that a promoter is active.
 
-Suppose we tried the independent-base model we already know. Look at `GCTA` and `CGTA`. They have the same base counts, so the model gives them the same probability. But only the second contains `CG`. A first-order Markov chain lets us distinguish them by making each base's probability depend on the base right before it. We'll fit one chain to island sequence and another to background sequence, then ask which explains the observed window better.
+Suppose we tried the independent-base model we already know. Look at `GCTA` and `CGTA`. They have the same base counts, so the model gives them the same probability. But only the second contains `CG`.
+
+A first-order Markov chain lets us distinguish them by making each base's probability depend on the base right before it. When we used one transition table for the whole sequence, though, we gave G the same chance of following C everywhere. What if we made one table for islands and another for the rest of the DNA?
 
 ## Two models and one window
 

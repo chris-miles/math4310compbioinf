@@ -154,7 +154,7 @@ Degrees also do not test connectivity. Two separate cycles, one on nodes $A,B$ a
 
 ## Constructing a path
 
-Suppose we get back to `CG` and realize we still have a whole loop to take. We need to leave ourselves room to put that loop into the answer. Hierholzer's algorithm waits to record a node until we've used all its outgoing edges.
+Look back at the two loops in @fig-euler-repeat-graph. When we get back to `CG` after taking the first loop, we're at the end node but we still have a whole loop to take. Hierholzer's algorithm waits to record a node until we've used all its outgoing edges.
 
 To keep track of where we can go back to, we use a *stack*. That's a list whose last entry is called its top. Pushing adds an entry at that end, and popping removes the top entry.
 

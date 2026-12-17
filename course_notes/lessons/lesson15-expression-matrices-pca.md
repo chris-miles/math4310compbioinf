@@ -23,7 +23,7 @@ cf.use_style()
 
 ## From RNA reads to a measurement matrix
 
-Suppose you sequenced the DNA of two T cells from the same person. One has never encountered its target and the other is busy killing infected cells. Would the comparison we did in Lessons 13 and 14 tell you which was which? The two cells have essentially the same genome. What differs is which genes they're using.
+Suppose you sequenced the DNA of two T cells from the same person. One has never encountered its target and the other is busy killing infected cells. If we lined up their DNA sequences and counted mismatches, could we tell which cell was which? The two cells have essentially the same genome. What differs is which genes they're using.
 
 Cells copy portions of DNA into RNA molecules called *transcripts*. We can measure a gene's *expression* by how abundant its transcripts are. Expression varies across cell types and can change with treatment. For example, researchers studying immune memory have sorted T cells into naive, memory, and effector populations and measured the expression of thousands of genes in each sample [@holmeshuber2019, sec. 7.2].
 

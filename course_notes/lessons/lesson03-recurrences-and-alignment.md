@@ -35,7 +35,7 @@ On the right, both G and T line up. A single insertion or deletion could account
 
 Both are *global alignments*, meaning we used every letter of both strings. The counting table from Lesson 1 gives $A(4,3)=129$. We'd get 129 for *any* strings of lengths 4 and 3. It doesn't even look at the letters!
 
-To choose among those 129 alignments, we need to score the pairs of letters. We also need to charge something for gaps. If gaps were free, we could get out of paying for any mismatch by putting each letter opposite a gap.
+In Lesson 2 I gave you the alignment and we figured out how to score each pair of letters. Now we have to decide which letters to pair up in the first place. We also need a score for a column like C/-. If gaps were free, we could get out of paying for any mismatch by putting each letter opposite a gap.
 
 The number of alignments grows exponentially as both strings get longer. If we score them one at a time, we keep scoring the same beginnings over and over. In *dynamic programming*, we save the answer to each smaller problem as we go. Here we'll save the best score for each pair of prefixes, then work backwards to find an alignment that gives us the best overall score.
 
@@ -199,7 +199,7 @@ We've used every possible last column. We've also used the fact that a best path
 
 ## A complete table
 
-Use $x=\texttt{ACGT}$, $y=\texttt{AGT}$, match $+1$, mismatch $-1$, and gap $-2$. On a uniform background, match $+1$ and mismatch $-1$ are log-odds scores for related sequences about 75% identical; the gap score $-2$ is a separate modeling choice. The recurrence works for any additive scores.
+Use $x=\texttt{ACGT}$, $y=\texttt{AGT}$, match $+1$, mismatch $-1$, and gap $-2$. In Lesson 2 we got these same match and mismatch scores from a uniform background and a model in which related sequences match at 75% of positions on average. Each point was worth $\log_2 3\approx 1.58$ bits. We chose the gap score separately. The recurrence works for any additive scores.
 
 Putting C opposite a gap costs more right away than pairing C with G. What happens if we use a greedy rule that always picks the best-scoring next column? We'd choose C/G for $-1$, then G/T for another $-1$. We still have to put T opposite a gap at the end, so ACGT/AGT- scores $1-1-1-2=-3$.
 
@@ -509,7 +509,9 @@ This calculation compares only these candidates; the dynamic program is what cer
 
 ### Counting optimal alignments
 
-A tie can leave the score settled while the correspondence remains ambiguous. To count alternatives without printing them, let $C(i,j)$ count optimal paths to $(i,j)$ and let $\operatorname{Pred}^*(i,j)$ be the predecessors whose candidate scores attain $F(i,j)$. Sum their counts:
+In Lesson 1, $A(i,j)$ counted *all* the alignments of the first $i$ and $j$ letters of our two strings. How many of those alignments give us the best score? We can add up the counts as before, but now we only include a last step if it gives us $F(i,j)$.
+
+Let $C(i,j)$ count optimal paths to $(i,j)$ and let $\operatorname{Pred}^*(i,j)$ be the predecessors whose candidate scores attain $F(i,j)$. Then
 $$
 C(i,j)=\sum_{(i',j')\in\operatorname{Pred}^*(i,j)}C(i',j'),\qquad
 C(i,0)=C(0,j)=1.

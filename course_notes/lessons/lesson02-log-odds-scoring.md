@@ -24,18 +24,18 @@ cf.use_style()
 
 ## Matches can occur by chance
 
-Suppose we have DNA sequences from two organisms and want to ask whether their similarity points to a common ancestor. If one comes from a gene whose function we don't know, a match to a well-studied relative can suggest a role to test.
+In Lesson 1 we compared the read `ACGTT` with `ACGCT` and got a Hamming distance of 1. So four of the five letters match. Is that a lot? Well, how many would we expect to match just by chance?
 
-Sequencing gives us reads, and assembly stitches overlapping reads into longer strings. For now, let's take two equal-length segments whose positions are already lined up with no gaps. We could just count matches, or use Lesson 1's unit edit costs that treat every substitution the same. Neither tells us how much agreement unrelated sequences would produce by chance, or how much weight a specific pair of letters deserves.
+Say we find a gene and we don't know what it does. Its DNA sequence looks a lot like that of a well-studied gene in another organism. If the two genes share a common ancestor, it's worth testing whether they do similar jobs. A chance resemblance wouldn't tell us much.
 
-For example, suppose the paired segments are
+Try it with these two stretches of DNA, already lined up with no gaps.
 $$
 \begin{array}{c}
 \texttt{AAGAAAAACA}\\
 \texttt{AAAAAAAAGA}
 \end{array}
 $$
-with eight A/A matches and two mismatches. At $+1$ per match and $-1$ per mismatch, we'd give this pair 6 points. But what if both sequences are mostly A?
+Eight out of ten letters match, again $80\%$. At $+1$ per match and $-1$ per mismatch, we'd give this pair 6 points. But look at *which* letters match. All eight are A/A. If both organisms have lots of A's in their DNA, we'd expect quite a few of these even by chance.
 
 Suppose a quarter of the letters in each sequence are A. We'd expect an A in the top row a quarter of the time. If the two draws are *independent*, seeing that A tells us nothing about the bottom row. So we'd expect an A in the bottom row in a quarter of *those* columns. That's why we multiply, getting $(1/4)(1/4)=1/16$.
 

@@ -30,7 +30,7 @@ Here are the first 60 bases of the bacteriophage phiX174 genome as stored in the
 GAGTTTTATCGCTTCCATGACGCAGAAGTTAACACTTTCGGATATTTCTGATGAGTCGAA
 ```
 
-Pick two neighboring letters in this sequence. How often would you expect to get CG? A C followed by G on the same strand is called a *CpG*. We can count these because adjacent letters in the file are neighbors along the DNA.
+When we estimated how often a $k$-mer would repeat by chance, we assumed the bases were independent. How well does that assumption work for a word as short as CG? A C followed by G on the same strand is called a *CpG*. We can count these because adjacent letters in the file are neighbors along the DNA.
 
 In the human genome, about 42% of the bases are G or C, roughly 21% each. If the letters were independent, we'd expect about $0.21\times0.21\approx4.4\%$ of neighboring pairs to be CG. We actually see about 1% [@compeau2015].
 

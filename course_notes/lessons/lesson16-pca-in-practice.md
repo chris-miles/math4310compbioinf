@@ -27,7 +27,7 @@ cf.use_style()
 
 Suppose all the treated samples end up on one side of a PCA plot and the controls on the other. That looks like a treatment effect. But what if we happened to sequence twice as many reads for each treated sample? Or we processed all the controls on a different day? PCA picks out directions of large variation regardless of what caused it [@holmeshuber2019].
 
-In Lesson 15 we started PCA with a matrix that someone had already transformed for us. Let's back up to the counts. We copy the RNA into DNA, sequence fragments of that DNA, and match the reads to genes. Entry $C_{ij}$ counts the reads assigned to gene $j$ in sample $i$. As before, samples are rows and genes are columns.
+When we did PCA on the T cells, the expression values were already on a log scale. Let's back up to the counts. We copy the RNA into DNA, sequence fragments of that DNA, and match the reads to genes. Entry $C_{ij}$ counts the reads assigned to gene $j$ in sample $i$. As before, samples are rows and genes are columns.
 
 We'd like to know whether the treated samples share an expression pattern the controls lack. We'll need a second table with information about each sample, called *metadata*. Along with the sample ID and condition, we'll keep track of the *batch*, the group of samples processed together on the same day or instrument. A difference in processing can shift many genes at once [@holmeshuber2019].
 
@@ -453,7 +453,7 @@ PCA looks for the direction of greatest spread. Changing how we scale the counts
 
 ## Reading a PCA result as evidence
 
-In the balanced batch example we could keep almost 95% of the variance and lose the entire treatment difference. A sharp drop in the variances can help us decide how many components to plot. It can't tell us which ones matter biologically.
+For the T cells, PC1 accounted for about 97% of the variance and separated the naive and effector samples. In the balanced batch example, PC1 accounted for almost 95% of the variance and missed the entire treatment difference. A sharp drop in the variances can help us decide how many components to plot. It can't tell us which ones matter biologically.
 
 Try coloring the same plot by treatment, then by batch or sequencing depth. Which of those follows the separation you see? The loadings tell you which genes contribute to it. If there are several reasonable ways to scale the data, check whether you see the same pattern each time. It's tempting to keep the one that separates the groups you expected, but then you can't use that separation as evidence [@holmeshuber2019].
 

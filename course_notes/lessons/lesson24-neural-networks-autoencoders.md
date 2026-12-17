@@ -83,7 +83,7 @@ plt.show()
 
 Try drawing a straight line in @fig-network-thymus-cells with all the mature cells on one side. If you manage to separate one group of mature cells from the immature ones, what happens to the other group?
 
-We need a more flexible rule. What we have to work with are *examples*, cells for which we know the answer. We'll use them to fit a statistical model in the sense of Lesson 21. Some of its parameters will even let us change coordinates so we can separate the groups with a line in the new coordinates.
+We need a more flexible rule. When we grouped blood cells by CD4 and CD8, we didn't have labels. Here we have 400 *examples* for which we already know the answer, so we can use them to fit a statistical model. Some of its parameters will even let us change coordinates so we can separate the groups with a line in the new coordinates.
 
 ::: {#def-loss-minimization}
 ## Fitting a function to examples

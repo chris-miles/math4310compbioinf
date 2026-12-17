@@ -35,7 +35,7 @@ Compeau and Pevzner give a nice analogy [@compeau2015]. A dealer flips a fair co
 
 A C or G can likewise occur in either region. We'll use the neighboring letters to help decide which map of the regions is most likely, allowing for the fact that we usually stay in the same region from one base to the next.
 
-To keep the arithmetic short, collapse the DNA alphabet into $S$ for $C$ or $G$ and $W$ for $A$ or $T$. The collapse keeps GC enrichment but loses the distinction between CG and GC that the Lesson 9 classifier relied on.
+To keep the arithmetic short, collapse the DNA alphabet into $S$ for $C$ or $G$ and $W$ for $A$ or $T$. We can still count how many C's and G's we have in total. But `GCTA` and `CGTA`, which got different scores in Lesson 9, both become `SSWW`.
 
 ::: {#def-hmm-data}
 ## Observed sequence and hidden path

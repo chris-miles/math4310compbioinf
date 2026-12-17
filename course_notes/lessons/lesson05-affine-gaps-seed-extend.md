@@ -60,7 +60,7 @@ cf.alignment(axes[1], "AAAA", "-A-A")
 plt.show()
 ```
 
-In Lesson 3 we could tell you how much a column was worth without seeing the rest of the alignment. What does `C/-` cost us now? If the previous column paired two letters, we pay $d_o$. If we already had a gap in the bottom row, we pay just $d_e$. So even at the same $(i,j)$, the prefix that's behind by a point or two may be about to win.
+Why could we get away with keeping just one score at $(i,j)$ in Lesson 3? A column like `C/-` was worth $g$ no matter how we got there. Now if the previous column paired two letters, we pay $d_o$. If we already had a gap in the bottom row, we pay just $d_e$. So even at the same $(i,j)$, the prefix that's behind by a point or two may be about to win.
 
 One way around this is to try a whole gap of length $\ell$ in one move, at cost $G(\ell)$. At $(i,j)$ a gap in $y$ could have length 1 through $i$, and a gap in $x$ could have length 1 through $j$. Trying all $i+j$ possibilities at each cell takes $\mathcal O(nm(n+m))$ time in all [@compeau2015]. Instead, we'll keep a separate best score for each way the alignment can end [@durbin1998].
 

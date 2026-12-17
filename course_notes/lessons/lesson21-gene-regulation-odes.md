@@ -25,9 +25,11 @@ cf.use_style()
 
 ## Watching a gene respond
 
-The expression matrices of the previous lessons record each sample at one collection time. Many biological questions are about timing instead: when a bacterium meets a new sugar and switches on a gene, does the protein reach a useful level before conditions change again? Answering that requires measuring the same cell repeatedly.
+In the mouse retina experiment, the researchers had to break each cell open to get at its RNA. We can't go back ten minutes later and measure that same cell again.
 
-A *fluorescent reporter* lets us follow one cell over time. Biologists place the coding sequence of a fluorescent protein, such as green fluorescent protein (GFP), under the control of the promoter they want to study, so the cell makes the reporter whenever it would make the gene's own product. A microscope photographs growing cells every few minutes, and image software outlines each cell to record its mean fluorescence intensity over the cell's area.
+Suppose a bacterium encounters a new sugar and switches on a gene. Does the protein reach a useful level before conditions change again?
+
+A *fluorescent reporter* lets us follow the same living cell over time. Biologists place the coding sequence of a fluorescent protein, such as green fluorescent protein (GFP), under the control of the promoter they want to study, so the cell makes the reporter whenever it would make the gene's own product. A microscope photographs growing cells every few minutes, and image software outlines each cell to record its mean fluorescence intensity over the cell's area.
 
 Suppose the cell divides and each daughter gets half the protein and half the volume. The concentration stays the same. That's the quantity we're trying to track with the average intensity.
 

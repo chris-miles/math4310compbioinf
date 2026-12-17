@@ -30,7 +30,7 @@ Suppose we want to know whether a drug switches on a particular stress-response 
 
 As in Lesson 16, we sequence RNA from each culture, count the reads, normalize and take logs. We get a matrix $X$ with a row per culture and a column per gene, on the $\log_2(1+\text{CPM})$ scale. A separate table tells us which cultures got the drug.
 
-Even if we see the treated samples off by themselves in a PCA plot, that doesn't tell us how much this particular gene changed. Let's pull out its column. Here are six made-up values.
+If the treated samples are off by themselves in a PCA plot, the loadings can help us see which genes contribute to that separation. But how much did expression of this one gene differ between groups? Let's pull out its column. Here are six made-up values.
 
 | culture | condition | expression |
 |---|---|---:|

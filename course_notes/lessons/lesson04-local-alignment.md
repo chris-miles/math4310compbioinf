@@ -27,7 +27,7 @@ Suppose we've found a gene in a DNA assembly. What does its protein do? Reading 
 
 Homeobox proteins, which direct body patterning in animal embryos, are a classic example. Two of them from distant species can share little beyond the homeodomain, a DNA-binding segment of roughly 60 amino acids that has barely changed over evolution [@compeau2015]. Finding a homeodomain in a new protein suggests it binds DNA to control other genes.
 
-Global alignment requires every letter in both records. Its penalties for those surrounding regions can outweigh the evidence in the shared domain (@fig-local-shared-domain).
+When we compared two copies of the same bacterial gene, we wanted to line them up from beginning to end. Here a global alignment makes us score the amino acids on either side of the homeodomain too, and the penalties can outweigh the matches in the domain (@fig-local-shared-domain).
 
 ```{.python .execute}
 #| label: fig-local-shared-domain
@@ -87,7 +87,7 @@ There are $i+1$ choices for $i_0$ (zero through $i$) and $j+1$ for $j_0$. We cou
 
 ## The Smith-Waterman recurrence
 
-The extra choice is to keep nothing. If all three ways of getting to a cell give a negative score, we can do better by starting over with a score of zero.
+In global alignment we could pair two letters or put a gap in either row. What if all three choices give us a negative score? Here we can do better by starting over with a score of zero. That's how we get to skip the TT and GG and start with ACG.
 
 ::: {#def-local-recurrence}
 ## Local alignment recurrence

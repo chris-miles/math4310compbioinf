@@ -66,7 +66,7 @@ If we lined up the wrong positions, we'd count some of our alignment mistakes as
 
 ## Observed differences and evolutionary distance
 
-A and B differ at one position out of eight. One difference in a thousand bases would tell us a different story. Divide by the number $L$ of columns we kept to get the *mismatch fraction*
+The Hamming distance between A and B is 1. But we'd get the same answer for one mismatch in a thousand bases as we did for one in eight. Divide by the number $L$ of columns we kept to get the *mismatch fraction*
 $$
 f_{ij}=\frac{1}{L}\sum_{\ell=1}^L
 \mathbf{1}\{x^{(i)}_\ell\ne x^{(j)}_\ell\}.
