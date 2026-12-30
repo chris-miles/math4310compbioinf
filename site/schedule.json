@@ -66,13 +66,12 @@
       "week": 1,
       "topic": "Sequence comparison",
       "lessons": [
-        1,
-        2
+        1
       ],
       "assignment": {
         "id": "ps01-scoring-kmers",
         "label": "Problem set 1",
-        "due": "2027-01-25",
+        "due": "2027-01-27",
         "coverage": "1–2"
       },
       "date_start": "2027-01-11",
@@ -84,15 +83,38 @@
         },
         {
           "date": "2027-01-13",
-          "lesson": 2
+          "label": "Seminar",
+          "event": "Lorin Crawford: When more isn’t better",
+          "status": "No class. Seminar strongly encouraged.",
+          "details": "4:00–5:00 PM · Huntsman Cancer Institute",
+          "link": "assignments/ps01-scoring-kmers.html#crawford-seminar",
+          "link_text": "Details and other options in PS 1"
         }
       ]
     },
     {
       "week": 2,
-      "topic": "Finding an alignment",
+      "topic": "Scoring alignments",
       "lessons": [
-        3
+        2
+      ],
+      "assignment": null,
+      "date_start": "2027-01-18",
+      "date_end": "2027-01-22",
+      "note": "Jan 18: Martin Luther King Jr. Day; no class",
+      "meetings": [
+        {
+          "date": "2027-01-20",
+          "lesson": 2
+        }
+      ]
+    },
+    {
+      "week": 3,
+      "topic": "Global and local alignment",
+      "lessons": [
+        3,
+        4
       ],
       "assignment": {
         "id": "ps02-global-alignment",
@@ -100,43 +122,25 @@
         "due": "2027-02-03",
         "coverage": "3"
       },
-      "date_start": "2027-01-18",
-      "date_end": "2027-01-22",
-      "note": "Jan 18: Martin Luther King Jr. Day; no class",
-      "meetings": [
-        {
-          "date": "2027-01-20",
-          "lesson": 3
-        }
-      ]
-    },
-    {
-      "week": 3,
-      "topic": "Local alignment and sequence search",
-      "lessons": [
-        4,
-        5
-      ],
-      "assignment": null,
       "date_start": "2027-01-25",
       "date_end": "2027-01-29",
       "meetings": [
         {
           "date": "2027-01-25",
-          "lesson": 4
+          "lesson": 3
         },
         {
           "date": "2027-01-27",
-          "lesson": 5
+          "lesson": 4
         }
       ]
     },
     {
       "week": 4,
-      "topic": "Genome assembly",
+      "topic": "Sequence search and assembly graphs",
       "lessons": [
-        6,
-        7
+        5,
+        6
       ],
       "assignment": {
         "id": "ps03-local-alignment-seeds",
@@ -149,20 +153,20 @@
       "meetings": [
         {
           "date": "2027-02-01",
-          "lesson": 6
+          "lesson": 5
         },
         {
           "date": "2027-02-03",
-          "lesson": 7
+          "lesson": 6
         }
       ]
     },
     {
       "week": 5,
-      "topic": "Probability models and CpG islands",
+      "topic": "Assembly and Markov chains",
       "lessons": [
-        8,
-        9
+        7,
+        8
       ],
       "assignment": {
         "id": "ps04-assembly",
@@ -175,20 +179,20 @@
       "meetings": [
         {
           "date": "2027-02-08",
-          "lesson": 8,
+          "lesson": 7,
           "assessment": "Quiz 1 (PS 1–2)"
         },
         {
           "date": "2027-02-10",
-          "lesson": 9
+          "lesson": 8
         }
       ]
     },
     {
       "week": 6,
-      "topic": "Hidden Markov models",
+      "topic": "CpG islands",
       "lessons": [
-        10
+        9
       ],
       "assignment": null,
       "date_start": "2027-02-15",
@@ -197,14 +201,15 @@
       "meetings": [
         {
           "date": "2027-02-17",
-          "lesson": 10
+          "lesson": 9
         }
       ]
     },
     {
       "week": 7,
-      "topic": "Viterbi decoding",
+      "topic": "Hidden Markov models and Viterbi decoding",
       "lessons": [
+        10,
         11
       ],
       "assignment": {
@@ -218,11 +223,11 @@
       "meetings": [
         {
           "date": "2027-02-22",
-          "lesson": 11
+          "lesson": 10
         },
         {
           "date": "2027-02-24",
-          "event": "Practice and review",
+          "lesson": 11,
           "assessment": "Quiz 2 (PS 3–4)"
         }
       ]

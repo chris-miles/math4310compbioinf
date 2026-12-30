@@ -18,13 +18,17 @@ Never set figure sizes here or in lesson code; Quarto controls them.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from itertools import combinations
 from pathlib import Path
 
 import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 import networkx as nx
 import numpy as np
+from matplotlib.colors import LinearSegmentedColormap, LogNorm, to_rgb
+from matplotlib.lines import Line2D
+from matplotlib.patches import Circle, FancyBboxPatch, Patch, Rectangle
 
 STYLE_PATH = Path(__file__).with_name("figstyle.mplstyle")
 
@@ -41,6 +45,8 @@ PAPER = "#FFFFFF"
 EMPHASIS = "#BE0000"
 SECOND = "#0072B2"
 THIRD = "#E69F00"
+CLOSE_PAIR = "#3F4444"  # charcoal, beside EMPHASIS when two pairs are compared
+DISC_FILL = "#EEF0F0"
 SERIES = ["#0072B2", "#E69F00", "#009E73", "#CC79A7", "#D55E00", "#56B4E9"]
 
 MONO = "DejaVu Sans Mono"
@@ -588,90 +594,467 @@ def replicate_sampling(
     ax.text(7.6, -0.6, "1 independent culture", ha="center", fontsize=10)
 
 
-def cell_barcode_records(
-    ax: plt.Axes,
-    counts: Sequence[Sequence[int]],
-    *,
-    cells: Sequence[str],
-    genes: Sequence[str],
-    barcodes: Sequence[str],
-) -> None:
-    """Connect two cells' captured RNA, mixed tagged records, and count rows.
+def tint(color: str, amount: float) -> tuple[float, float, float]:
+    """Mix `color` with white; amount 0 is white and 1 is the color itself."""
+    return tuple(1 - amount * (1 - c) for c in to_rgb(color))
 
-    This small conceptual diagram omits capture chemistry. Each record is one
-    distinct captured molecule after duplicate handling, not one raw read.
+
+def _rounded_box(ax: plt.Axes, x: float, y: float, w: float, h: float, *, r: float = 0.05,
+         **style) -> FancyBboxPatch:
+    """Add a rounded rectangle with lower-left corner (x, y)."""
+    style.setdefault("linewidth", 0)
+    patch = FancyBboxPatch((x + r, y + r), w - 2 * r, h - 2 * r,
+                           boxstyle=f"round,pad={r},rounding_size={r}", **style)
+    return ax.add_patch(patch)
+
+
+def barcode_figure(ax: plt.Axes, reads: Sequence[tuple[str, str, int]], barcodes: Sequence[str],
+                   cells: Sequence[str], genes: Sequence[str]) -> None:
+    """Draw droplets, their mixed reads, and the UMI count table the reads give.
+
+    A read repeating an earlier (barcode, UMI, gene) is faded and tagged "copy".
+    Each cell keeps one color from its droplet to its reads to its table row.
+    Drawn on a 6 x 3 canvas in inches; counts and copies are computed from `reads`.
     """
-    counts = np.asarray(counts)
-    if counts.shape != (2, 2) or len(cells) != 2 or len(genes) != 2:
-        raise ValueError("Use two cells and two genes for this small schematic.")
-    if len(barcodes) != 2 or len(set(barcodes)) != 2:
-        raise ValueError("Each cell needs a distinct barcode.")
-    if np.any(counts < 0) or np.any(counts != counts.astype(int)):
-        raise ValueError("Molecule counts must be nonnegative integers.")
-    if np.any(counts.sum(axis=1) > 6) or counts.sum() == 0:
-        raise ValueError("Draw at most six captured molecules per cell.")
-    _bare(ax)
-    ax.set_xlim(-0.2, 12.1)
-    ax.set_ylim(-1.1, 5.1)
-    ax.text(1.1, 4.7, "RNA in separate droplets", ha="center", fontsize=10)
-    ax.text(5.9, 4.7, "Mixed molecule records", ha="center", fontsize=10)
-    ax.text(10.2, 4.7, "Counts by cell", ha="center", fontsize=10)
+    colors = [SECOND, THIRD] + SERIES[2:]
+    on_fill = [PAPER, INK] + [INK] * 4  # text color on a solid fill
+    seen: set[tuple[str, str, int]] = set()
+    is_copy = []
+    for read in reads:
+        is_copy.append(read in seen)
+        seen.add(read)
+    molecules = [read for read, copy in zip(reads, is_copy) if not copy]
+    table = np.zeros((len(cells), len(genes)), dtype=int)
+    for barcode, _, gene in molecules:
+        table[barcodes.index(barcode), gene] += 1
 
-    records = []
-    for i, center_y in enumerate((3.2, 0.7)):
-        ax.add_patch(mpatches.Circle((1.1, center_y), 0.8,
-                                    edgecolor=RULE, facecolor=PAPER))
-        molecule_genes = []
-        for j in range(2):
-            molecule_genes.extend([j] * int(counts[i, j]))
-        cell_records = []
-        for number, gene in enumerate(molecule_genes):
-            x = 0.58 + 0.55 * (number % 2)
-            y = center_y + 0.32 - 0.31 * (number // 2)
-            strand_x = np.linspace(x, x + 0.43, 25)
-            strand_y = y + 0.045 * np.sin(np.linspace(0, 4 * np.pi, 25))
-            ax.plot(strand_x, strand_y, color=(SECOND, THIRD)[gene], lw=1.5,
-                    linestyle=("-", "--")[gene])
-            cell_records.append((barcodes[i], genes[gene], f"m{number + 1}"))
-        records.append(cell_records)
-        ax.text(1.1, center_y - 1.0, f"{cells[i]}: tag {barcodes[i]}",
-                ha="center", fontsize=9)
-        ax.annotate("", xy=(3.7, 2.1), xytext=(2.0, center_y),
-                    arrowprops={"arrowstyle": "->", "color": RULE, "lw": 1})
+    ax.set(xlim=(0, 6), ylim=(0, 3))
+    ax.set_aspect("equal")
+    ax.set_axis_off()
+    head = {"ha": "center", "va": "center", "fontsize": 10, "fontweight": "bold"}
+    small = {"ha": "center", "va": "center", "fontsize": 8, "color": RULE}
+    mono = {"ha": "center", "va": "center", "fontsize": 9, "family": MONO}
+    arrow = {"arrowstyle": "-|>,head_width=0.25,head_length=0.5", "color": RULE,
+             "lw": 1.2, "shrinkA": 0, "shrinkB": 0}
 
-    mixed = []
-    for number in range(max(map(len, records))):
-        for row in records:
-            if number < len(row):
-                mixed.append(row[number])
-    ax.text(4.2, 4.2, "cell tag", ha="center", fontsize=8)
-    ax.text(5.8, 4.2, "gene", ha="center", fontsize=8)
-    ax.text(7.2, 4.2, "molecule", ha="center", fontsize=8)
-    for y, (barcode, gene, molecule) in zip(np.linspace(3.8, 0.0, len(mixed)), mixed):
-        ax.add_patch(mpatches.Rectangle((3.8, y - 0.14), 0.8, 0.28,
-                                        facecolor=PAPER, edgecolor=EMPHASIS))
-        ax.text(4.2, y, barcode, ha="center", va="center", family=MONO,
-                fontsize=9)
-        ax.text(5.8, y, gene, ha="center", va="center", fontsize=9)
-        ax.text(7.2, y, molecule, ha="center", va="center", family=MONO,
-                fontsize=9)
-    ax.annotate("", xy=(8.5, 2.1), xytext=(7.8, 2.1),
-                arrowprops={"arrowstyle": "->", "color": RULE, "lw": 1})
+    # Stage 1: one droplet per cell, holding its RNA and a barcoded bead.
+    ax.text(0.78, 2.84, "One cell per droplet", **head)
+    radius, pitch = 0.62, 2.62 / len(cells)
+    wave_x = np.linspace(0, 0.36, 60)
+    for i, (cell, barcode) in enumerate(zip(cells, barcodes)):
+        cy = 2.62 - pitch * (i + 0.5)
+        ax.add_patch(Circle((0.78, cy), radius, facecolor=tint(colors[i], 0.12),
+                            edgecolor=colors[i], linewidth=1.2))
+        ax.text(0.78, cy + 0.42, cell, ha="center", va="center", fontsize=9,
+                fontweight="bold")
+        own = [genes[g] for b, _, g in molecules if b == barcode]
+        top = cy + 0.03 + 0.085 * (len(own) - 1)
+        for j, gene in enumerate(own):
+            y = top - 0.17 * j
+            ax.plot(0.36 + wave_x, y + 0.028 * np.sin(wave_x * 2 * np.pi / 0.12),
+                    color=INK, linewidth=1.1, solid_capstyle="round")
+            ax.text(0.80, y, gene, ha="left", va="center", fontsize=8)
+        _rounded_box(ax, 0.55, cy - 0.47, 0.46, 0.2, r=0.06, facecolor=colors[i])
+        ax.text(0.78, cy - 0.375, barcode, color=on_fill[i], **mono)
+    ax.annotate("", (1.9, 1.31), (1.55, 1.31), arrowprops=arrow)
 
-    for j, gene in enumerate(genes):
-        ax.text(10.0 + j * 1.3, 3.6, gene, ha="center", fontsize=9)
-    for i, y in enumerate((2.9, 1.2)):
-        ax.text(8.6, y + 0.45, f"{cells[i]} ({barcodes[i]})", fontsize=9)
-        for j in range(2):
-            x = 10.0 + j * 1.3
-            ax.add_patch(mpatches.Rectangle((x - 0.5, y - 0.3), 1, 0.6,
-                                            facecolor=LIGHT, edgecolor=RULE))
-            ax.text(x, y, str(int(counts[i, j])), ha="center", va="center",
-                    fontsize=10)
-    for j, gene in enumerate(genes):
-        ax.plot([0.0, 0.45], [-0.85 + j * 0.27] * 2,
-                color=(SECOND, THIRD)[j], linestyle=("-", "--")[j], lw=1.5)
-        ax.text(0.55, -0.85 + j * 0.27, gene, va="center", fontsize=8)
+    # Stage 2: every read is one strand, barcode | UMI | gene.
+    x0, widths, row, h = 2.05, (0.44, 0.38, 0.58), 2.2 / len(reads), 0.2
+    ax.text(x0 + sum(widths) / 2 + 0.1, 2.84, "Reads, all mixed together", **head)
+    for name, x, w in zip(("barcode", "UMI", "gene"), x0 + np.cumsum((0,) + widths), widths):
+        ax.text(x + w / 2, 2.5, name, **small)
+    for k, ((barcode, umi, gene), copy) in enumerate(zip(reads, is_copy)):
+        i = barcodes.index(barcode)
+        y = 2.33 - row * (k + 0.5) - h / 2
+        fade = 0.3 if copy else 1.0
+        strand = _rounded_box(ax, x0, y, sum(widths), h, r=0.05, facecolor=PAPER,
+                      edgecolor=colors[i], linewidth=0.9, alpha=fade)
+        fills = (colors[i], tint(colors[i], 0.28), PAPER)
+        labels = (barcode, umi, genes[gene])
+        inks = (on_fill[i], INK, INK)
+        x = x0
+        for w, fill, label, ink in zip(widths, fills, labels, inks):
+            part = ax.add_patch(Rectangle((x, y), w, h, facecolor=fill, linewidth=0,
+                                          alpha=fade))
+            part.set_clip_path(strand)
+            font = dict(mono) if label != genes[gene] else {**mono, "family": None}
+            ax.text(x + w / 2, y + h / 2 - 0.005, label, color=ink,
+                    alpha=0.45 if copy else 1.0, **font)
+            x += w
+        if copy:
+            _rounded_box(ax, x + 0.07, y + 0.02, 0.36, h - 0.04, r=0.07, facecolor=EMPHASIS)
+            ax.text(x + 0.25, y + h / 2, "copy", ha="center", va="center", fontsize=8,
+                    color=PAPER)
+    ax.annotate("", (4.33, 1.31), (3.98, 1.31), arrowprops=arrow)
+
+    # Stage 3: distinct UMIs per cell and gene, and the row we'd have without barcodes.
+    left, label_w, col_w, row_h = 4.45, 0.5, 0.5, 0.34
+    right = left + label_w + col_w * len(genes)
+    ax.text((left + right) / 2, 2.84, "Molecules counted", **head)
+    col_x = left + label_w + col_w * (np.arange(len(genes)) + 0.5)
+    top = 2.08
+    for x, gene in zip(col_x, genes):
+        ax.text(x, top + 0.14, gene, ha="center", va="center", fontsize=9)
+    for i, cell in enumerate(cells):
+        y = top - (row_h + 0.05) * (i + 1) + 0.05
+        _rounded_box(ax, left, y, right - left, row_h, facecolor=tint(colors[i], 0.2))
+        ax.add_patch(Rectangle((left + 0.07, y + 0.08), 0.045, row_h - 0.16,
+                               facecolor=colors[i], linewidth=0))
+        ax.text(left + 0.17, y + row_h / 2, cell, ha="left", va="center", fontsize=9)
+        for x, value in zip(col_x, table[i]):
+            ax.text(x, y + row_h / 2, str(value), ha="center", va="center", fontsize=10,
+                    fontweight="bold")
+    y = y - 0.62
+    ax.plot([left, right], [y + row_h + 0.14] * 2, color=RULE, linewidth=0.8,
+            linestyle=(0, (1, 2.5)), dash_capstyle="round")
+    _rounded_box(ax, left, y, right - left, row_h, facecolor=LIGHT)
+    ax.text(left + 0.17, y + row_h / 2, "Both", ha="left", va="center", fontsize=9)
+    for x, value in zip(col_x, table.sum(axis=0)):
+        ax.text(x, y + row_h / 2, str(value), ha="center", va="center", fontsize=10,
+                fontweight="bold")
+    ax.text((left + right) / 2, y - 0.2, "all we'd know\nwithout barcodes",
+            linespacing=1.25, **{**small, "va": "top"})
+
+
+def count_heatmap(ax: plt.Axes, counts_shown: np.ndarray,
+                  type_names: Sequence[str]) -> None:
+    """Draw UMI counts (cells by genes) in one blue ramp on a log scale; zeros blank.
+
+    Rows are equal-sized groups in the order of `type_names`, separated by thin
+    gaps. A soft red tint lies behind each type's marker genes, so a marker that
+    was recorded as zero shows as a tinted hole. Marker blocks follow the
+    simulation: 12 genes for each of the first four types, 12 shared by the last
+    two, and 4 more for each of those.
+    """
+    n_types, block, extra, gap = len(type_names), 12, 4, 0.7
+    per_type = counts_shown.shape[0] // n_types
+    n_genes = counts_shown.shape[1]
+    shared = n_types - 2  # index of the block shared by the last two types
+    ramp = LinearSegmentedColormap.from_list(
+        "count_blues", [tint(SECOND, 0.28), SECOND, "#062A4F"])
+    ramp.set_bad((1, 1, 1, 0))
+    norm = LogNorm(vmin=1, vmax=counts_shown.max())
+    hole = tint(EMPHASIS, 0.16)
+
+    def top(t: int) -> float:
+        return t * (per_type + gap)
+
+    def mark(t0: int, t1: int, gene: int, width: int) -> None:
+        ax.add_patch(Rectangle((gene, top(t0)), width, top(t1) - gap - top(t0),
+                               facecolor=hole, linewidth=0, zorder=0))
+
+    def bracket(gene: int, width: int, label: str, level: float) -> None:
+        ax.plot([gene + 0.4, gene + width - 0.4], [level, level], color=EMPHASIS,
+                linewidth=1.6, solid_capstyle="butt", clip_on=False)
+        ax.text(gene + width / 2, level - 0.6, label, ha="center", va="bottom",
+                fontsize=8)
+
+    for t in range(shared):
+        mark(t, t + 1, block * t, block)
+        bracket(block * t, block, f"type {type_names[t]}", -0.9)
+    for t in range(shared, n_types):
+        mark(t, t + 1, block * shared, block)
+    bracket(block * shared, block, " and ".join(type_names[shared:]), -0.9)
+    for k, t in enumerate(range(shared, n_types)):
+        gene = block * (shared + 1) + extra * k
+        mark(t, t + 1, gene, extra)
+        bracket(gene, extra, type_names[t], -0.9)
+    for t in range(n_types):
+        rows = np.ma.masked_equal(counts_shown[t * per_type:(t + 1) * per_type], 0)
+        image = ax.imshow(rows, cmap=ramp, norm=norm, aspect="auto",
+                          interpolation="nearest",
+                          extent=(0, n_genes, top(t) + per_type, top(t)))
+    # Thin white rules separate neighboring entries without adding SVG paths per cell.
+    for x in range(1, n_genes):
+        ax.axvline(x, color=PAPER, linewidth=0.5)
+    for t in range(n_types):
+        for r in range(1, per_type):
+            ax.axhline(top(t) + r, color=PAPER, linewidth=0.5)
+
+    ax.set(xlim=(0, n_genes), ylim=(top(n_types) - gap, 0))
+    ax.set_yticks([top(t) + per_type / 2 for t in range(n_types)],
+                  [f"type {name}" for name in type_names])
+    ticks = [1] + list(range(block, n_genes + 1, block))
+    ax.set_xticks([g - 0.5 for g in ticks], ticks)
+    ax.set_xlabel("gene")
+    ax.tick_params(length=0)
+    ax.tick_params(axis="x", length=3)
+    ax.spines[:].set_visible(False)
+    ax.text(-0.012, 1.035, "marker\ngenes of", transform=ax.transAxes, ha="right",
+            va="bottom", fontsize=8, color=RULE, linespacing=1.1)
+    bar = ax.figure.colorbar(image, ax=ax, pad=0.025, aspect=18, shrink=0.8,
+                             anchor=(0, 1.0))
+    bar.set_label("UMI count")
+    bar.outline.set_visible(False)
+    values = [v for v in (1, 3, 10, 30, 100) if v <= counts_shown.max()]
+    bar.set_ticks(values, labels=[str(v) for v in values])
+    bar.ax.minorticks_off()
+    bar.ax.tick_params(length=2.5)
+    # Key for the two kinds of zero, under the colorbar.
+    key = bar.ax.inset_axes([0, -0.36, 1, 0.28])
+    key.set(xlim=(0, 1), ylim=(0, 2))
+    key.set_axis_off()
+    for y, face, label in [(1.1, PAPER, "0"), (0, hole, "0 at a\nmarker")]:
+        key.add_patch(Rectangle((0.05, y + 0.1), 0.9, 0.7, facecolor=face,
+                                edgecolor=RULE, linewidth=0.5, clip_on=False))
+        key.text(1.5, y + 0.45, label, ha="left", va="center", fontsize=8,
+                 linespacing=1.05)
+
+
+def ratio_histograms(fig: plt.Figure, ratios: Mapping[int, np.ndarray]) -> None:
+    """Stack one histogram of new / old distance per number of random directions.
+
+    Rows share the x axis and each is scaled to its own peak, so only the width
+    is compared. A bar under each row spans the middle 95% of its ratios.
+    """
+    blues = [tint(SECOND, 0.45), tint(SECOND, 0.75), "#004C7A"]
+    upper = max(ratio.max() for ratio in ratios.values())
+    axes = fig.subplots(len(ratios), 1, sharex=True)
+    for k, (ax, (m, ratio), blue) in enumerate(zip(axes, ratios.items(), blues)):
+        edges = np.arange(0, upper + 0.1, ratio.std() / 10)  # bins follow the spread
+        heights, _ = np.histogram(ratio, bins=edges)
+        heights = heights / heights.max()
+        ax.stairs(heights, edges, fill=True, color=blue, linewidth=0)
+        ax.axvline(1, color=RULE, linewidth=0.9, linestyle=(0, (4, 3)))
+        low, high = np.percentile(ratio, [2.5, 97.5])
+        ax.plot([low, high], [-0.16, -0.16], color=INK, linewidth=1.6,
+                solid_capstyle="butt", clip_on=False)
+        ax.text(0.985, 0.74, f"{m} directions", transform=ax.transAxes, ha="right",
+                va="center", fontweight="bold")
+        ax.text(0.985, 0.46, f"95% of pairs between {low:.2f} and {high:.2f}",
+                transform=ax.transAxes, ha="right", va="center", fontsize=9)
+        ax.set(ylim=(-0.3, 1.12), yticks=[])
+        ax.spines["left"].set_visible(False)
+        ax.spines["bottom"].set_color(LIGHT if k < len(ratios) - 1 else INK)
+        if k < len(ratios) - 1:
+            ax.tick_params(bottom=False)
+    axes[0].annotate("distance unchanged", (1, 1.12), xytext=(5, 2),
+                     textcoords="offset points", ha="left", va="bottom", fontsize=9,
+                     color=RULE, annotation_clip=False)
+    axes[-1].set(xlim=(0, upper), xlabel="new distance ÷ old distance")
+
+
+def draw_cells(ax: plt.Axes, Y: np.ndarray, cell_type: np.ndarray,
+               markers: Sequence[str], *, size: float, strength: float) -> None:
+    """Scatter every cell with its type's color (mixed with white) and marker."""
+    for t, marker in enumerate(markers):
+        group = Y[cell_type == t]
+        ax.scatter(group[:, 0], group[:, 1], s=size, marker=marker, linewidths=0,
+                   color=tint(SERIES[t], strength), zorder=2)
+
+
+def clearest(spots: np.ndarray, obstacles: np.ndarray, wide: float = 1) -> np.ndarray:
+    """The candidate spot whose nearest obstacle is farthest away.
+
+    A label is wider than it is tall, so `wide` > 1 counts sideways gaps as smaller.
+    """
+    gaps = (spots[:, None] - obstacles[None]) / np.array([wide, 1])
+    return spots[np.linalg.norm(gaps, axis=2).min(axis=1).argmax()]
+
+
+def ring(center: np.ndarray, radius: float, count: int = 24) -> np.ndarray:
+    """Points evenly spaced on a circle."""
+    angle = np.linspace(0, 2 * np.pi, count, endpoint=False)
+    return center + radius * np.column_stack([np.cos(angle), np.sin(angle)])
+
+
+def neighbor_panel(ax: plt.Axes, Y: np.ndarray, cell: int, near: np.ndarray,
+                   cell_type: np.ndarray, markers: Sequence[str],
+                   frame: np.ndarray | None = None, label: int | None = None) -> None:
+    """Enlarge one cell's surroundings: its real neighbors and a disc of page neighbors.
+
+    The disc reaches the tenth-closest dot on the page. Red dots are `near`, the
+    neighbors found in the full scores. `frame` lists rows the view must hold.
+    """
+    here = Y[cell]
+    page = np.linalg.norm(Y - here, axis=1)
+    page[cell] = np.inf
+    radius = np.sort(page)[len(near) - 1]
+    inside = np.flatnonzero(page <= radius)
+    kept = np.intersect1d(inside, near)
+
+    # A square view holding the disc, the red dots and any rows in `frame`.
+    rows = np.union1d(near, [cell]) if frame is None else np.union1d(near, frame)
+    held = np.vstack([Y[rows], here - radius, here + radius])
+    middle = (held.max(axis=0) + held.min(axis=0)) / 2
+    half = 0.65 * np.ptp(held, axis=0).max()
+    # The small map goes in the corner farthest from anything marked.
+    marked = np.vstack([Y[near], ring(here, radius), here])
+    corners = middle + 0.76 * half * np.array([[-1, -1], [-1, 1], [1, -1], [1, 1]])
+    corner = clearest(corners, marked)
+    side = np.sign(corner - middle)
+
+    draw_cells(ax, Y, cell_type, markers, size=16, strength=0.32)
+    ax.add_patch(Circle(here, radius, facecolor=DISC_FILL, edgecolor=RULE, lw=0.8,
+                        linestyle=(0, (3, 2)), zorder=1))
+    others = np.setdiff1d(inside, near)
+    ax.scatter(Y[others, 0], Y[others, 1], s=22, color=RULE, linewidths=0, zorder=4)
+    for j in near:
+        ax.plot(*zip(here, Y[j]), color=EMPHASIS, lw=0.7, alpha=0.55, zorder=3,
+                solid_capstyle="round")
+    ax.scatter(Y[near, 0], Y[near, 1], s=30, color=EMPHASIS, edgecolors=PAPER,
+               linewidths=0.5, zorder=5)
+    ax.scatter(*here, s=110, marker="*", color=INK, edgecolors=PAPER,
+               linewidths=0.6, zorder=6)
+    if label is not None:
+        ax.scatter(*Y[label], s=22, color=RULE, edgecolors=PAPER, linewidths=0.6, zorder=7)
+        # Try spots all around the dot; keep the one with the most room.
+        lines = np.vstack([np.linspace(here, Y[j], 12) for j in near])
+        busy = np.vstack([marked, lines, Y, ring(corner, 0.3 * half)])
+        spots = np.vstack([ring(Y[label], r * half) for r in (0.25, 0.32, 0.4)])
+        spots = spots[np.abs(spots - middle).max(axis=1) < 0.8 * half]
+        spot = clearest(spots, busy, wide=2.5)
+        ax.annotate(f"cell {label + 1}", Y[label], xytext=spot, fontsize=9,
+                    ha="center", va="center", zorder=7,
+                    arrowprops={"arrowstyle": "-", "color": INK, "lw": 0.7,
+                                "shrinkA": 1, "shrinkB": 2.5})
+
+    ax.set(xlim=middle[0] + half * np.array([-1, 1]),
+           ylim=middle[1] + half * np.array([-1, 1]), xticks=[], yticks=[])
+    ax.set_aspect("equal")
+    for spine in ax.spines.values():
+        spine.set(visible=True, color=LIGHT, linewidth=1.0)
+    ax.set_xlabel(f"{len(kept)} of its 10 real neighbors are in the disc", fontsize=9,
+                  labelpad=5)
+
+    small = ax.inset_axes([0.02 if side[0] < 0 else 0.76, 0.02 if side[1] < 0 else 0.76,
+                           0.22, 0.22])
+    draw_cells(small, Y, cell_type, markers, size=1.5, strength=0.6)
+    small.add_patch(Rectangle(middle - half, 2 * half, 2 * half, fill=False,
+                              edgecolor=INK, lw=0.8, zorder=3))
+    small.set(xticks=[], yticks=[])
+    small.set_aspect("equal", adjustable="datalim")
+    small.margins(0.12)
+    for spine in small.spines.values():
+        spine.set(visible=True, color=LIGHT, linewidth=1.0)
+
+
+def neighbor_figure(fig: plt.Figure, panels: dict[str, np.ndarray], near: np.ndarray,
+                    cell_type: np.ndarray, markers: Sequence[str], *, cell: int = 0,
+                    label: dict[str, int] | None = None) -> None:
+    """One cell's real nearest neighbors against the dots drawn closest to it.
+
+    `panels` maps a title to a layout. `near` holds the cell's nearest neighbors
+    in the full scores. `label` names one row to point at in a panel, by title.
+    """
+    label = label or {}
+    axes = fig.subplots(1, len(panels))
+    for ax, (title, Y) in zip(axes, panels.items()):
+        island = np.flatnonzero(cell_type == cell_type[cell])
+        compact = np.ptp(Y[island], axis=0).max() < 0.4 * np.ptp(Y, axis=0).max()
+        neighbor_panel(ax, Y, cell, near, cell_type, markers,
+                       frame=island if compact else None, label=label.get(title))
+        ax.set_title(title, loc="left", fontweight="bold")
+    key = [
+        Line2D([], [], marker="*", color=INK, markersize=11, linestyle="none"),
+        Line2D([], [], marker="o", color=EMPHASIS, markersize=6, linestyle="none"),
+        Patch(facecolor=DISC_FILL, edgecolor=RULE, lw=0.8, linestyle=(0, (3, 2))),
+    ]
+    fig.legend(key, [f"cell {cell + 1}", "its 10 real neighbors (20 scores)",
+                     "disc: the 10 dots closest on the page"],
+               loc="outside lower center", ncol=3, handletextpad=0.4, columnspacing=1.6)
+
+
+def center_distance_figure(fig: plt.Figure, lengths: dict[tuple[int, int], float],
+                           Y: np.ndarray, cell_type: np.ndarray, names: Sequence[str],
+                           markers: Sequence[str], *, title: str,
+                           near: tuple[int, int] = (0, 1),
+                           far: tuple[int, int] = (2, 3)) -> None:
+    """Center-to-center distances in the scores (left) against one layout (right).
+
+    `lengths` gives the distance between each pair of type centers in the scores.
+    The pairs `near` and `far` get the same two colors on both sides.
+    """
+    colors = {near: CLOSE_PAIR, far: EMPHASIS}
+    grid = fig.add_gridspec(2, 2, width_ratios=[1, 1.15], height_ratios=[1, 0.14])
+    left, right = fig.add_subplot(grid[:, 0]), fig.add_subplot(grid[0, 1])
+    below = fig.add_subplot(grid[1, 1])
+
+    order = sorted(lengths, key=lengths.get)
+    for row, pair in enumerate(order):
+        on = pair in colors
+        color = colors.get(pair, "#B9BFBF")
+        left.plot([0, lengths[pair]], [row, row], color=color, lw=5 if on else 3.5,
+                  solid_capstyle="butt")
+        left.text(lengths[pair] + 0.5, row, f"{lengths[pair]:.1f}", va="center",
+                  fontsize=9, color=color if on else RULE,
+                  fontweight="bold" if on else "normal")
+    left.set_yticks(range(len(order)),
+                    [f"{names[a]} and {names[b]}" for a, b in order])
+    for tick, pair in zip(left.get_yticklabels(), order):
+        if pair in colors:
+            tick.set(color=colors[pair], fontweight="bold")
+    left.tick_params(axis="y", length=0, pad=6)
+    left.spines["left"].set_visible(False)
+    left.set(xlim=(0, 1.16 * max(lengths.values())), ylim=(-0.6, len(order) - 0.4),
+             xticks=[0, 10, 20], xlabel="distance between type centers")
+    left.set_title("20 scores", loc="left", fontweight="bold")
+
+    draw_cells(right, Y, cell_type, markers, size=7, strength=0.5)
+    centers = np.array([Y[cell_type == t].mean(axis=0) for t in range(len(names))])
+    span = np.ptp(Y, axis=0).max()
+    segments = {pair: np.linspace(centers[pair[0]], centers[pair[1]], 60)
+                for pair in colors}
+    for pair, color in colors.items():
+        right.plot(*centers[list(pair)].T, color=color, lw=2, zorder=4,
+                   solid_capstyle="round", marker="o", markersize=4)
+    # Each type's name goes just outside its island, in the direction with most room.
+    busy = np.vstack([Y, *segments.values()])
+    for t in sorted({t for pair in colors for t in pair}):
+        reach = np.percentile(np.linalg.norm(Y[cell_type == t] - centers[t], axis=1), 95)
+        spot = clearest(ring(centers[t], reach + 0.06 * span), busy)
+        right.text(*spot, names[t], color=SERIES[t], fontsize=10, fontweight="bold",
+                   ha="center", va="center", zorder=6)
+        busy = np.vstack([busy, ring(spot, 0.02 * span, 6)])
+        right.update_datalim(ring(spot, 0.03 * span, 4))     # keep the name in view
+    key = [Line2D([], [], color=color, lw=2, marker="o", markersize=4)
+           for color in colors.values()]
+    words = [f"types {names[a]} and {names[b]}: {lengths[a, b]:.1f} apart in the scores"
+             for a, b in colors]
+    below.legend(key, words, loc="center", labelcolor="linecolor", handlelength=2.2,
+                 borderaxespad=0)
+    below.set_axis_off()
+    right.set_aspect("equal", adjustable="datalim")
+    right.margins(0.06)
+    right.set_axis_off()
+    right.set_title(title, loc="left", fontweight="bold")
+
+
+def near_far_figure(fig: plt.Figure, D: np.ndarray, Y: np.ndarray,
+                    groups: dict[str, np.ndarray],
+                    bands: dict[str, tuple[float, float]]) -> None:
+    """Groups of cells that are close or far in the scores, joined up in a layout.
+
+    `D` holds the distances between cells in the scores and `Y` their dots.
+    `groups` and `bands` map "close" and "far" to row numbers and distance ranges.
+    """
+    colors = {"close": CLOSE_PAIR, "far": EMPHASIS}
+    hist, *islands = fig.subplots(1, 3, width_ratios=[1.25, 1, 1])
+    all_pairs = D[np.triu_indices(len(D), 1)]
+    edges = np.arange(np.floor(all_pairs.min()), all_pairs.max() + 1.5, 1.5)
+    counts, _, _ = hist.hist(all_pairs, bins=edges, color="#D3D8D8", edgecolor=PAPER,
+                             linewidth=0.6)
+    top = counts.max()
+    for name, (low, high) in bands.items():
+        hist.axvspan(low, high, color=colors[name], alpha=0.14, linewidth=0, zorder=0)
+        hist.text((low + high) / 2, 1.1 * top, name, color=colors[name], fontsize=9,
+                  fontweight="bold", ha="center", va="bottom")
+    hist.set(ylim=(0, 1.22 * top), yticks=[], xlabel="distance between two cells")
+    hist.spines["left"].set_visible(False)
+    hist.set_title("20 scores", loc="left", fontweight="bold")
+
+    for ax, (name, group) in zip(islands, groups.items()):
+        ax.scatter(Y[:, 0], Y[:, 1], s=12, color=tint(SERIES[0], 0.3), linewidths=0)
+        for a, b in combinations(group, 2):
+            ax.plot(*Y[[a, b]].T, color=colors[name], lw=0.9, zorder=3,
+                    solid_capstyle="round")
+        ax.scatter(Y[group, 0], Y[group, 1], s=34, color=colors[name],
+                   edgecolors=PAPER, linewidths=0.6, zorder=4)
+        ax.margins(0.08)
+        ax.set_aspect("equal", adjustable="datalim")
+        ax.set_axis_off()
+        ax.set_title(f"UMAP: four {name} cells", loc="left", fontweight="bold",
+                     color=colors[name])
 
 
 # --- Phase planes ------------------------------------------------------------

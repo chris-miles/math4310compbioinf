@@ -1,7 +1,7 @@
 ---
 published: true
 title: "Probability and Markov Chains for DNA"
-subtitle: "Lesson 8 · 2027-02-08 · Week 5"
+subtitle: "Lesson 8 · 2027-02-10 · Week 5"
 nocite: |
   @durbin1998, @compeau2015
 ---

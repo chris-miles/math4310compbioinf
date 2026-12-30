@@ -9,6 +9,7 @@ import ast
 from collections import defaultdict
 from datetime import date
 from contextlib import redirect_stdout
+import filecmp
 import html
 import io
 import json
@@ -19,6 +20,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
@@ -28,7 +30,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "_site"
+SITE = ROOT / "_site"
+OUT = SITE  # main() points this at a temporary folder during a build
 CONFIG = json.loads((ROOT / "site/config.json").read_text(encoding="utf-8"))
 KINDS = {"def": "Definition", "thm": "Theorem", "lem": "Lemma",
          "cor": "Corollary", "prp": "Proposition", "exm": "Example",
@@ -172,7 +175,9 @@ def execute_chunks(body: str, path: Path, route: str) -> str:
         for i, number in enumerate(plt.get_fignums()):
             figure = plt.figure(number)
             filename = f"{Path(route).stem}-{label}-{i}.svg"
-            figure.savefig(OUT / "assets/figures" / filename, format="svg")
+            # A fixed salt and no date give an unchanged figure an identical file.
+            with plt.rc_context({"svg.hashsalt": filename}):
+                figure.savefig(OUT / "assets/figures" / filename, format="svg", metadata={"Date": None})
             plt.close(figure)
             alt = options.get("fig-alt")
             caption = options.get("fig-cap")
@@ -646,6 +651,16 @@ def catalogs() -> dict[str, str]:
                 current_module = modules[n]
                 rows.append(f'<tr class="module-heading" id="module-{current_module["id"]}">'
                             f'<th colspan="3">{html.escape(current_module["title"])}</th></tr>')
+            if "label" in meeting:  # a special event that replaces class
+                text = {key: html.escape(meeting[key]) for key in ("label", "event", "status", "details", "link", "link_text")}
+                rows.append(f'<tr{anchor} class="event-row">{date_cell(iso, meeting.get("changed"))}'
+                            '<td colspan="2"><div class="class-topic"><span></span><div>'
+                            f'<span class="event-label">{text["label"]}</span> <span class="event-name">{text["event"]}</span>'
+                            f'<span class="event-meta"><strong>{text["status"]}</strong> {text["details"]}</span>'
+                            f'<a class="event-more" href="{text["link"]}">{text["link_text"]}&nbsp;<span aria-hidden="true">→</span></a>'
+                            '</div></div></td></tr>')
+                anchor = ""
+                continue
             topic = entry(lessons[n], "lessons") if n else html.escape(meeting["event"])
             number = f"{n:02}" if n else ""
             work = []
@@ -690,23 +705,38 @@ def catalogs() -> dict[str, str]:
     return {"ASSESSMENT_DATES": "\n".join(dates), "WEEKLY_SCHEDULE": schedule, "LECTURE_CATALOG": "\n\n".join(groups), "ASSIGNMENT_CATALOG": assignment_list, "DATA_CATALOG": data_list, "DATA_STATUS": "Download the datasets below. Small examples are also included directly in the lecture code." if datasets else "There are no downloadable datasets yet. Small examples are included directly in the lecture code."}
 
 
-def _clear_readonly_and_retry(function, path, _excinfo) -> None:
-    """Retry a failed removal after clearing the read-only attribute.
+def update_site(built: Path, site: Path) -> None:
+    """Make `site` match `built`, touching only the files that changed.
 
-    Windows refuses to remove a read-only folder, and some sync tools
-    mark folders read-only.
+    Deleting and recreating the whole folder confuses Google Drive and other
+    sync tools, which then save the new files as "name (1).html".
     """
-    os.chmod(path, stat.S_IWRITE)
-    function(path)
+    wanted = {p.relative_to(built) for p in built.rglob("*") if p.is_file()}
+    for name in sorted(wanted):
+        target = site / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.exists() or not filecmp.cmp(built / name, target, shallow=False):
+            shutil.copyfile(built / name, target)
+    for path in sorted(site.rglob("*"), reverse=True):  # contents before folders
+        if path.is_dir():
+            if not any(path.iterdir()):
+                path.rmdir()
+        elif path.relative_to(site) not in wanted:
+            path.chmod(stat.S_IWRITE)  # Windows won't remove a read-only file
+            path.unlink()
 
 
 def main() -> None:
-    if OUT.resolve() != (ROOT / "_site").resolve():
-        raise ValueError("Unexpected output directory")
-    if OUT.exists():
-        # `onerror` was renamed `onexc` in Python 3.12.
-        handler = "onexc" if sys.version_info >= (3, 12) else "onerror"
-        shutil.rmtree(OUT, **{handler: _clear_readonly_and_retry})
+    global OUT
+    with tempfile.TemporaryDirectory() as folder:
+        OUT = Path(folder)
+        count = build()
+        update_site(OUT, SITE)
+    print(f"Built {count} pages in {SITE}")
+
+
+def build() -> int:
+    """Write the whole site to OUT and return the number of pages."""
     (OUT / "assets/figures").mkdir(parents=True)
     for filename in ("site.css", "site.js"):
         shutil.copy2(ROOT / "site" / filename, OUT / "assets" / filename)
@@ -756,7 +786,7 @@ def main() -> None:
     search = [{"title": p["title"], "url": p["route"], "text": re.sub(r"\s+", " ", plain(p["doc"]["blocks"]))} for p in pages if p["meta"].get("published", True) and p["meta"].get("search", True)]
     (OUT / "search-index.json").write_text(json.dumps(search, ensure_ascii=False), encoding="utf-8")
     (OUT / ".nojekyll").touch()
-    print(f"Built {len(pages)} pages in {OUT}")
+    return len(pages)
 
 
 if __name__ == "__main__":

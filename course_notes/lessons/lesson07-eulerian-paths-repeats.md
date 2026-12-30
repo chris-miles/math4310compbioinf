@@ -1,7 +1,7 @@
 ---
 published: true
 title: "Eulerian Paths, Repeats, and Assembly Errors"
-subtitle: "Lesson 7 · 2027-02-03 · Week 4"
+subtitle: "Lesson 7 · 2027-02-08 · Week 5"
 nocite: |
   @compeau2015, @pevzner2001
 ---

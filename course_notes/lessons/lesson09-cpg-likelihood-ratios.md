@@ -1,7 +1,7 @@
 ---
 published: true
 title: "CpG Islands and Likelihood Ratios"
-subtitle: "Lesson 9 · 2027-02-10 · Week 5"
+subtitle: "Lesson 9 · 2027-02-17 · Week 6"
 nocite: |
   @durbin1998, @compeau2015
 ---

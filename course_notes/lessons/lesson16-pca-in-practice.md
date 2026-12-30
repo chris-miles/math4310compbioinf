@@ -156,6 +156,8 @@ All four samples now sit at just two points, and one line goes right through bot
 
 Does 100% make log-CPM better? No. The percentages tell us how well one line fits each of two different matrices. They can't tell us which matrix better represents the biology.
 
+In @fig-pca-depth-comparison we use each sample's PC1 and PC2 scores as its position on the page. A picture like this, with one point for each sample, is called an *embedding*. PCA is one way to make one.
+
 ```{.python .execute}
 #| label: fig-pca-depth-comparison
 #| echo: false

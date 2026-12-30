@@ -1,7 +1,7 @@
 ---
 published: true
 title: "Local Alignment"
-subtitle: "Lesson 4 · 2027-01-25 · Week 3"
+subtitle: "Lesson 4 · 2027-01-27 · Week 3"
 nocite: |
   @smith1981, @durbin1998, @compeau2015
 ---

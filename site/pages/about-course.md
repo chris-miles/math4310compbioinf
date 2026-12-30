@@ -74,11 +74,11 @@ There's overlap. Here we'll spend more time on the mathematics: deriving an alig
 
 ## Why take this in the age of AI?
 
-Tools like [Claude Science](https://www.anthropic.com/news/claude-science-ai-workbench) make it easier to carry out an analysis. But what should you ask them to do? And how will you know whether the answer makes sense?
+Tools like [Claude Science](https://www.anthropic.com/news/claude-science-ai-workbench) make it easier to put together and run a bioinformatics pipeline. But what should you ask them to do? And how will you know whether the answer makes sense?
 
-Suppose an analysis groups cells into clusters. Are those different cell types, or did the samples just get processed differently? Understanding the method helps you decide what to check before giving those clusters a biological interpretation.
+Suppose an AI model predicts whether each cell in a sample is cancerous and gets 99% of its predictions right. If only one cell in a hundred is cancerous, could the model get that score while missing every cancer cell? [@khang2026evaluation] Understanding what that 99% measures helps you decide what to check before trusting the predictions.
 
-You probably won't need to write your own sequence aligner. Established software handles many routine tasks well. Learning how alignment works helps you choose a tool, understand its settings, and spot results you shouldn't trust. Those skills matter whether you run the analysis yourself or ask an AI to do it.
+You probably won't need to write your own sequence aligner. Established software handles many routine tasks well. Learning how alignment works helps you choose a tool, understand its settings, and spot results you shouldn't trust. Those skills matter whether you run the analysis yourself or ask an AI to do it. That's part of why we'll do some calculations by hand in this class. Working through a few yourself makes it easier to tell when a program's output looks off [@quake2026picasso].
 
 The problems also keep changing. Longer DNA reads, measurements of cells in their spatial context, and larger datasets create a need for new methods. The algorithms we study give us a starting point for understanding and developing those methods.
 

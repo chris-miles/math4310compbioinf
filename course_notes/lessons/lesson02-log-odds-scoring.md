@@ -1,7 +1,7 @@
 ---
 published: true
 title: "Log-Odds Scoring"
-subtitle: "Lesson 2 · 2027-01-13 · Week 1"
+subtitle: "Lesson 2 · 2027-01-20 · Week 2"
 nocite: |
   @durbin1998, @compeau2015
 ---

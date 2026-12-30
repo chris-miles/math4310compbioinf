@@ -12,7 +12,7 @@ See [the assignment guide](coding_ai_assessment.md) for the key, submission inst
 
 | Set | Lessons | Focus | Evidence |
 |---:|---|---|---|
-| 1 | 1–2 | Distances, scores, k-mers | Hand lower bound; likelihood-ratio check; repair a counting bug; interpret lost order; phiX174 9-mer counts against random genomes |
+| 1 | 1–2 | Distances, scores, k-mers | Hand lower bound; likelihood-ratio check; repair a counting bug; interpret lost order; phiX174 9-mer counts against random genomes; seminar, video or reading question on the main point, choosing data and judging a claim |
 | 2 | 3 | Global alignment | Tiny score table; traceback; independently rescore the printed alignment; phiX174/G4 gene D under several gap scores |
 | 3 | 4–5 | Shared regions and sequence search | Local coordinates; gap-open/extension calculation; seed failure example; seed-and-extend search for phiX174 gene F in G4 |
 | 4 | 6–7 | Assembly | Graph construction; edge-use check; two candidate genomes with identical input |
@@ -27,7 +27,7 @@ PS6 should not require students to implement Viterbi, forward, backward, and mod
 
 PS2 supplies a working traceback function. Required work combines a hand traceback, compact score-table implementation, and a check chosen by the student; implementing traceback from scratch and comparing scoring systems are enrichment. This keeps the assignment within Lesson 3's main teaching scope.
 
-Keep PS5 and PS8 compact during review weeks. PS8’s four lessons should produce one small connected analysis rather than four separate implementations.
+Keep PS5 and PS8 compact. PS8’s four lessons should produce one small connected analysis rather than four separate implementations.
 
 Lesson 17 develops a single-feature comparison, biological replication, effect size, and a permutation null. Lesson 18 handles many comparisons, FDP/FDR, and BH. PS8 should reinforce that boundary without adding a full assay workflow.
 
@@ -35,7 +35,7 @@ For PS8, use library SVD rather than asking for an SVD implementation. Keep the 
 
 ## First-set deliverable
 
-The student-facing first set is assignments/ps01-scoring-kmers.md. Its point allocation totals 100. Most questions use inline toy strings; the one real-data part reads only the in-repo phiX174 FASTA, so setup stays within the one-hour budget.
+The student-facing first set is assignments/ps01-scoring-kmers.md. Its point allocation totals 100. Problem 1, on the January 13 seminar, is worth 10 points and graded on thoughtful effort. The seminar, or the video or reading in its place, uses the canceled class time and doesn’t count toward the one-hour budget. Most questions use inline toy strings; the one real-data part reads only the in-repo phiX174 FASTA, so setup stays within the one-hour budget.
 
 The small public reference in data/phix174-NC_001422.1.fasta is available for later word-counting or assembly exercises. Use the provenance and circular-boundary conventions in data/README.md. Label reads sampled from that reference as synthetic; they are not experimental measurements.
 

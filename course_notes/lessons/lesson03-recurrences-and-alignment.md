@@ -1,7 +1,7 @@
 ---
 published: true
 title: "Global Alignment: Dynamic Programming"
-subtitle: "Lesson 3 · 2027-01-20 · Week 2"
+subtitle: "Lesson 3 · 2027-01-25 · Week 3"
 nocite: |
   @compeau2015, @durbin1998, @needleman1970
 ---

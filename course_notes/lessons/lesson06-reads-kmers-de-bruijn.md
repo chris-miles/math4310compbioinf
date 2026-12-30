@@ -1,7 +1,7 @@
 ---
 published: true
 title: "Reads, k-mers, and de Bruijn Graphs"
-subtitle: "Lesson 6 · 2027-02-01 · Week 4"
+subtitle: "Lesson 6 · 2027-02-03 · Week 4"
 nocite: |
   @compeau2015, @pevzner2001
 ---

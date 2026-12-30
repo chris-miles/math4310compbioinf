@@ -98,7 +98,7 @@ How can we check whether we're learning a sensible rule? Let's first try fitting
 
 ## Gradient descent
 
-Suppose our first guess for the DNA scores gives a large loss. Which scores should we raise and which should we lower? We faced much the same problem in Lesson 20 when we had to decide which way to move each cell in the picture. Here's why we moved against the gradient.
+Suppose our first guess for the DNA scores gives a large loss. Which scores should we raise and which should we lower? Let's start with one score. Increase it a little, hold the others fixed, and see what happens to the loss.
 
 The *partial derivative* $\partial\mathcal L/\partial\theta_j$ is the ordinary derivative with respect to $\theta_j$ while the other parameters are held fixed, and the *gradient* $\nabla\mathcal L(\theta)$ is the list of partial derivatives. For small changes $\Delta\theta_j$ in all the parameters at once, each contributes its slope times its change, as a tangent line does for one variable:
 $$
