@@ -48,6 +48,8 @@ Upon successful completion of this course, students will be able to:
 
 The [course schedule](../index.html#course-schedule) lists lecture topics, assigned notes and problem set deadlines. Read the corresponding lesson for each meeting. No textbook purchase is required. Submit work and check grades in Canvas.
 
+**Due dates and late work.** Problem sets and written project work are due at 11:59 PM. If you turn something in a couple of days late, no problem. If you think you’ll be weeks late, there’s probably something else going on, so please come talk to me.
+
 ## Assessment
 
 | Work | Course grade |
