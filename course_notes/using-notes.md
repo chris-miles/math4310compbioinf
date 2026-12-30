@@ -46,3 +46,5 @@ When a lesson gives an algorithm, keep three questions in view:
 3. What small example would catch a wrong implementation?
 
 Assignments will ask for verification checks for the same reason. A program that runs is not yet evidence that the method was applied correctly.
+
+I use [GoatCounter](https://www.goatcounter.com/help/privacy) to count page views, so I can see which lessons get used. It doesn't use cookies or tell me who you are.
