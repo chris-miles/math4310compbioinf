@@ -150,7 +150,7 @@ If the first and last $(k-1)$-mers differ, only the first has an extra exit and 
 
 Suppose two nodes each have an extra exit. We'd need two starts, so we can't spell a single linear genome with these edges. A missing $k$-mer, a sequencing error or a mixture of genomes could all cause trouble. The degrees alone won't tell us which.
 
-Degrees also do not test connectivity. Two separate cycles, one on nodes $A,B$ and one on $C,D$, balance every node, yet a walk stays trapped in the cycle where it begins. The weak-connectivity condition in @thm-directed-euler-path rules out this case.
+Degrees also do not test connectivity. Two separate cycles, one on nodes $A,B$ and one on $C,D$, balance every node, yet a walk stays trapped in the cycle where it begins. The connectivity condition in @thm-directed-euler-path rules out this case.
 
 ## Constructing a path
 
@@ -325,11 +325,11 @@ Read counts alone can't tell those cases apart, and an assembler faces this deci
 
 Bubble detection answers only the structural question of where paths disagree. Choosing a route requires assumptions about the sample and the measurement process, and when the evidence stays ambiguous, ending the contiguous sequences at the bubble avoids an unsupported join.
 
-### From a graph to contigs
+### What can we assemble without guessing?
 
 We drew two edges for `ACG` when we knew it occurred twice in the genome. If we see `ACG` twice in the *reads*, we might just have sequenced the same stretch twice. So we draw one edge per distinct $k$-mer and keep the count on that edge. With uniform sampling, a word present twice in the genome should show up about twice as often [@compeau2015].
 
-Follow a path as far as we can in both directions, requiring each internal node to have exactly one edge coming in and one going out. The sequence spelled by such a path is a *contig*. If the genome continues through each internal node, there's no choice about how to join those words.
+Follow a path as far as we can in both directions, requiring each internal node to have exactly one edge coming in and one going out. The sequence spelled by such a path is a *contig*, short for "contiguous." It's a stretch we can put together without guessing. If the genome continues through each internal node, there's no choice about how to join those words.
 
 Return to the repeat graph of @fig-euler-repeat-graph. With one edge per distinct 3-mer, AC has one incoming and one outgoing edge, and only CG branches, with two edges in and two out. The non-branching paths therefore run from CG back to CG:
 $$
@@ -345,7 +345,7 @@ ACGTCGACG        ACGACGTCG
     CGACG            CGTCG
 ```
 
-An assembler reports these two contigs and leaves their order open, which is exactly what the 3-mers determine. In @fig-euler-error-bubble, the two outgoing neighbors of `AC` are genuinely different, so aggregating counts leaves the bubble intact, and contigs stop at its branch points. A contig ends where a route encounters branching, a coverage gap, or a chromosome end. An isolated component that forms a directed cycle needs separate treatment: choose a starting node and report the circular sequence rather than wait for a branch [@compeau2015].
+An assembler reports these two contigs and leaves their order open, which is exactly what the 3-mers determine. In @fig-euler-error-bubble, the two outgoing neighbors of `AC` are genuinely different, so aggregating counts leaves the bubble intact, and contigs stop at its branch points. A contig ends where a route encounters branching, a coverage gap, or a chromosome end. If a separate piece of the graph is a single cycle, there's no branch to stop at, so pick any node and report a circular sequence [@compeau2015].
 
 A contig is not necessarily a chromosome, and an assembly with fewer contigs is not automatically more accurate. Joining across an unresolved repeat can produce a longer but false sequence.
 

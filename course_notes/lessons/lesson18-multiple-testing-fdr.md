@@ -23,11 +23,11 @@ import coursefigs as cf
 cf.use_style()
 ```
 
-## From one comparison to a screen
+## Testing every gene
 
 In Lesson 17 we picked out the column for one stress-response gene. We compared treated and control cultures and got an effect estimate $\widehat\Delta_j$ (the difference in mean expression for gene $j$) and a permutation p-value $p_j$ (how unusual that difference was among relabelings).
 
-What about all the other columns? We already have the RNA sequencing data. Our expression matrix $X$ has a column for each gene we measured, and human cells have roughly 20,000 protein-coding genes to choose from. We could repeat the calculation for every column.
+What about all the other columns? We already have the RNA sequencing data. Our expression matrix $X$ has a column for each gene we measured, and human cells have roughly 20,000 protein-coding genes to choose from. We could repeat the calculation for every column. Testing every gene this way is called a *screen*.
 
 Here are the first five rows of a simulated screen with six cultures per condition. Recall that on the $\log_2(1+\text{CPM})$ scale, $\widehat\Delta_j=1$ corresponds to roughly twice the typical abundance in treated cultures when CPM is well above 1.
 
@@ -93,7 +93,7 @@ A p-value is useful because we know how it behaves when the gene's null hypothes
 $$
 P(p_j\le a)\le a\qquad\text{for every } 0\le a\le 1 .
 $$
-In Lesson 17 we kept the measurements fixed and drew labels at random. Suppose we also grow fresh cultures each time. The bound holds for each possible set of measurements under the null, so it holds when we average over those sets too. From here on we'll think about repeating the whole experiment.
+In Lesson 17 we kept the measurements fixed and drew labels at random. From here on, imagine repeating the whole experiment with fresh cultures each time. For a gene the drug doesn't change, the bound holds for every set of measurements we might get, so it still holds on average.
 
 When we have equality for every $a$, the null p-value is *uniform* on $[0,1]$. It's just as likely to land in $[0,0.05]$ as in $[0.50,0.55]$. Permutation p-values can take only certain values, so the inequality can be strict.
 
@@ -199,7 +199,7 @@ $$
 $$
 A selection rule cannot control the FDP of one list, but it can guarantee something about the FDR. Thresholding our screen at $0.05$ gave FDP $=225/634\approx0.35$, far too high for a follow-up list.
 
-## From the histogram to Benjamini–Hochberg
+## The Benjamini–Hochberg procedure
 
 How do we estimate the fraction of false leads when we don't know which genes are null? Proteomics labs face a similar problem. When matching mass spectra to proteins, they also try matching them to a *decoy* database of random sequences. Every decoy match is false, so dividing decoy hits by hits in the real database gives an estimate [@compeau2015, ch. 11].
 
@@ -216,7 +216,7 @@ $$
 p_{(i)}\le\frac{i\,q}{m}.
 $$ {#eq-fdr-bh-line}
 
-The right side of @eq-fdr-bh-line is a line through the origin with slope $q/m$ in the rank $i$. Choosing the largest rank on or below it is the procedure of @benjamini1995.
+The right side of @eq-fdr-bh-line is a line through the origin with slope $q/m$ in the rank $i$. The *Benjamini–Hochberg* (BH) procedure selects every gene up to the largest rank on or below that line [@benjamini1995].
 
 ::: {.algorithm}
 **Algorithm: Benjamini–Hochberg selection.**

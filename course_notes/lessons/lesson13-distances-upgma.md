@@ -24,7 +24,7 @@ import coursefigs as cf
 cf.use_style()
 ```
 
-## From sampled sequences to shared ancestry
+## Phylogenetic trees
 
 Suppose we've sequenced DNA from several organisms or viruses. Which two shared an ancestor most recently?
 
@@ -43,7 +43,7 @@ The sequences must be *homologous*: descended from a corresponding sequence in a
 #| echo: false
 #| fig-width: 6
 #| fig-height: 2
-#| fig-cap: "A made-up alignment of four sampled sequences (left), with shaded columns where the rows differ, and the rooted tree these differences suggest (right). Tips are the samples, internal nodes are unobserved ancestors, and branch extents are drawing coordinates. A and B, which differ at one column, share the most recent ancestor."
+#| fig-cap: "A made-up alignment of four sampled sequences (left), with shaded columns where the rows differ, and the rooted tree these differences suggest (right). Tips are the samples, internal nodes are unobserved ancestors, and branch lengths aren't to scale. A and B, which differ at one column, share the most recent ancestor."
 #| fig-alt: "Four rows of eight DNA letters labeled A to D, with five shaded columns. To the right, a tree with root at the left: D branches off first, then C, then A and B as sister tips."
 samples = {"A": "ACGTACGT", "B": "ACGTTCGT", "C": "ATGTTCGA", "D": "ACGACCAA"}
 target_tree = {"name": "", "length": 0, "children": [

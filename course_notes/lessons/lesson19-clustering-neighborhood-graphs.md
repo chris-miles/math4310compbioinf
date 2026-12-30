@@ -112,12 +112,12 @@ Because the normalized profiles have unit length, $\|\tilde x-\tilde y\|^2=2-2\,
 Which answer is right depends on why $v$ is larger. Deeper sampling is technical, and correlation, like depth normalization, rightly removes it. A larger cell making more of every RNA is biology, and correlation discards it. Correlation is popular for comparing genes, which can rise and fall together from different baseline levels; for cells, Euclidean distance on normalized, log-transformed data is a frequent choice.
 
 ::: {.callout-note title="Key idea"}
-Each distance in this lesson is a Euclidean distance, or a function of one, after some transformation of the rows: rescaling features, normalizing depth, or centering and normalizing profiles. Choosing a distance is choosing which measured differences count as biological.
+Rescaling features, normalizing depth, and centering and normalizing profiles all change which rows count as close. Choosing a distance is choosing which measured differences count as biological.
 :::
 
 ## K-means: groups around centers
 
-What should a good group look like? A natural first guess, which @compeau2015 call the good clustering principle, says every within-cluster distance should be smaller than every between-cluster distance. Try that on @fig-clustering-cytometry-cloud. Even those three clouds fail the test. Each cloud is almost 3 units wide, yet two of them come within 0.4 units of each other.
+What should a good group look like? A natural first guess, called the *good clustering principle*, says every within-cluster distance should be smaller than every between-cluster distance [@compeau2015]. Try that on @fig-clustering-cytometry-cloud. Even those three clouds fail the test. Each cloud is almost 3 units wide, yet two of them come within 0.4 units of each other.
 
 Real populations spread out and touch, so we can't demand perfect separation. Instead, we assign every partition a score and search for a good one. One computational version of gating picks $K$ centers, assigns each cell to its nearest center, and scores the clustering by how close the cells sit to their own center. We'll use uppercase $K$ for the number of clusters and keep lowercase $k$ for neighbors.
 
@@ -295,7 +295,7 @@ $$
 $$
 The point we're subtracting from $x$ is halfway between the centers. In two dimensions, draw a line through it perpendicular to $m_2-m_1$. The dot product is zero on the line and negative on $m_1$'s side. In higher dimensions the same flat boundary is called a *hyperplane*.
 
-With more centers, a cell joins a cluster if it lies on the same side as that center in every pairwise comparison (with ties settled as before). The resulting region is *convex*. Draw a straight segment between any two points in it and the segment stays inside. K-means therefore works best when the true groups are compact and round [@holmeshuber2019, sec. 5.4.1].
+With more centers, a cell joins a cluster if it lies on the same side as that center in every pairwise comparison. The resulting region is *convex*. Draw a straight segment between any two points in it and the segment stays inside. K-means therefore works best when the true groups are compact and round [@holmeshuber2019, sec. 5.4.1].
 
 ## Hierarchical clustering revisits UPGMA
 
@@ -381,7 +381,7 @@ plt.show()
 
 ### Communities in a graph
 
-The graph tells us who's near whom. How do we get from there to a label for each cell? In the rescaled graph we'd probably put each triangle in its own group. All the edges stay inside the groups. That's what we'd expect if the good clustering principle held and $k$ were smaller than every group.
+The graph tells us who's near whom. How do we get from there to a label for each cell? In the rescaled graph we'd probably put each triangle in its own group. All the edges stay inside the groups.
 
 Try splitting the raw graph in two. However we do it, some edges cross between groups. We'd like to find *communities*, groups with many edges inside and few going out. We need a way to compare different splits.
 

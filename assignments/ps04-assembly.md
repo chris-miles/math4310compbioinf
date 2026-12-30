@@ -12,7 +12,7 @@ Submit a short writeup on Canvas. You may use any language, adapt the course cod
 [**Computing.**]{.computing} Show what you found and how you checked it. A graph, table or a few lines of output may be enough. You can include code in an appendix, but it’s optional.
 :::
 
-## 1. From words to a graph [25 pts]{.task-points} [(By hand)]{.sr-only} {.by-hand}
+## 1. Draw the graph and spell the sequence [25 pts]{.task-points} [(By hand)]{.sr-only} {.by-hand}
 
 Here are all the overlapping 3-mers of a short linear sequence, in alphabetical order.
 

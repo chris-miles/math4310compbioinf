@@ -247,11 +247,11 @@ End with optional practice exercises that ask students to use the central ideas.
 
 ### Titles and headings
 
-Retain recognizable topic names: "Global Alignment," "Markov Chains," "Viterbi Decoding," and "PCA." Add a purpose when it helps: "Uncertainty in HMMs: Forward-Backward." Section headings should identify their content, such as "The alignment recurrence" or "Recovering an alignment." Avoid generic headings such as "The model" and teaser headings such as "A better way." The prose beneath the heading supplies the motivation.
+Retain recognizable topic names: "Global Alignment," "Markov Chains," "Viterbi Decoding," and "PCA." Add a purpose when it helps: "Uncertainty in HMMs: Forward-Backward." Section headings should identify their content, such as "The alignment recurrence" or "Recovering an alignment." Never write a "From X to Y" heading, such as "From reads to k-mers"; it reads as AI. Name the topic ("Counting k-mers") or ask a plain question ("What can we assemble without guessing?"). Avoid generic headings such as "The model" and teaser headings such as "A better way." The prose beneath the heading supplies the motivation.
 
 ### Default budget
 
-Prepare roughly one hour of taught material, leaving the rest of the 80-minute meeting for questions and discussion. Estimate time for explanation, board work, tracing an algorithm, and student calculation, not reading time. Lesson 1 marks the typical scale: about 3,000 words of prose outside code blocks, about 4,000 including code. A lesson well below that scale usually lacks a worked example, a figure, or interpretation; supply what is missing rather than a new topic. A lesson well above it usually needs cutting: remove filler before any explanation. Spend most of the lesson on its one or two central ideas; a side topic that would get only a paragraph is usually better cut or made an exercise. Depth means explaining why a step works, so polish by rewriting and cutting and keep the length roughly the same.
+Prepare roughly one hour of taught material, leaving the rest of the 80-minute meeting for questions and discussion. Estimate time for explanation, board work, tracing an algorithm, and student calculation, not reading time. Lesson 1 marks the typical scale: about 3,000 words of prose outside code blocks (counting captions and equations), about 4,000 including code. A lesson well below that scale usually lacks a worked example, a figure, or interpretation; supply what is missing rather than a new topic. A lesson well above it usually needs cutting: remove filler before any explanation. Spend most of the lesson on its one or two central ideas; a side topic that would get only a paragraph is usually better cut or made an exercise. Depth means explaining why a step works, so polish by rewriting and cutting and keep the length roughly the same.
 
 Use these ranges to keep the scale of lessons consistent. They are pacing defaults, not quotas or acceptance tests.
 
@@ -276,7 +276,7 @@ If a lesson is too long, remove a secondary topic or move a technical extension 
 ---
 published: true
 title: "Local Alignment"
-subtitle: "Lesson 4 · 2027-01-25 · Week 3"
+subtitle: "Lesson 4 · 2027-01-27 · Week 3"
 nocite: |
   @durbin1998, @compeau2015
 ---
@@ -368,13 +368,15 @@ Keep bibliography entries in `course_notes/references.bib`. Cite non-trivial his
 
 The website renders the bibliography in small, readable type inside a foldout that starts closed, with works cited in the text listed apart from those credited through `nocite`; an inline citation shows its full reference on hover or tap. In `references.bib`, give a `doi` (or else a `url`) so the entry links to the paper, and brace proper nouns in titles so they keep their capitals. Do not add a "Further reading" section or prose claiming exact chapter-by-chapter provenance. References give credit; they are not assigned reading. Only cite sources actually checked. Keep exact internal source notes in ignored working material when useful.
 
+Write about the biology or the mathematics, not about the paper. Students won't look up the reference, so the sentence has to make sense without it. State the point and put the citation in brackets at the end: "Distances between islands in a UMAP plot can be misleading [@key]," not "Key and Lee compared the distances and found..." Name authors only for figure credits, for methods that carry their names, or when the history itself is the lesson.
+
 ## Patterns to remove during editing
 
 Remove promotional claims, vague attribution, and filler that does not explain the subject. Avoid buzzwords such as "leverage," "delve," "tapestry," and "seamless." Use "robust" only with a precise technical meaning. Replace inflated judgments such as "a deep insight" with the insight itself.
 
 Do not force lists into groups of three, fragment connected reasoning into bullets, or stack callout boxes. Prefer periods and commas to repeated dashes. Avoid dramatic fragments and stock contrasts such as "not just X, but Y." Keep comparisons that distinguish quantities students might actually confuse.
 
-Remove generic motivation essays and closing praise. Remove the filler that rules applied mechanically produce: a disclaimer after every result, statements of what a check does not prove, answers certified before the method computes them, and mid-paragraph pointers to other lessons. Keep concrete biological motivation, bridges that say where the argument stands, and short syntheses that help a reader follow the argument. Internal course logistics belong in the notes only when students need the information to act.
+Remove generic motivation essays and closing praise. Remove the filler that rules applied mechanically produce: a disclaimer after every result, statements of what a check does not prove, answers certified before the method computes them, and mid-paragraph pointers to other lessons. Keep concrete biological motivation, bridges that say where the argument stands, and short syntheses that help a reader follow the argument. Cut sentences that help only the author: which special case or named theorem we used, how the example numbers were made, or how closely a check agreed. Ask what a student would do with the sentence. Internal course logistics belong in the notes only when students need the information to act.
 
 When editing LLM drafts, invoke the `humanizer` skill. Removing verbal habits is a final editing pass; it cannot supply missing mathematical reasoning.
 

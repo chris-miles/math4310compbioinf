@@ -79,7 +79,7 @@ P(x_1,\ldots,x_n)=P(x_1)\prod_{i=2}^n P(x_i\mid x_1,\ldots,x_{i-1}).
 $$
 :::
 
-Conditional probabilities have a counting interpretation. Generate a very long sequence from a model that uses the same rule at every position and can move from any letter to any other, and look only at the positions whose preceding base is C. Among those positions, the fraction holding G approaches $P(X_i=G\mid X_{i-1}=C)$:
+Conditional probabilities have a counting interpretation. Generate a very long sequence, and suppose that every time we reach a C we draw the next base from the same probabilities. If C keeps turning up, the fraction of those draws that give G approaches $P(X_i=G\mid X_{i-1}=C)$:
 $$
 P(X_i=G\mid X_{i-1}=C)\approx
 \frac{\#\{i:\ x_{i-1}=C \text{ and } x_i=G\}}{\#\{i:\ x_{i-1}=C\}}.

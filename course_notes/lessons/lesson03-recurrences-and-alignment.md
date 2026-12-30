@@ -199,7 +199,7 @@ We've used every possible last column. We've also used the fact that a best path
 
 ## A complete table
 
-Use $x=\texttt{ACGT}$, $y=\texttt{AGT}$, match $+1$, mismatch $-1$, and gap $-2$. In Lesson 2 we got these same match and mismatch scores from a uniform background and a model in which related sequences match at 75% of positions on average. Each point was worth $\log_2 3\approx 1.58$ bits. We chose the gap score separately. The recurrence works for any additive scores.
+Use $x=\texttt{ACGT}$, $y=\texttt{AGT}$, match $+1$, mismatch $-1$, and gap $-2$. In Lesson 2 we got these same match and mismatch scores from a uniform background and a model in which related sequences match at 75% of positions on average. Each point was worth $\log_2 3\approx 1.58$ bits. We chose the gap score separately.
 
 Putting C opposite a gap costs more right away than pairing C with G. What happens if we use a greedy rule that always picks the best-scoring next column? We'd choose C/G for $-1$, then G/T for another $-1$. We still have to put T opposite a gap at the end, so ACGT/AGT- scores $1-1-1-2=-3$.
 
@@ -505,7 +505,7 @@ $$
 $$
 With $p=d=1$, they win by one point. Keeping $p=1$ but raising $d$ to 2 reverses this comparison: the ungapped candidate scores 0 and the gapped candidates score $-1$. At $p=d-1/2$ they tie.
 
-This calculation compares only these candidates; the dynamic program is what certifies an optimum over all alignments. Still, it shows before any code is rerun that a small change in $p$ or $d$ can move the chosen gap, and when that happens the change reflects the scoring assumptions rather than a bug.
+This calculation compares only these candidates. To be sure no other alignment beats them, we'd fill in the table. Still, the comparison shows before any code is rerun that a small change in $p$ or $d$ can move the chosen gap, and when that happens the change reflects the scoring assumptions rather than a bug.
 
 ### Counting optimal alignments
 

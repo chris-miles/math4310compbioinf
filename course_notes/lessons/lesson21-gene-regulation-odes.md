@@ -25,7 +25,7 @@ cf.use_style()
 
 ## Watching a gene respond
 
-In the mouse retina experiment, the researchers had to break each cell open to get at its RNA. We can't go back ten minutes later and measure that same cell again.
+In the mouse retina experiment, measuring a cell's RNA meant breaking the cell open. We can't go back ten minutes later and measure that same cell again.
 
 Suppose a bacterium encounters a new sugar and switches on a gene. Does the protein reach a useful level before conditions change again?
 

@@ -80,7 +80,7 @@ Think of a probability here as a sampling frequency. If we keep generating align
 
 One way to estimate $p_{ab}$ is to count aligned pairs in sequences already known to be related and normalize the counts. Those counts require alignments, and choosing alignments requires scores. Biologists break the circle by starting with very close relatives, whose alignment is clear under almost any reasonable score, and moving to more distant comparisons once their counts give better scores [@compeau2015].
 
-Unobserved pairs need a small positive allowance to satisfy our strictly positive model. Background letter frequencies provide $q_a$. In this lesson, we treat the probabilities as calibrated separately and supplied as inputs, rather than estimating them from the candidate pair we want to judge. The choice of related sequences matters: close relatives generally preserve more identities than distant relatives [@durbin1998], and a model for read mapping must also allow for sequencing errors.
+If a pair never shows up in the counts, we still give it a small positive probability. Otherwise the model would call that pair impossible. Background letter frequencies provide $q_a$. For now, suppose someone has already done that counting on other sequences and handed us the probabilities. The choice of related sequences matters: close relatives generally preserve more identities than distant relatives [@durbin1998], and a model for read mapping must also allow for sequencing errors.
 
 Consider a synthetic DNA model with $q_a=1/4$ for every base. In the related model, each of the four matching pairs has probability $1/8$, and each of the twelve mismatching pairs has probability $1/24$.
 
@@ -89,7 +89,7 @@ Consider a synthetic DNA model with $q_a=1/4$ for every base. In the related mod
 | Match | 4 | $1/8$ | $1/16$ |
 | Mismatch | 12 | $1/24$ | $1/16$ |
 
-Both tables are normalized, since $4(1/8)+12(1/24)=1$ and $16(1/16)=1$. A related column is a match with probability $4/8=1/2$, twice the background rate of $4/16=1/4$. These values are chosen for arithmetic, not fitted to genomic data.
+Both tables are normalized, since $4(1/8)+12(1/24)=1$ and $16(1/16)=1$. A related column is a match with probability $4/8=1/2$, twice the background rate of $4/16=1/4$. We picked these numbers to keep the arithmetic easy.
 
 Look at AA in the table. Its probability is $1/8$ under $M$ and $1/16$ under $R$, so we expect twice as many AA pairs from $M$. That ratio of 2 captures the relative evidence. Why a ratio instead of a difference? Going from 0.01 to 0.02 doubles the probability, while going from 0.50 to 0.51 gives a ratio of just 1.02.
 

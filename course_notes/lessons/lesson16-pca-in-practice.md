@@ -337,7 +337,7 @@ assert np.allclose(scores_before[:, 1], condition)
 np.round(scores_before[:, :2], 3)
 ```
 
-The scores agree with the planted contrasts: the largest spread is technical by construction. In real data we do not know the planted effects. Plotting measured batch and condition metadata helps investigate what a component is associated with; loadings identify the genes involved, but neither association alone proves a cause [@holmeshuber2019].
+PC1 follows batch because we made the batch shift bigger than the treatment shift. In real data we do not know the planted effects. Plotting measured batch and condition metadata helps investigate what a component is associated with; loadings identify the genes involved, but neither association alone proves a cause [@holmeshuber2019].
 
 ## What batch adjustment assumes
 
@@ -413,7 +413,7 @@ for ax, label in zip(axes, ["A  Before", "B  Adjusted"]):
 plt.show()
 ```
 
-The adjusted example has rank one, so PC2 scores are all zero and its loading direction is arbitrary. The disappearance of batch separation is expected here; in real data it does not by itself prove that biology was preserved.
+The adjusted example has rank one, so PC2 scores are all zero and its loading direction is arbitrary. In real data, losing the batch separation wouldn't prove we kept the biology.
 
 ## When batch and condition coincide
 

@@ -21,11 +21,11 @@ import coursefigs as cf
 cf.use_style()
 ```
 
-## From sequences to ancestral changes
+## Counting changes on a tree
 
 Suppose two organisms have A and two have G at the same position in a gene. Could a single change explain all four letters? Or did the same change happen on different branches? We've sequenced the four organisms, but we don't know which bases their ancestors had.
 
-You can ask the same question about a trait. For instance, how many times did stick insects lose their wings? A 2003 study described by Compeau and Pevzner used a tree built from DNA sequences. On that tree, stick insects appeared to have lost *and regained* wings several times, contrary to the long-held view that once lost, wings don't come back [@compeau2015]. The answer depends on the tree and on which ancestors we think had wings.
+You can ask the same question about a trait. For instance, how many times did stick insects lose their wings? On a tree built from DNA sequences, stick insects appear to have lost *and regained* wings several times, contrary to the long-held view that once lost, wings don't come back [@compeau2015]. The answer depends on the tree and on which ancestors we think had wings.
 
 We'll work with an alignment of the same gene across organisms. Each row is one organism. Each column, or *site*, lines up positions we think correspond. The base we see there is the *character state*. In Lesson 13 we counted differences between pairs of sequences. Once we have just the counts, we've lost track of which sites favor a particular tree and which would require repeated changes. This time we'll keep the letters [@compeau2015].
 
@@ -42,9 +42,9 @@ Use this synthetic two-site alignment throughout:
 | c | G | C | GC |
 | d | G | T | GT |
 
-A *taxon* here is simply one named sampled organism or group. We assume every entry is an unambiguous DNA base; gaps and uncertain bases are excluded from this example.
+A *taxon* here is simply one named sampled organism or group. There are no gaps or uncertain bases in this example.
 
-The candidate tree pairs a with b and c with d. Write it as $((a,b),(c,d))$. Let u join a and b, v join c and d, and r join u and v. This specifies the *topology*, or branching pattern. No numerical evolutionary branch lengths are supplied.
+The candidate tree pairs a with b and c with d. Write it as $((a,b),(c,d))$. Let u join a and b, v join c and d, and r join u and v. This specifies the *topology*, or branching pattern. It doesn't tell us how long the branches are.
 
 @fig-fitch-competing-ancestors shows why both the tree and the ancestral assignments matter. At site 1, pairing the two A-bearing samples together and the two G-bearing samples together admits one change. Pairing each A-bearing sample with a G-bearing sample requires at least one change in each pair. We first solve the ancestral-assignment problem for a supplied tree, then use its score to compare these arrangements.
 
@@ -53,7 +53,7 @@ The candidate tree pairs a with b and c with d. Write it as $((a,b),(c,d))$. Let
 #| echo: false
 #| fig-width: 6
 #| fig-height: 3
-#| fig-cap: "Two candidate trees explaining site 1, where a and b carry A and c and d carry G. Red branches join different ancestral or observed bases: one change when equal bases stay together, two when they are separated across the pairs. Internal labels give one minimum-change assignment; branch extents are drawing coordinates."
+#| fig-cap: "Two candidate trees explaining site 1, where a and b carry A and c and d carry G. Red branches join different ancestral or observed bases: one change when equal bases stay together, two when they are separated across the pairs. Internal labels give one minimum-change assignment; branch lengths aren't to scale."
 #| fig-alt: "Left tree pairs a A with b A under an A ancestor and c G with d G under a G ancestor; the branch from the A root to the G ancestor is red. Right tree pairs a A with c G and b A with d G; both terminal branches to G are red."
 def ancestral_tree(pairs: list[tuple[str, str]], states: list[str]) -> dict:
     """Build drawing labels for a supplied site-1 ancestral assignment."""
@@ -111,8 +111,6 @@ $$
 
 Every substitution costs one, regardless of its type or direction. Sites can be optimized separately because their assigned states have no cross-site constraints and the objective adds their edge costs.
 
-Fewer changes is a modeling preference, not a law of evolution, and an inferred ancestral base is an optimal explanation under this objective rather than a sequenced ancestor.
-
 We put a root at r so we know which way to work through the tree. Does it matter where we put it? Suppose we insert a root with base $t$ on an edge with endpoints $s$ and $s'$. If the endpoints agree, give the root that same base. If they differ, choosing either one costs one change. We can't get zero since the bases at the two ends differ.
 
 In either case the edge contributes
@@ -158,7 +156,7 @@ $$
 Costs are integers, so anything below $c_v+1$ equals $c_v$. That requires a minimum-cost subtree and an unchanged edge, so its root state is $t$ and $t\in S_v$.
 :::
 
-The connecting edge matters. For two A leaves, forcing their parent to C costs two changes inside that subtree; attaching an A-rooted subtree to a C state above it costs only one. @eq-fitch-attachment concerns the latter quantity, which is exactly what the next recurrence step uses.
+The connecting edge matters. For two A leaves, forcing their parent to C costs two changes inside that subtree; attaching an A-rooted subtree to a C state above it costs only one. When we work out the next node up, that second cost is the one we need.
 
 ::: {.callout-note title="Key idea"}
 A parent needs only its child's pair $(S_v,c_v)$: a parent state inside $S_v$ attaches at no extra cost, and any other state costs exactly one more. One set per node therefore replaces a search over all $4^{N-1}$ ancestral assignments.
@@ -292,7 +290,7 @@ The scorer finds one change at each site, for a total of two as in @exm-fitch-ha
 ```{.python .execute}
 #| label: fig-fitch-two-sites
 #| echo: false
-#| fig-cap: "Computed Fitch sets for the two alignment sites, with the change placed by one reconstruction in red. Disjoint child sets require a change; a shared state lets the parent join the child subtrees without adding one. Branch extents are drawing coordinates, not evolutionary lengths."
+#| fig-cap: "Computed Fitch sets for the two alignment sites, with the change placed by one reconstruction in red. Disjoint child sets require a change; a shared state lets the parent join the child subtrees without adding one. Branch lengths aren't to scale."
 #| fig-alt: "Two four-leaf trees pairing a with b and c with d. Site 1 combines A and G into root set A,G, with the branch from r to v in red. Site 2 intersects C with C,T to give root set C, with the branch from v to d in red."
 #| fig-width: 6
 #| fig-height: 5.5
@@ -366,7 +364,7 @@ U(N)=(2N-5)\,U(N-1),\qquad U(3)=1,
 \qquad\text{so}\qquad
 U(N)=1\cdot3\cdot5\cdots(2N-5)=(2N-5)!!.
 $$
-Each new leaf multiplies the count by a larger factor. There are $15!!=2{,}027{,}025$ trees for 10 taxa and $35!!\approx2.22\times10^{20}$ for 20 taxa, while scoring any one of them visits only $2N-1$ nodes per site (@fig-fitch-tree-count). Fast scoring of one tree therefore does not make exhaustive tree search practical. Larger searches often improve a starting tree by local rearrangements, which can stop before the global minimum; Fitch's guarantee concerns the supplied tree, not such a search.
+Each new leaf multiplies the count by a larger factor. There are $15!!=2{,}027{,}025$ trees for 10 taxa and $35!!\approx2.22\times10^{20}$ for 20 taxa, while scoring any one of them visits only $2N-1$ nodes per site (@fig-fitch-tree-count). Fast scoring of one tree therefore does not make exhaustive tree search practical. Larger searches often improve a starting tree by local rearrangements, which can stop before the global minimum.
 
 ```{.python .execute}
 #| label: fig-fitch-tree-count
@@ -393,7 +391,7 @@ plt.show()
 
 A score of two means that two changes suffice under our alignment and equal-cost assumptions, not that exactly two substitutions happened. The stick-insect conclusion has the same form: "regained several times" is a minimum count of changes on the inferred tree, and it is only as reliable as that tree. Repeated change can restore an earlier base, and unrelated lineages can acquire the same base independently. Rapidly evolving lineages can therefore accumulate shared-looking states and be grouped together incorrectly, a problem called *long-branch attraction* [@felsenstein1978].
 
-Real substitution types also have different frequencies: changes between A/G or between C/T need not behave like changes across those pairs. Weighted parsimony replaces the zero/one edge cost with an explicit cost table and keeps a minimum for each possible parent state, which changes the modeling assumptions as well as the calculation. Alignment mistakes, missing characters, and unrepresentative sites can also change the preferred topology, so a real analysis states how such entries are treated and checks whether the answer persists across suitable sites.
+Real substitution types also have different frequencies: changes between A/G or between C/T need not behave like changes across those pairs. Weighted parsimony replaces the zero/one edge cost with an explicit cost table and keeps a minimum for each possible parent state, which changes the modeling assumptions as well as the calculation. Alignment mistakes, missing characters, and unrepresentative sites can also change the preferred topology, so check whether the answer holds up without the questionable sites.
 
 ## Exercises
 

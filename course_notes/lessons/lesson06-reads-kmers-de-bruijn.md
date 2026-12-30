@@ -24,7 +24,7 @@ cf.use_style()
 
 Lesson 1 placed each read under a reference genome and read down the columns. Suppose instead that we sequence a virus or bacterium for which no suitable reference exists. The instrument still returns reads, strings of a few hundred letters or fewer, but nothing records where each one came from and there is no reference to place them against. Reconstructing the genome from the reads alone is *de novo assembly*. A reconstructed genome lets us search for complete genes and see how they are arranged, even when individual reads cover only parts of them.
 
-Compeau and Pevzner compare assembly to recovering a day's news from the confetti of many copies of one newspaper blown apart [@compeau2015]. Scraps are lost, so no single copy can be rebuilt, but the copies tore in different places, and a scrap from one copy can bridge a tear in another. A sequencing sample likewise holds many copies of the genome, one per cell or virus particle, each broken at different points (@fig-reads-torn-copies); the letters that overlapping reads share are the only clue to their order.
+Assembling a genome is like recovering a day's news from the confetti of many copies of one newspaper blown apart [@compeau2015]. Scraps are lost, so no single copy can be rebuilt, but the copies tore in different places, and a scrap from one copy can bridge a tear in another. A sequencing sample likewise holds many copies of the genome, one per cell or virus particle, each broken at different points (@fig-reads-torn-copies); the letters that overlapping reads share are the only clue to their order.
 
 ```{.python .execute}
 #| label: fig-reads-torn-copies
@@ -175,7 +175,7 @@ Here's what we get for all four reads in @exm-read-coverage. If we pooled the wo
 How many copies of `CGA` are there? In the genome, just one, at positions 3 through 5. In the table, two! Both `ACGA` and `CGAC` include that same stretch. When we assemble a genome, we know how many times we *read* each word. We'd like to know how many times it's actually there.
 :::
 
-## From reads to k-mers
+## Counting k-mers
 
 Slide a window of length 3 along the genome `TACGACG` itself. We get `TAC`, `ACG`, `CGA`, `GAC`, and `ACG` again. We need both copies of `ACG` if we want to put this genome back together.
 

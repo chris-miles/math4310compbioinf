@@ -90,7 +90,7 @@ In each gap recurrence, the first choice opens a gap from $M$ and the second ext
 
 You can check the index shifts by asking which letters the new column uses. Entering $I_x$ consumes the next letter of $x$ and none of $y$, so its predecessors sit at $(i-1,j)$. Entering $I_y$ consumes only a letter of $y$, and $M$ consumes one from each. These are the same vertical, horizontal, and diagonal moves from Lesson 3, with the ending type recorded too.
 
-This version forbids immediate switches between $I_x$ and $I_y$; other formulations allow them, and the convention determines which alignments are admissible. The name $M$ denotes any paired-letter column, match or mismatch.
+We won't let a gap in one row be followed directly by a gap in the other, so $I_x$ and $I_y$ never feed into each other. The name $M$ denotes any paired-letter column, match or mismatch.
 
 ```{.python .execute}
 #| label: fig-affine-state-transitions
@@ -337,7 +337,7 @@ plt.show()
 For a specified class of true alignments, seed sensitivity is the fraction that contain at least one seed accepted by the search rule.
 :::
 
-For a tiny sensitivity check, take ACGTAC as the query and suppose the true targets are ACGTTC, ACATAC, AGGTTC, and ATGTTC. The first two contain a shared 3-mer; the last two do not. This class has exact 3-mer sensitivity $2/4$, while all four contain a shared 2-mer. The fraction refers to this specified class, rather than a universal property of $k$.
+For a tiny sensitivity check, take ACGTAC as the query and suppose the true targets are ACGTTC, ACATAC, AGGTTC, and ATGTTC. The first two contain a shared 3-mer; the last two do not. This class has exact 3-mer sensitivity $2/4$, while all four contain a shared 2-mer.
 
 Shorter seeds improve sensitivity, but they also produce more chance hits, and every hit costs an extension. We can count the chance hits under a simple background. If both sequences are independent, uniformly random DNA, two length-$k$ words agree with probability $4^{-k}$. A query of length $n$ and a target of length $N$, both at least $k$, offer $(n-k+1)(N-k+1)$ pairs of starting positions. Let $h$ count the exact seed hits. Adding the agreement probability over all position pairs gives
 $$
@@ -396,7 +396,7 @@ plt.show()
 
 @fig-affine-seed-dotplot checks that prediction by running `exact_seed_hits` on a pair with one planted region of about 80% identity. At $k=4$, we get 376 hits off the true diagonal, close to our estimate of 378 chance hits. Each of those hits gives us more work to do. Raising $k$ to 8 leaves just one chance hit, but look at the true diagonal. Wherever substitutions fall closer than eight letters apart, the 8-mer seeds disappear.
 
-We could lose every seed in a real match and miss the best alignment altogether. Suppose we repeat Doolittle's 1983 search for a match to PDGF. To compare one protein with every record in a modern database, we could fill in a whole alignment table for each record. Using seeds saves us much of that work, but we only try the alignments the seeds lead us to.
+We could lose every seed in a real match and miss the best alignment altogether. Suppose we wanted to repeat the search for a match to PDGF today. To compare one protein with every record in a modern database, we could fill in a whole alignment table for each record. Using seeds saves us much of that work, but we only try the alignments the seeds lead us to.
 
 One compromise is a *spaced seed*. We look for matches only at selected positions in a longer window. That way we can tolerate substitutions at the other positions and still require enough matches to keep the chance-hit rate low.
 

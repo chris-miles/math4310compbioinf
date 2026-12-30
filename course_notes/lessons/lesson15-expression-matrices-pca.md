@@ -21,17 +21,17 @@ import coursefigs as cf
 cf.use_style()
 ```
 
-## From RNA reads to a measurement matrix
+## Measuring gene expression
 
 Suppose you sequenced the DNA of two T cells from the same person. One has never encountered its target and the other is busy killing infected cells. If we lined up their DNA sequences and counted mismatches, could we tell which cell was which? The two cells have essentially the same genome. What differs is which genes they're using.
 
-Cells copy portions of DNA into RNA molecules called *transcripts*. We can measure a gene's *expression* by how abundant its transcripts are. Expression varies across cell types and can change with treatment. For example, researchers studying immune memory have sorted T cells into naive, memory, and effector populations and measured the expression of thousands of genes in each sample [@holmeshuber2019, sec. 7.2].
+Cells copy portions of DNA into RNA molecules called *transcripts*. We can measure a gene's *expression* by how abundant its transcripts are. Expression varies across cell types and can change with treatment. For example, we can sort T cells into naive, memory, and effector populations and measure the expression of thousands of genes in each sample [@holmeshuber2019, sec. 7.2].
 
 Try reading down the CCR7 column of @fig-expression-heatmap. Each row is a sample, and the color gives expression on a log scale. These are made-up values for twelve named genes. CCR7 and SELL, which help naive T cells enter lymph nodes, are bright in the naive rows and dim in the effector rows.
 
 GZMB and PRF1 show the reverse pattern. They encode granzyme and perforin, which effector cells use to kill infected cells. Memory samples mostly fall in between. We can tell by eye which samples look alike and which genes make them look alike, since whole groups of genes rise and fall together.
 
-One of the first genome-wide expression experiments found a similar pattern in yeast. Researchers sampled cultures at seven times as the yeast ran out of glucose and switched to consuming the ethanol they'd made. Only a few hundred of the roughly 6,400 genes changed appreciably, and those followed a few shared patterns [@derisi1997; @compeau2015]. Genes that move together often share regulators, so we might learn what an unfamiliar gene does by looking at which genes it moves with.
+Yeast shows a similar pattern as it runs out of glucose and switches to consuming the ethanol it has made. Across seven time points, most of its roughly 6,400 genes change little, and many of the others follow a few shared patterns [@derisi1997; @compeau2015]. Genes that move together often share regulators, so we might learn what an unfamiliar gene does by looking at which genes it moves with.
 
 How would you pick out a pattern like that in a human experiment with 20,000 columns? We'd like to keep just a few numbers per sample that capture most of the variation, and still be able to tell which genes contributed to each number.
 
@@ -269,7 +269,7 @@ This is an algebraic property of the summary; it does not say the underlying gen
 
 ::: {#exm-pca-four-samples}
 ## PCA of four samples and three genes
-Suppose these synthetic numbers have already been put on a comparable transformed expression scale:
+Suppose these made-up expression values are already on a comparable scale:
 
 | sample | gene 1 | gene 2 | gene 3 |
 |---|---:|---:|---:|
@@ -318,7 +318,7 @@ $$
 $$
 :::
 
-"Explained" means retained squared spread of these transformed measurements.
+Here "explained" means the share of the total squared spread that a component keeps.
 
 ## SVD computes scores and loadings together
 
@@ -416,7 +416,7 @@ $$
 =\|Z-Z_r\|_F^2
 =\sum_{j>r}d_j^2.
 $$
-This is the squared-error form of the Eckart-Young result. In our example, $r=1$ leaves error $4+2=6$, $r=2$ leaves error 2, and $r=3$ leaves zero. Each added component restores a pattern perpendicular to the ones already retained, reducing the error by its squared singular value.
+In our example, $r=1$ leaves error $4+2=6$, $r=2$ leaves error 2, and $r=3$ leaves zero. Each added component restores a pattern perpendicular to the ones already retained, reducing the error by its squared singular value.
 
 ::: {.callout-note collapse="true" title="Going deeper: why no other rank-r matrix fits better"}
 
@@ -435,8 +435,6 @@ $$
 $$
 With such weights the sum is largest when weight one falls on the $r$ largest squared singular values, giving $\sum_{j\le r}d_j^2$, and $W$ spanned by $v_1,\ldots,v_r$ attains it. The error is then $\|Z\|_F^2-\sum_{j\le r}d_j^2=\sum_{j>r}d_j^2$.
 :::
-
-Adding the means back yields $X_r=Z_r+\mathbf1\bar x^\top$. The rank guarantee concerns the centered variation $Z$, not necessarily this matrix with its baseline restored.
 
 :::
 

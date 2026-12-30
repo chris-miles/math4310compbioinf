@@ -30,7 +30,7 @@ Imagine trying to label an S in the middle of a long run of S's. Now imagine tha
 
 Before we choose regions to study for a possible role in gene regulation, we'd like to know which labels are uncertain [@durbin1998]. We'll use the whole sequence to get a probability for each label at each position.
 
-Recall the B/I hidden Markov model from Lessons 10 and 11. We observe $S$ for C/G and $W$ for A/T. The labels $B$ and $I$ are hidden, and we fix the sequence length so there's no end-state probability. The parameters are
+Recall the B/I hidden Markov model from Lessons 10 and 11. We observe $S$ for C/G and $W$ for A/T. The labels $B$ and $I$ are hidden. The parameters are
 
 $$
 p_B=p_I=0.5,\qquad
@@ -125,7 +125,7 @@ $$
 is the probability of the remaining observations, given the state at $i$.
 :::
 
-This quantity excludes $x_i$, which the forward factor already contains. At $i=n$ there are no remaining observations, so $b_k(n)=1$ under our fixed-length model.
+This quantity excludes $x_i$, which the forward factor already contains. At $i=n$ there are no remaining observations, so $b_k(n)=1$. (We fixed the length ahead of time, so there's no extra probability for stopping.)
 
 Suppose we're in $k$ and want the probability of everything we still have to see. Where could we go next? We move to state $\ell$ with probability $a_{k\ell}$. From there we emit $x_{i+1}$ with probability $e_\ell(x_{i+1})$.
 
@@ -257,7 +257,7 @@ How many positions are in the island state? Let $N_I$ be that count. Give each p
 $$
 \mathbb E[N_I\mid x]=\sum_{i=1}^n\gamma_I(i).
 $$
-For SSWS, the displayed posteriors give approximately $0.780+0.656+0.290+0.516=2.242$ island positions. A noninteger expectation is natural: it averages the integer counts across possible paths. Viterbi reports two island positions and posterior decoding reports three; neither count is required to equal this average.
+For SSWS, the displayed posteriors give approximately $0.780+0.656+0.290+0.516=2.242$ island positions. A noninteger expectation is natural: it averages the integer counts across possible paths. Viterbi reports two island positions and posterior decoding reports three. The average falls between them.
 
 Uncertainty about a boundary involves two neighboring labels. For example, the probability of an I-to-B transition between positions 2 and 3 is
 $$
@@ -517,7 +517,7 @@ $$
 $$
 is the posterior probability of a particular transition. Sum over $i$ to estimate how often that transition was used, then normalize each source-state row. Emission counts similarly weight each observation by $\gamma_k(i)$.
 
-Repeat inference and re-estimation. Exact unregularized updates do not decrease training likelihood, but can settle at a local optimum; the optimization proof is beyond this lesson. Better training likelihood alone does not establish better genome annotation. Initial parameters, state definitions, and held-out evaluation still matter.
+Repeat inference and re-estimation. Without pseudocounts, each round raises the training likelihood or leaves it the same, but we can get stuck at a local optimum. Better training likelihood alone does not establish better genome annotation. Initial parameters, state definitions, and held-out evaluation still matter.
 ::::
 
 ## Exercises

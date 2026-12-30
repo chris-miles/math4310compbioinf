@@ -53,7 +53,7 @@ b. For each model, compute the log-likelihood in bits per base on both halves. T
 
 c. Convert the held-out difference per base to a likelihood ratio for the whole test sequence. How can a small difference per base matter?
 
-## 3. From a score to a probability [25 pts]{.task-points} [(By hand)]{.sr-only} {.by-hand}
+## 3. How likely is an island? [25 pts]{.task-points} [(By hand)]{.sr-only} {.by-hand}
 
 A window of DNA scores 3 bits in favor of the island model over the background model.
 

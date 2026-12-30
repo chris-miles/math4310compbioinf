@@ -377,7 +377,7 @@ ax.legend(loc="lower left")
 plt.show()
 ```
 
-If background columns instead had positive average score, both curves would climb through the flanks, and the maximum would move toward the end of the sequence; the selected region would expand into unrelated material. A zero mismatch score does not by itself force the whole sequence into the answer, but it can make neutral columns free and produce long, poorly localized optima.
+If background columns instead had positive average score, both curves would climb through the flanks, and the maximum would move toward the end of the sequence; the selected region would expand into unrelated material.
 
 ::: {.callout-warning title="Similarity is not evidence by itself"}
 A repetitive stretch like ACACAC can give a high local score by chance. Database tools often ignore these *low-complexity* regions or give their matches less weight.

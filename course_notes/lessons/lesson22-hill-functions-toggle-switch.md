@@ -243,7 +243,7 @@ The toggle switch has no self-activating gene, but two negatives make a positive
 $$
 H(z)=\frac{a}{1+z^n},
 $$
-the published model of the circuit [@gardner2000], in its symmetric form, is
+a symmetric model of the circuit [@gardner2000] is
 $$
 \dot u=H(v)-u,\qquad \dot v=H(u)-v .
 $$ {#eq-toggle}
@@ -410,7 +410,7 @@ With $u$ as LacI and $v$ as the λ repressor, an IPTG pulse lets $v$ rise until 
 
 Keep $a=3$ but change $n$ to 1. The two genes still repress one another, yet the nullclines cross just once (@fig-switch-toggle-phase-plane, panel B). We've lost the switch.
 
-What do we need to get it back? For the two cases below, the switch appears exactly when the symmetric steady state becomes a saddle. That happens when the slope of the repression function there has magnitude greater than one.
+What do we need to get it back? For $n=1$ or $n=2$, we get a switch exactly when the symmetric steady state becomes a saddle. That happens when the slope of the repression function there has magnitude greater than one.
 
 ::: {#thm-toggle-bistability}
 ## Cooperativity is needed for the symmetric toggle
@@ -451,7 +451,7 @@ At full production each gene has to be able to build up more than twice the conc
 
 ## What the switch model explains, and what it leaves out
 
-The model accounts qualitatively for the first two histograms. What about the two groups near threshold? In @eq-toggle, cells with the same starting point follow the same trajectory, so the model alone would put a whole culture on one side of the boundary. The original study attributed the two populations to fluctuations in gene expression that scatter cells near the threshold [@gardner2000].
+The model accounts qualitatively for the first two histograms. What about the two groups near threshold? In @eq-toggle, cells with the same starting point follow the same trajectory, so the model alone would put a whole culture on one side of the boundary. Near the threshold, random fluctuations in gene expression can push cells to either side of that boundary, which would explain the two populations [@gardner2000].
 
 Mutually repressing transcription factors, such as PU.1 and GATA1 in blood progenitor cells, have been modeled with circuits of this kind as an account of how a cell-fate decision is held in place [@bhattacharya2011].
 

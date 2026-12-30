@@ -31,7 +31,7 @@ Changing the width only helps so much. A narrow window picks up chance clusters 
 
 We'd like to take the same DNA string with its genomic coordinates and give each position one label, island or background. Then we can report each uninterrupted run of island labels as an interval, say bases 1,204 to 1,890. Real CpG islands typically span a few hundred to a few thousand bases [@durbin1998].
 
-Compeau and Pevzner give a nice analogy [@compeau2015]. A dealer flips a fair coin and every so often secretly switches to a loaded one or back again. You see every flip. Can you tell which coin the dealer used? One head won't tell you much. A long run of heads might make you suspicious.
+Imagine a dealer who flips a fair coin and every so often secretly switches to a loaded one or back again [@compeau2015]. You see every flip. Can you tell which coin the dealer used? One head won't tell you much. A long run of heads might make you suspicious.
 
 A C or G can likewise occur in either region. We'll use the neighboring letters to help decide which map of the regions is most likely, allowing for the fact that we usually stay in the same region from one base to the next.
 
@@ -153,7 +153,7 @@ $$
 $$
 To check that last step, call the sum $s=1+r+r^2+\cdots$. Multiplying by $r$ gives the same sum without the first term, so $s-rs=1$. For background we get a mean length of $1/(1-0.8)=5$ symbols and for islands $1/(1-0.6)=2.5$. These short runs keep the arithmetic manageable. For regions hundreds of bases long we'd need self-transition probabilities much closer to one.
 
-This is the *geometric duration* assumption. The exit probability stays $1-r$ even after a long run, so the model has no preferred minimum biological length. Increasing $r$ lengthens the mean but preserves that constant exit chance. A run cut off by the end of our recorded sequence may continue beyond it and is not a completed duration.
+This is the *geometric duration* assumption. The exit probability stays $1-r$ even after a long run, so the model has no preferred minimum biological length. Increasing $r$ lengthens the mean but preserves that constant exit chance. If our sequence ends in the middle of a run, we haven't seen where that run ends.
 
 ### Simulating sequences from the model
 
@@ -446,7 +446,7 @@ We chose $p$, $A$ and $E$ by hand. How would we estimate them from DNA? With lab
 
 ::: {#exm-hmm-supervised-counts}
 ## Estimating emissions from a labeled path
-Suppose the assembled DNA fragment is `CGATC`, and an annotation marks its first two positions as island and the remaining three as background. Converting C/G to S and A/T to W gives the observations below; expanding the annotated interval into one label per base gives the path. This supplied annotation is training information, not a path inferred from these five bases:
+Suppose the assembled DNA fragment is `CGATC`, and an annotation marks its first two positions as island and the remaining three as background. Converting C/G to S and A/T to W gives the observations below; expanding the annotated interval into one label per base gives the path:
 
 $$
 x=\texttt{SSWWS},\qquad \pi=\texttt{IIBBB}.
@@ -462,7 +462,7 @@ The path contains transitions $II,IB,BB,BB$, giving $\widehat a_{II}=\widehat a_
 
 The exact zeros and ones reflect a tiny sample, not biological certainty, and pseudocounts keep such estimates from ruling out unobserved events. The annotation source also defines what the model learns to call an island: labels drawn by a sequence-composition rule teach that rule and by themselves say nothing about gene regulation.
 
-The two-state S/W model represents GC enrichment and persistence. To retain the CpG transition signal as well, a state can include both the region label and the current DNA base. The eight states $B_A,B_C,B_G,B_T,I_A,I_C,I_G,I_T$ then distinguish, for example, a C-to-G transition inside an island from the same transition in background [@durbin1998]. The two-state simplification lets us study hidden paths without that additional bookkeeping.
+The two-state S/W model represents GC enrichment and persistence. To retain the CpG transition signal as well, a state can include both the region label and the current DNA base. The eight states $B_A,B_C,B_G,B_T,I_A,I_C,I_G,I_T$ then distinguish, for example, a C-to-G transition inside an island from the same transition in background [@durbin1998].
 
 ## Exercises
 

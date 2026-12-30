@@ -198,7 +198,7 @@ A background window scored too high therefore pushes down the weights of the pai
 
 ::: {#exm-descent-four-windows}
 ## One step on four windows
-Use one feature, the number of CG pairs. Four windows have 0, 1, 2, and 4 CG pairs and the labels 0, 1, 0, 1, mixed so that no threshold separates them and the best weight is finite. At $w=b=0$ every output is $\sigma(0)=1/2$, the loss is $\ln2=0.693$, and the errors are $\tfrac12,-\tfrac12,\tfrac12,-\tfrac12$, so
+Use one feature, the number of CG pairs. Four windows have 0, 1, 2, and 4 CG pairs and the labels 0, 1, 0, 1, so no single cutoff on the count separates the two labels. At $w=b=0$ every output is $\sigma(0)=1/2$, the loss is $\ln2=0.693$, and the errors are $\tfrac12,-\tfrac12,\tfrac12,-\tfrac12$, so
 $$
 \frac{\partial\mathcal L}{\partial w}=\frac14\Bigl[\tfrac12(0)-\tfrac12(1)+\tfrac12(2)-\tfrac12(4)\Bigr]=-0.375,
 \qquad
@@ -682,7 +682,7 @@ plt.show()
 
 Once we rescale each intensity so an absent marker sits near 0 and a present one near 1, our hand-built network already sorts 395 of the 400 simulated cells correctly (panel B). Letting gradient descent train an eight-unit network from random starting weights sorts all 400 with a loss of $0.0006$ (panel C).
 
-You can check a derivative independently of the backpropagation code by shifting one weight slightly in both directions and taking the central difference quotient. Doing that here gives $0.06822012$, matching the corresponding backpropagation derivative to eight decimal places.
+You can check a derivative independently of the backpropagation code by shifting one weight slightly in both directions and taking the central difference quotient. Try increasing and decreasing the same weight by $10^{-6}$ and dividing the difference in losses by $2\times10^{-6}$. We get $0.06822012$, just as we did with backpropagation.
 
 :::: {.callout-note collapse="true" title="Going deeper: backpropagation through more layers"}
 With a second hidden layer between the first and the output, a unit of the first layer reaches the loss through every unit of the second. The chain rule then adds one product of slopes per route. If the second layer has errors $\delta^{(2)}_1,\ldots,\delta^{(2)}_m$ and the weight from first-layer unit $k$ to second-layer unit $l$ is $W^{(2)}_{kl}$, the error at unit $k$ is
@@ -757,7 +757,7 @@ We choose the examples, a function with adjustable parameters and a loss. Gradie
 
 ## Autoencoders
 
-What if we don't have labels? Say we take a tissue sample and catch cells at different stages of maturation. We'd like to put them in order, but we don't know how far along any one cell is. The name for this inferred progress is *pseudotime*, an idea introduced for single-cell RNA data [@trapnell2014].
+What if we don't have labels? Say we take a tissue sample and catch cells at different stages of maturation. We'd like to put them in order, but we don't know how far along any one cell is. This inferred progress is called *pseudotime* [@trapnell2014].
 
 Suppose two genes are measured in 200 cells of a maturing tissue. Gene 1 rises almost steadily as a cell matures, and gene 2 peaks midway. Each simulated cell has a hidden progress $\tau$ between 0 and 1 that sets its expected expression, to which noise is added, and no method below is shown $\tau$ (@fig-network-curve-cells, panel A). We want one number per cell from which the cell's state can be read back.
 
@@ -850,7 +850,7 @@ The PCA choice gives $\hat Z=ZV_rV_r^\top=Z_r$, the best rank-$r$ matrix itself,
 
 Try doubling the code and halving the decoder weights. The two factors cancel, so every reconstruction stays the same. That's part 3 with $M=2I$.
 
-The best linear reconstruction has the same squared error as PCA. On Lesson 15's four samples a gradient-descent run reaches a total squared error of 6.000, the rank-one error computed by hand there, or 1.500 per sample. For $r=1$ we can change the scale or even flip the sign of every code this way.
+The best linear reconstruction has the same squared error as PCA. On Lesson 15's four samples, gradient descent gives a total squared error of 6, or 1.5 per sample. That's exactly what we got by keeping just PC1. For $r=1$, $M$ is a single nonzero number, so we can change the scale or even flip the sign of every code.
 
 ### A nonlinear autoencoder
 
@@ -1067,7 +1067,7 @@ plt.show()
 $$
 \mathcal L_i=-\frac1{|S|}\sum_{j\in S}\ln\hat c_j .
 $$
-This is the log loss with 20 classes in place of 2, and the sequence supplies its own labels. An earlier model of this kind scores a substitution by the difference between the log probabilities of the new and the old residue [@meier2021].
+This is the log loss with 20 classes in place of 2, and the sequence supplies its own labels. We can score a substitution by the difference between the log probabilities of the new and the old residue [@meier2021].
 
 **Structure prediction.** AlphaFold 2 reads a sequence and an alignment of its relatives and outputs a position for every atom, with measured structures as targets [@jumper2021]. Let $c_{ra}$ be the position of atom $a$ as seen from residue $r$, so that turning or shifting the whole protein changes nothing. In simplified form, the loss is the average distance between predicted and measured positions,
 $$

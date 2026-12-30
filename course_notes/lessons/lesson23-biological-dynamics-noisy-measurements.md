@@ -234,7 +234,7 @@ Now look at the order of the readings. Process-only readings linger above or bel
 
 The *covariance* of two random quantities, $\operatorname{Cov}(U,V)=E[(U-E[U])(V-E[V])]$, is positive when they tend to deviate from their means in the same direction, and it is zero when they are independent. For instance, if two readings are both above average, the two deviations multiply to give a positive number. One above and one below give a negative number.
 
-Once the mean and variance have settled down and the covariance between readings depends only on how many steps apart they are, we say the series is *stationary* in this sense. To compare readings $\ell$ steps apart, we divide their covariance by the variance of a reading. This gives the *autocorrelation at lag* $\ell$,
+Once the mean and variance have settled down and the covariance between readings depends only on how many steps apart they are, we say the series is *stationary*. To compare readings $\ell$ steps apart, we divide their covariance by the variance of a reading. This gives the *autocorrelation at lag* $\ell$,
 $$
 \rho(\ell)=\frac{\operatorname{Cov}(y_k,\,y_{k+\ell})}{\operatorname{Var}(y_k)}.
 $$
@@ -325,7 +325,7 @@ for label, (q, r) in scenarios.items():
     print(f"{label:17s}", np.round(estimate, 3), np.round(theory, 3))
 ```
 
-At lag 1, every estimate in the table is within about 0.013 of the formula. Panel C of @fig-noisy-dynamics-three-ways shows the comparison at longer lags. The autocorrelation curves separate even though the traces in panels A and B look equally noisy.
+At lag 1, the estimates land close to the formula. Panel C of @fig-noisy-dynamics-three-ways shows the comparison at longer lags. The autocorrelation curves separate even though the traces in panels A and B look equally noisy.
 
 ```{.python .execute}
 #| label: fig-noisy-dynamics-three-ways
@@ -397,8 +397,6 @@ $$
 The shared term cancels in the difference, so extrinsic variation spreads cells along the diagonal $A=B$ and intrinsic variation spreads them across it (@fig-noisy-dynamics-two-reporter).
 
 In panel A, the sample covariance is 0.0037 and half the mean squared difference is 0.0355, close to the simulated variances 0.004 and 0.04. In panel B, those estimates are 0.0351 and 0.0044 for variances 0.04 and 0.004.
-
-The published analysis divides the same two quantities by the product of the reporters' mean levels and reports squared coefficients of variation [@elowitz2002] so that noise is comparable across expression levels.
 
 ```{.python .execute}
 #| label: code-noisy-dynamics-two-reporter

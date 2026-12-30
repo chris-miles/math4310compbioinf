@@ -510,7 +510,7 @@ Of the 100 windows, 88 were classified correctly, giving accuracy 0.88; the spec
 
 Raising the threshold can remove false positives, but it can also turn true positives into false negatives.
 
-The labels used for fitting define the target, and the model sees only adjacent pairs. Longer motifs, promoter context, and experimental methylation measurements would require additional information.
+Our model sees only adjacent pairs of letters, so it can't use longer motifs. It doesn't know which C's are methylated either.
 
 ## Exercises
 
