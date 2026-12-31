@@ -652,13 +652,13 @@ def catalogs() -> dict[str, str]:
                 rows.append(f'<tr class="module-heading" id="module-{current_module["id"]}">'
                             f'<th colspan="3">{html.escape(current_module["title"])}</th></tr>')
             if "label" in meeting:  # a special event that replaces class
-                text = {key: html.escape(meeting[key]) for key in ("label", "event", "status", "details", "link", "link_text")}
+                text = {key: html.escape(meeting[key]) for key in ("label", "event", "speaker", "speaker_link", "affiliation", "status", "details", "link", "link_text")}
                 rows.append(f'<tr{anchor} class="event-row">{date_cell(iso, meeting.get("changed"))}'
-                            '<td colspan="2"><div class="class-topic"><span></span><div>'
-                            f'<span class="event-label">{text["label"]}</span> <span class="event-name">{text["event"]}</span>'
-                            f'<span class="event-meta"><strong>{text["status"]}</strong> {text["details"]}</span>'
-                            f'<a class="event-more" href="{text["link"]}">{text["link_text"]}&nbsp;<span aria-hidden="true">→</span></a>'
-                            '</div></div></td></tr>')
+                            '<td><div class="class-topic"><span></span><div>'
+                            f'<span class="event-label">{text["label"]}</span> <span class="event-name">{text["event"]}: '
+                            f'<a href="{text["speaker_link"]}">{text["speaker"]}</a> <span class="event-affiliation">{text["affiliation"]}</span></span>'
+                            f'<span class="event-meta"><strong>{text["status"]}</strong> {text["details"]}</span></div></div></td>'
+                            f'<td><a class="event-more" href="{text["link"]}">{text["link_text"]}&nbsp;<span aria-hidden="true">→</span></a></td></tr>')
                 anchor = ""
                 continue
             topic = entry(lessons[n], "lessons") if n else html.escape(meeting["event"])

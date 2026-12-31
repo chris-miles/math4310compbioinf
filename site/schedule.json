@@ -83,12 +83,15 @@
         },
         {
           "date": "2027-01-13",
-          "label": "Seminar",
-          "event": "Lorin Crawford: When more isn’t better",
-          "status": "No class. Seminar strongly encouraged.",
+          "label": "No class",
+          "event": "Seminar",
+          "speaker": "Lorin Crawford",
+          "speaker_link": "https://lorincrawford.com/",
+          "affiliation": "Microsoft Research",
+          "status": "Strongly encouraged.",
           "details": "4:00–5:00 PM · Huntsman Cancer Institute",
           "link": "assignments/ps01-scoring-kmers.html#crawford-seminar",
-          "link_text": "Details and other options in PS 1"
+          "link_text": "Details in PS 1"
         }
       ]
     },
